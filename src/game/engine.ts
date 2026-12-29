@@ -3214,7 +3214,7 @@ export class GameEngine {
     // Flyable Coastal Light Airplane on Jamestown Coastal Boulevard!
     add('plane', 28, 0, 96, -Math.PI * 0.5);
 
-    // 8 ambient Accra AI traffic vehicles looping smoothly around Inner & Outer ring avenues
+    // Ambient traffic circulates around Accra and each regional town centre.
     const loops = this.accraCity.roadLoops;
     const trafficSpecs: Array<{ kind: VehicleKind; loopIdx: number; wpIdx: number; lerp: number }> = [
       { kind: 'taxi', loopIdx: 0, wpIdx: 0, lerp: 0.25 },
@@ -3226,6 +3226,11 @@ export class GameEngine {
       { kind: 'taxi', loopIdx: 2, wpIdx: 0, lerp: 0.2 },
       { kind: 'trotro', loopIdx: 2, wpIdx: 1, lerp: 0.5 },
       { kind: 'coupe', loopIdx: 2, wpIdx: 3, lerp: 0.35 },
+      { kind: 'taxi', loopIdx: 3, wpIdx: 0, lerp: 0.28 },
+      { kind: 'trotro', loopIdx: 4, wpIdx: 1, lerp: 0.52 },
+      { kind: 'delivery', loopIdx: 5, wpIdx: 2, lerp: 0.4 },
+      { kind: 'suv', loopIdx: 6, wpIdx: 0, lerp: 0.62 },
+      { kind: 'taxi', loopIdx: 7, wpIdx: 2, lerp: 0.36 },
     ];
     for (const ts of trafficSpecs) {
       const loop = loops[ts.loopIdx % loops.length];
