@@ -42,6 +42,7 @@ import {
 } from './phase4Weapons';
 import {
   DIALOGUE_TREES,
+  getNpcAssaultWantedHeat,
   NPCVoiceBank,
   PoliceScannerStitcher,
   WANTED_TIERS,
@@ -3743,6 +3744,16 @@ export class GameEngine {
 
   private damageNpc(npc: PedestrianAgent, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
     if (npc.state === 'defeated' || npc.state === 'falling') return;
+    // Assaulting people is a reportable street crime, not a consequence-free
+    // target interaction. Nearby witnesses panic and the scanner reports shots.
+    this.addWantedHeat(getNpcAssaultWantedHeat(npc.role));
+    this.alertNearbyNpcs(hitPoint.x, hitPoint.z, 26, 'panic');
+    this.scannerStitcher.enqueueCrimeCallout(
+      'shots',
+      this.activeVehicle?.handling.name ?? null,
+      this.accraCity.getDistrictName(hitPoint.x, hitPoint.z),
+      (duration) => this.audio.playScannerStaticBed(duration),
+    );
     npc.hp -= dmg;
     const body = this.npcBodies.get(npc.id);
     if (body) body.applyImpulse({ x: shotDir.x * 1.7, y: 0.45, z: shotDir.z * 1.7 }, true);
