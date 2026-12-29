@@ -373,6 +373,18 @@ export class GameEngine {
   private vehicles: VehicleEntity[] = [];
   private activeVehicle: VehicleEntity | null = null;
   private nearestVehicle: VehicleEntity | null = null;
+  private vehicleInteraction: {
+    vehicle: VehicleEntity;
+    mode: 'enter' | 'exit';
+    elapsed: number;
+    duration: number;
+    side: number;
+    start: THREE.Vector3;
+    door: THREE.Vector3;
+    finish: THREE.Vector3;
+    bailVelocity: THREE.Vector3;
+    bailSpeed: number;
+  } | null = null;
   private nextVehicleId = 100;
   private radioIndex = 0;
   private wantedLevel = 0;
@@ -2882,9 +2894,8 @@ export class GameEngine {
   }
 
   private enterNearestVehicle(): boolean {
-    if (!this.nearestVehicle || this.nearestVehicle.destroyed) return false;
+    if (!this.nearestVehicle || this.nearestVehicle.destroyed || this.vehicleInteraction) return false;
     const v = this.nearestVehicle;
-    this.activeVehicle = v;
     this.isRolling = false;
     this.isVaulting = false;
     this.isCrouching = false;
@@ -2905,345 +2916,154 @@ export class GameEngine {
         distName,
         (dur) => this.audio.playScannerStaticBed(dur)
       );
-      this.setStatusNote(`Carjacked ${v.handling.name} — Police alerted`, 1.8);
     } else if (v.isPoliceChaser || v.kind === 'police' || v.kind === 'heli') {
       v.isPoliceChaser = false;
       if (v.kind === 'police' || v.kind === 'heli') this.addWantedHeat(1.2);
-      this.setStatusNote(`${v.handling.isHeli || v.handling.isPlane ? 'Piloting' : 'Driving'} ${v.handling.name}`, 1.6);
-    } else {
-      this.setStatusNote(`${v.handling.isHeli || v.handling.isPlane ? 'Piloting' : 'Driving'} ${v.handling.name}`, 1.4);
     }
 
-    if (this.heroRig) this.heroRig.root.visible = false;
-    if (!v.handling.isHeli && !v.handling.isPlane && v.kind !== 'bmx') {
-      this.audio.playCarDoor(true);
-    }
-    this.audio.setRadioStation(this.radioIndex, false);
+    const current = this.playerBody.translation();
+    const sideX = Math.cos(v.yaw);
+    const sideZ = -Math.sin(v.yaw);
+    const sideDot = (current.x - v.pos.x) * sideX + (current.z - v.pos.z) * sideZ;
+    const side = sideDot >= 0 ? 1 : -1;
+    const door = new THREE.Vector3(
+      v.pos.x + sideX * side * (v.handling.halfW + 0.72),
+      v.pos.y + PLAYER_FOOT_OFFSET,
+      v.pos.z + sideZ * side * (v.handling.halfW + 0.72)
+    );
+    const finish = new THREE.Vector3(v.pos.x, v.pos.y + PLAYER_FOOT_OFFSET + 0.3, v.pos.z);
+    this.vehicleInteraction = {
+      vehicle: v,
+      mode: 'enter',
+      elapsed: 0,
+      duration: v.kind === 'bike' || v.kind === 'bmx' ? 1.05 : 1.2,
+      side,
+      start: new THREE.Vector3(current.x, current.y, current.z),
+      door,
+      finish,
+      bailVelocity: new THREE.Vector3(),
+      bailSpeed: 0,
+    };
+    v.doorOpen = v.doorPivots.length > 0;
+    if (v.doorPivots.length > 0) this.audio.playCarDoor(true);
+    this.setStatusNote(v.kind === 'bike' || v.kind === 'bmx' ? 'Mounting bike…' : 'Opening door…', 1.0);
     this.emitHud();
     return true;
   }
 
   private exitVehicle(): void {
     const v = this.activeVehicle;
-    if (!v) return;
-    this.activeVehicle = null;
-    this.audio.setEngineLoop(false, 0);
-    this.audio.setRadioStation(0, false);
-    if (!v.handling.isHeli && !v.handling.isPlane && v.kind !== 'bmx') {
-      this.audio.playCarDoor(false);
-    }
+    if (!v || this.vehicleInteraction) return;
 
-    // Step out on the driver's left side (+cos, -sin), clamped cleanly away from buildings
+    // Pick a clear side before starting the exit animation.
     const sideDist = v.handling.halfW + 1.25;
+    let side = 1;
     let ex = v.pos.x + Math.cos(v.yaw) * sideDist;
     let ez = v.pos.z - Math.sin(v.yaw) * sideDist;
-    const ey = Math.max(PLAYER_FOOT_OFFSET + 0.15, v.pos.y + PLAYER_FOOT_OFFSET + 0.1);
     for (const box of this.cityBoxes) {
       if (Math.abs(ex - box.x) < box.hw + 0.6 && Math.abs(ez - box.z) < box.hd + 0.6) {
-        // Fall back to the right side of the vehicle
+        side = -1;
         ex = v.pos.x - Math.cos(v.yaw) * sideDist;
         ez = v.pos.z + Math.sin(v.yaw) * sideDist;
         break;
       }
     }
+
+    const current = this.playerBody.translation();
     const bailSpeed = Math.hypot(v.vel.x, v.vel.z);
-    this.playerBody.setTranslation({ x: ex, y: ey, z: ez }, true);
-    this.playerBody.setLinvel({ x: v.vel.x * 0.32, y: bailSpeed > 10 ? 2.4 : 0, z: v.vel.z * 0.32 }, true);
-    this.playerVel = { x: v.vel.x * 0.32, y: bailSpeed > 10 ? 2.4 : 0, z: v.vel.z * 0.32 };
-    this.heroYaw = v.yaw;
-    this.camYaw = v.yaw + Math.PI;
-    this.vehicleCamYawOffset = 0;
-    if (this.heroRig) this.heroRig.root.visible = true;
-    // High-speed bail-out triggers a Phase 2 combat roll!
-    if (bailSpeed > 10 && !v.handling.isHeli && !v.handling.isPlane) {
-      this.isRolling = true;
-      this.rollProgress = 0;
-      this.actionDirX = Math.sin(v.yaw);
-      this.actionDirZ = Math.cos(v.yaw);
-      this.setStatusNote('Bailed Out!', 1.2);
-      this.audio.playRoll();
-    } else {
-      this.setStatusNote('On foot', 1.0);
-    }
-    this.emitHud();
-  }
-
-  private cycleRadio(): void {
-    this.radioIndex = (this.radioIndex + 1) % RADIO_STATIONS.length;
-    this.audio.setRadioStation(this.radioIndex);
-    this.setStatusNote(RADIO_STATIONS[this.radioIndex], 1.4);
-    this.emitHud();
-  }
-
-  private cycleTimeOfDay(): void {
-    const order: TimeOfDayMode[] = ['afternoon', 'sunset', 'night', 'dumsor'];
-    const idx = order.indexOf(this.timeOfDay);
-    this.timeOfDay = order[(idx + 1) % order.length];
-    const hourMap: Record<TimeOfDayMode, number> = {
-      afternoon: 14.5,
-      sunset: 17.5,
-      night: 22.5,
-      dumsor: 20.2,
+    const finish = new THREE.Vector3(
+      ex,
+      Math.max(PLAYER_FOOT_OFFSET + 0.15, v.pos.y + PLAYER_FOOT_OFFSET + 0.1),
+      ez
+    );
+    this.vehicleInteraction = {
+      vehicle: v,
+      mode: 'exit',
+      elapsed: 0,
+      duration: 0.9,
+      side,
+      start: new THREE.Vector3(current.x, current.y, current.z),
+      door: finish.clone(),
+      finish,
+      bailVelocity: new THREE.Vector3(v.vel.x * 0.32, bailSpeed > 10 ? 2.4 : 0, v.vel.z * 0.32),
+      bailSpeed,
     };
-    this.clockHours = hourMap[this.timeOfDay];
-    const labels: Record<TimeOfDayMode, string> = {
-      afternoon: 'Time: Accra Afternoon',
-      sunset: 'Time: Golden Sunset',
-      night: 'Time: Accra Night',
-      dumsor: 'Time: Dumsor Blackout',
-    };
-    this.setStatusNote(labels[this.timeOfDay], 1.4);
-    this.emitHud();
+    v.doorOpen = v.doorPivots.length > 0;
+    if (v.doorPivots.length > 0) this.audio.playCarDoor(false);
+    this.setStatusNote('Exiting vehicle…', 0.9);
   }
 
-  public cycleStyle(): void {
-    this.combat.style = cycleFightingStyle(this.combat.style);
-    const def = FIGHTING_STYLES[this.combat.style];
-    this.setStatusNote(`Style: ${def.name}`, 1.4);
-    this.emitHud();
-  }
+  private updateVehicleInteraction(dt: number): void {
+    const interaction = this.vehicleInteraction;
+    if (!interaction) return;
+    const { vehicle, mode } = interaction;
+    interaction.elapsed = Math.min(interaction.duration, interaction.elapsed + dt);
+    const t = interaction.elapsed / interaction.duration;
+    const eased = t * t * (3 - 2 * t);
 
-  private triggerDodge(): void {
-    if (this.phase !== 'playing' || this.activeVehicle || this.combat.isSwimming) return;
-    if (this.combat.dodgeTimer > 0 || this.combat.dodgeCooldown > 0 || this.stamina < 12) return;
-    this.stamina = Math.max(0, this.stamina - 12);
-    this.combat.activeMove = null;
-    this.combat.dodgeTimer = 0.28;
-    this.combat.dodgeCooldown = 0.45;
-    let dx = 0;
-    let dz = 0;
-    const fX = -Math.sin(this.camYaw);
-    const fZ = -Math.cos(this.camYaw);
-    const rX = Math.cos(this.camYaw);
-    const rZ = -Math.sin(this.camYaw);
-    if (this.held.has('KeyW')) { dx += fX; dz += fZ; }
-    if (this.held.has('KeyS')) { dx -= fX; dz -= fZ; }
-    if (this.held.has('KeyD')) { dx += rX; dz += rZ; }
-    if (this.held.has('KeyA')) { dx -= rX; dz -= rZ; }
-    const len = Math.hypot(dx, dz);
-    if (len < 0.05) {
-      // Default weave backward-right relative to hero heading
-      dx = -Math.sin(this.heroYaw);
-      dz = -Math.cos(this.heroYaw);
-    } else {
-      dx /= len;
-      dz /= len;
-    }
-    this.combat.dodgeDirX = dx;
-    this.combat.dodgeDirZ = dz;
-    this.audio.playRoll();
-  }
-
-  private triggerMeleeAttack(kind: 'light' | 'heavy'): void {
-    if (this.phase !== 'playing' || this.activeVehicle || this.combat.isSwimming) return;
-    if (this.combat.dodgeTimer > 0) return;
-    if (this.combat.activeMove) {
-      // Input buffering during last 55% of swing so 3-hit combos feel crisp!
-      const prog = this.combat.moveTimer / Math.max(0.05, this.combat.activeMove.duration);
-      if (prog >= 0.35) this.combat.bufferedAttack = kind;
-      return;
-    }
-
-    const style = FIGHTING_STYLES[this.combat.style];
-    let moveKey: 'light1' | 'light2' | 'light3' | 'heavy';
-    if (kind === 'heavy') {
-      moveKey = 'heavy';
-      this.combat.comboStep = 0;
-    } else {
-      if (this.combat.comboStep === 1 && this.combat.comboResetTimer > 0) {
-        moveKey = 'light2';
-        this.combat.comboStep = 2;
-      } else if (this.combat.comboStep === 2 && this.combat.comboResetTimer > 0) {
-        moveKey = 'light3';
-        this.combat.comboStep = 0;
+    const point = new THREE.Vector3();
+    if (mode === 'enter') {
+      if (t < 0.72) {
+        point.lerpVectors(interaction.start, interaction.door, eased / 0.72);
       } else {
-        moveKey = 'light1';
-        this.combat.comboStep = 1;
-      }
-    }
-
-    const move = style.moves[moveKey];
-    if (this.stamina < move.staminaCost) {
-      this.setStatusNote('Low stamina', 0.8);
-      return;
-    }
-    this.stamina = Math.max(0, this.stamina - move.staminaCost);
-    this.combat.activeMove = move;
-    this.combat.moveTimer = 0;
-    this.combat.comboResetTimer = 0.85;
-    this.combat.hitIdsThisSwing.clear();
-    this.combat.bufferedAttack = null;
-    this.combat.isBlocking = false;
-
-    // Step lunge toward facing direction
-    const fwdX = Math.sin(this.heroYaw);
-    const fwdZ = Math.cos(this.heroYaw);
-    this.playerVel.x = fwdX * move.lungeSpeed;
-    this.playerVel.z = fwdZ * move.lungeSpeed;
-    this.audio.playRoll();
-  }
-
-  private updateMeleeAndSwim(dt: number, pPos: { x: number; y: number; z: number }): void {
-    // 1. Decay hit-stop, combo & dodge timers
-    this.combat.dodgeCooldown = Math.max(0, this.combat.dodgeCooldown - dt);
-    this.combat.comboResetTimer = Math.max(0, this.combat.comboResetTimer - dt);
-    if (this.combat.comboResetTimer <= 0 && !this.combat.activeMove) {
-      this.combat.comboStep = 0;
-    }
-    if (this.combat.hitStopTimer > 0) {
-      this.combat.hitStopTimer = Math.max(0, this.combat.hitStopTimer - dt);
-    }
-
-    // 2. Active directional dodge weave
-    if (this.combat.dodgeTimer > 0) {
-      this.combat.dodgeTimer = Math.max(0, this.combat.dodgeTimer - dt);
-      const weaveSpd = 10.6;
-      this.playerVel.x = this.combat.dodgeDirX * weaveSpd;
-      this.playerVel.z = this.combat.dodgeDirZ * weaveSpd;
-    }
-
-    // 3. Active melee swing hitbox sweep (enemies + destructible props + crates!)
-    const move = this.combat.activeMove;
-    if (move) {
-      const style = FIGHTING_STYLES[this.combat.style];
-      const hitStopScale = this.combat.hitStopTimer > 0 ? 0.12 : 1.0;
-      this.combat.moveTimer += dt * style.speedMult * hitStopScale;
-      const prog = this.combat.moveTimer / Math.max(0.05, move.duration);
-
-      if (prog >= move.hitStart && prog <= move.hitEnd) {
-        const fwdX = Math.sin(this.heroYaw);
-        const fwdZ = Math.cos(this.heroYaw);
-        const effDmg = move.damage * style.damageMult;
-
-        for (const e of this.enemies) {
-          if (!e.alive || this.combat.hitIdsThisSwing.has(e.id)) continue;
-          const ep = e.body.translation();
-          const dx = ep.x - pPos.x;
-          const dz = ep.z - pPos.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist > move.range || Math.abs(ep.y - pPos.y) > 2.2) continue;
-          const dot = (dx * fwdX + dz * fwdZ) / Math.max(0.01, dist);
-          if (dot < move.arcCos) continue;
-
-          this.combat.hitIdsThisSwing.add(e.id);
-          const dir = new THREE.Vector3(dx, 0.28, dz).normalize();
-          this.damageEnemy(e, effDmg, dir, new THREE.Vector3(ep.x, ep.y + 0.4, ep.z));
-          e.body.applyImpulse({ x: dir.x * move.knockback, y: move.triggersHeavyKnockdown ? 3.8 : 1.0, z: dir.z * move.knockback }, true);
-          this.combat.hitStopTimer = Math.max(this.combat.hitStopTimer, move.hitStop);
-          this.combat.meleeHitCount += 1;
-          this.shakeIntensity = Math.max(this.shakeIntensity, move.triggersHeavyKnockdown ? 0.34 : 0.16);
-          this.hitMarker = 1.0;
-          this.spawnSparks(new THREE.Vector3(ep.x, ep.y + 0.5, ep.z), move.triggersHeavyKnockdown ? 12 : 6, move.sparkColor, 5.4);
-          this.audio.playCrateBreak();
-        }
-
-        // Melee strikes can also smash wooden crates & street props!
-        for (let cIdx = 0; cIdx < this.destructibleCrates.length; cIdx++) {
-          const c = this.destructibleCrates[cIdx];
-          if (c.broken || this.combat.hitIdsThisSwing.has(10000 + cIdx)) continue;
-          const dx = c.pos.x - pPos.x;
-          const dz = c.pos.z - pPos.z;
-          if (Math.hypot(dx, dz) <= move.range + 0.5) {
-            this.combat.hitIdsThisSwing.add(10000 + cIdx);
-            this.damageCrate(c, effDmg, c.pos);
-            this.combat.hitStopTimer = Math.max(this.combat.hitStopTimer, move.hitStop * 0.7);
-          }
-        }
-        for (const prop of this.destructibleStreetProps) {
-          if (prop.detached || prop.broken || this.combat.hitIdsThisSwing.has(20000 + prop.id)) continue;
-          const dx = prop.pos.x - pPos.x;
-          const dz = prop.pos.z - pPos.z;
-          if (Math.hypot(dx, dz) <= move.range + prop.radius) {
-            this.combat.hitIdsThisSwing.add(20000 + prop.id);
-            prop.hp -= effDmg;
-            this.spawnSparks(new THREE.Vector3(prop.pos.x, prop.pos.y + 0.9, prop.pos.z), 6, move.sparkColor, 4.8);
-            if (prop.hp <= 0) {
-              detachDestructibleProp(prop, new THREE.Vector3(fwdX, 0, fwdZ), 8.2, (p, ct, col, s) => this.spawnSparks(p, ct, col, s));
-              this.audio.playCrateBreak();
-            }
-          }
-        }
-      }
-
-      if (prog >= 1.0) {
-        const queued = this.combat.bufferedAttack;
-        this.combat.activeMove = null;
-        this.combat.bufferedAttack = null;
-        if (queued) {
-          this.triggerMeleeAttack(queued);
-        }
-      }
-    }
-
-    // 4. Atlantic Ocean Swimming & Underwater Diving (integrated with Phase 1 Water Buoyancy!)
-    const prevSwimming = this.combat.isSwimming;
-    const inWaterZone = pPos.z >= ATLANTIC_WATER.minZ;
-    if (inWaterZone) {
-      const surfaceY = sampleWaterHeight(pPos.x, pPos.z, this.realTime);
-      const footY = pPos.y - PLAYER_FOOT_OFFSET;
-      if (footY < surfaceY - 0.15) {
-        this.combat.isSwimming = true;
-        if (!prevSwimming) this.audio.playWaterSplash(Math.min(1, Math.abs(this.playerVel.y) / 8 + 0.35));
-        this.grounded = false;
-        this.combat.isDiving = this.held.has('KeyC') || footY < surfaceY - 1.35;
-
-        if (this.held.has('KeyC')) {
-          this.playerVel.y = -3.8;
-        } else if (this.held.has('ShiftLeft') || this.held.has('ShiftRight')) {
-          this.playerVel.y = 4.6;
-        } else {
-          // Gentle Archimedes buoyancy pulling swimmer toward wave surface
-          const targetFootY = surfaceY - 0.95;
-          this.playerVel.y = (targetFootY - footY) * 5.2;
-        }
-
-        // Underwater Oxygen depletion & surface recovery
-        if (this.combat.isDiving && pPos.y < surfaceY + 0.1) {
-          this.combat.oxygen = Math.max(0, this.combat.oxygen - dt * 11.5);
-          if (this.combat.oxygen <= 0 && Math.random() < dt * 1.4) {
-            this.damagePlayer(6);
-          }
-        } else {
-          this.combat.oxygen = Math.min(100, this.combat.oxygen + dt * 28);
-        }
-      } else {
-        this.combat.isSwimming = false;
-        if (prevSwimming) this.audio.playWaterSplash(0.35);
-        this.combat.isDiving = false;
-        this.combat.oxygen = Math.min(100, this.combat.oxygen + dt * 32);
+        point.lerpVectors(interaction.door, interaction.finish, (t - 0.72) / 0.28);
       }
     } else {
-      this.combat.isSwimming = false;
-      if (prevSwimming) this.audio.playWaterSplash(0.3);
-      this.combat.isDiving = false;
-      this.combat.oxygen = Math.min(100, this.combat.oxygen + dt * 32);
+      point.lerpVectors(interaction.start, interaction.finish, eased);
     }
-  }
+    this.playerBody.setTranslation({ x: point.x, y: point.y, z: point.z }, true);
+    this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.playerVel = { x: 0, y: 0, z: 0 };
+    this.heroYaw = vehicle.yaw + (interaction.side > 0 ? Math.PI / 2 : -Math.PI / 2);
+    if (this.heroRig) this.heroRig.root.visible = mode === 'exit' || t < 0.98;
 
-  private addWantedHeat(amount: number): void {
-    this.wantedHeat = Math.min(6.0, this.wantedHeat + amount);
-    const nextStars = Math.min(6, Math.ceil(this.wantedHeat));
-    if (nextStars > this.wantedLevel) {
-      this.wantedLevel = nextStars;
-      const tier = WANTED_TIERS[this.wantedLevel - 1];
-      this.setStatusNote(`Wanted ${'★'.repeat(this.wantedLevel)} — ${tier?.label ?? 'Pursuit'}`, 2.0);
-      this.audio.playWantedStar(this.wantedLevel);
-      if (this.wantedLevel >= 2) {
-        const pPosNow = this.playerBody?.translation();
-        const distName = pPosNow ? this.accraCity.getDistrictName(pPosNow.x, pPosNow.z) : 'Makola Market';
-        const callout = this.scannerStitcher.enqueueCrimeCallout(
-          this.activeVehicle ? 'pursuit' : 'shots',
-          this.activeVehicle?.handling.name ?? null,
-          distName,
-          (dur) => this.audio.playScannerStaticBed(dur)
-        );
-        if (!callout) {
-          this.audio.playPoliceRadioSquelch();
-          this.voiceBank.speak('policeDispatch', 0.85, 1.15);
-        }
+    if (interaction.elapsed < interaction.duration) return;
+
+    if (mode === 'enter') {
+      this.activeVehicle = vehicle;
+      this.playerBody.setTranslation(
+        { x: interaction.finish.x, y: interaction.finish.y, z: interaction.finish.z },
+        true
+      );
+      if (this.heroRig) this.heroRig.root.visible = false;
+      this.audio.setRadioStation(this.radioIndex, false);
+      this.setStatusNote(`${vehicle.handling.isHeli || vehicle.handling.isPlane ? 'Piloting' : 'Driving'} ${vehicle.handling.name}`, 1.4);
+    } else {
+      this.activeVehicle = null;
+      vehicle.doorOpen = false;
+      this.audio.setEngineLoop(false, 0);
+      this.audio.setRadioStation(0, false);
+      this.playerBody.setTranslation(
+        { x: interaction.finish.x, y: interaction.finish.y, z: interaction.finish.z },
+        true
+      );
+      this.playerBody.setLinvel(
+        { x: interaction.bailVelocity.x, y: interaction.bailVelocity.y, z: interaction.bailVelocity.z },
+        true
+      );
+      this.playerVel = {
+        x: interaction.bailVelocity.x,
+        y: interaction.bailVelocity.y,
+        z: interaction.bailVelocity.z,
+      };
+      this.heroYaw = vehicle.yaw;
+      this.camYaw = vehicle.yaw + Math.PI;
+      this.vehicleCamYawOffset = 0;
+      if (this.heroRig) this.heroRig.root.visible = true;
+      if (interaction.bailSpeed > 10 && !vehicle.handling.isHeli && !vehicle.handling.isPlane) {
+        this.isRolling = true;
+        this.rollProgress = 0;
+        this.actionDirX = Math.sin(vehicle.yaw);
+        this.actionDirZ = Math.cos(vehicle.yaw);
+        this.setStatusNote('Bailed Out!', 1.2);
+        this.audio.playRoll();
+      } else {
+        this.setStatusNote('On foot', 1.0);
       }
+      this.emitHud();
     }
-    this.wantedCooling = false;
+
+    this.vehicleInteraction = null;
   }
 
   private updateVehicleControls(dt: number): void {
@@ -3714,6 +3534,9 @@ export class GameEngine {
       v.root.rotation.y = v.yaw;
       v.bodyPivot.rotation.x = v.suspPitch;
       v.bodyPivot.rotation.z = v.suspRoll;
+      for (let i = 0; i < v.doorPivots.length; i++) {
+        v.doorPivots[i].rotation.y = v.doorOpen ? (i === 0 ? -1.12 : 1.12) : 0;
+      }
 
       const fwdSpd = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
       for (const w of v.wheels) {
@@ -3823,7 +3646,9 @@ export class GameEngine {
   private fixedPhysicsStep(dt: number): void {
     // Player or active vehicle step
     if (this.phase === 'playing') {
-      if (this.activeVehicle) {
+      if (this.vehicleInteraction) {
+        this.updateVehicleInteraction(dt);
+      } else if (this.activeVehicle) {
         this.updateVehicleControls(dt);
       } else {
         this.updatePlayerMovement(dt);
