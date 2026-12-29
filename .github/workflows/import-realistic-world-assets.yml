@@ -42,6 +42,10 @@ jobs:
           download coconut-palm-tree public/models/realistic/city/palm-coconut.glb
           download modern-led-street-light public/models/realistic/city/streetlight.glb
           download three-lamp-traffic-light public/models/realistic/city/trafficlight.glb
+          download red-octagonal-stop-sign public/models/realistic/city/stop-sign.glb
+          download metal-garbage-can public/models/realistic/city/trashcan.glb
+          download orange-traffic-cone public/models/realistic/city/cone.glb
+          download red-propane-tank public/models/realistic/city/propane.glb
           # These optional animated CC0 variants are inspected before the game uses them.
           for slug in special-forces-soldier police-officer-character; do
             if curl --fail --location --retry 2 "https://mint.gg/free-3d-models/download/${slug}-animated.glb" --output "public/models/realistic/characters/${slug}-animated.glb"; then
