@@ -1,0 +1,49 @@
+name: Import realistic CC0 character assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-realistic-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-characters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download high-detail rigged CC0 characters
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/models/realistic
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb" \
+            --output public/models/realistic/man_base_rigged.glb
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb" \
+            --output public/models/realistic/woman_base_rigged.glb
+          node --input-type=module <<'NODE'
+          import { readFileSync, statSync } from 'node:fs';
+          for (const path of [
+            'public/models/realistic/man_base_rigged.glb',
+            'public/models/realistic/woman_base_rigged.glb'
+          ]) {
+            const bytes = readFileSync(path);
+            if (bytes.subarray(0, 4).toString('ascii') !== 'glTF') {
+              throw new Error(`Not a GLB file: ${path}`);
+            }
+            if (statSync(path).size < 100_000) {
+              throw new Error(`Unexpectedly small model: ${path}`);
+            }
+            console.log(`${path}: ${(statSync(path).size / 1024 / 1024).toFixed(2)} MB, GLB header OK`);
+          }
+          NODE
+      - name: Commit imported assets
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Import high-detail CC0 rigged human assets"
+          file_pattern: "public/models/realistic/*.glb"
