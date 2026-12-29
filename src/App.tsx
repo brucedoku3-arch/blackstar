@@ -509,7 +509,7 @@ export default function App() {
             </div>
 
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
-              Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · M Map · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
+              Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · M Map · U Fighting Style · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
             </div>
           </div>
         </div>
