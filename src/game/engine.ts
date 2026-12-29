@@ -1231,14 +1231,31 @@ export class GameEngine {
         ally.root.visible = false;
         return;
       }
-      ally.root.visible = true;
       const slot = followSlots[index] ?? followSlots[2];
       const targetX = p.x - forwardX * slot.back + rightX * slot.side;
       const targetZ = p.z - forwardZ * slot.back + rightZ * slot.side;
       const dx = targetX - ally.root.position.x;
       const dz = targetZ - ally.root.position.z;
       const distance = Math.hypot(dx, dz);
-      const step = Math.min(distance, (distance > 12 ? 10.5 : 6.0) * dt);
+
+      // Keep the crew with Bruce during long highway drives. When a companion falls
+      // far behind, move them into formation while hidden rather than leaving them
+      // stranded hundreds of metres back in the previous region.
+      if (distance > 80) {
+        ally.root.visible = false;
+        ally.root.position.set(targetX, 0.44, targetZ);
+        ally.root.rotation.y = this.heroYaw + Math.PI;
+        return;
+      }
+      ally.root.visible = true;
+
+      const vehicleSpeed = this.activeVehicle
+        ? Math.hypot(this.activeVehicle.vel.x, this.activeVehicle.vel.z)
+        : 0;
+      const followSpeed = this.activeVehicle
+        ? Math.max(18, Math.min(42, vehicleSpeed + 5))
+        : distance > 12 ? 10.5 : 6.0;
+      const step = Math.min(distance, followSpeed * dt);
       if (distance > 0.8 && step > 0) {
         ally.root.position.x += (dx / distance) * step;
         ally.root.position.z += (dz / distance) * step;
