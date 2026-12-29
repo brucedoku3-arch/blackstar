@@ -88,6 +88,7 @@ import {
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
+import { getStreetRank } from './progression';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -1397,7 +1398,7 @@ export class GameEngine {
     const prevMax = this.maxHealth;
     this.heroIndex = idx;
     const hero = HERO_DEFS[idx];
-    this.maxHealth = hero.maxHealth;
+    this.maxHealth = hero.maxHealth + getStreetRank(this.respect).healthBonus;
     const ratio = prevMax > 0 ? this.health / prevMax : 1;
     this.health = Math.max(1, Math.min(this.maxHealth, Math.round(ratio * this.maxHealth)));
     this.heroRig?.setGlbOverride(this.glbRegistry, hero.id);
@@ -1739,6 +1740,8 @@ export class GameEngine {
     this.resetRunState();
     this.cash = savedCash;
     this.respect = savedRespect;
+    this.maxHealth = this.getActiveHero().maxHealth + getStreetRank(this.respect).healthBonus;
+    this.health = this.maxHealth;
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
     this.campaignMissionIndex = unlockedMission - 1;
@@ -2140,7 +2143,7 @@ export class GameEngine {
     this.activeDialogue = null;
     this.activeDialogueOnComplete = undefined;
     this.dialogueTimer = 0;
-    this.maxHealth = this.getActiveHero().maxHealth;
+    this.maxHealth = this.getActiveHero().maxHealth + getStreetRank(this.respect).healthBonus;
     this.health = this.maxHealth;
     this.heroRig?.applyHeroLook(this.getActiveHero());
 
@@ -3017,7 +3020,16 @@ export class GameEngine {
 
     const missionReward = mission.reward;
     this.cash += missionReward;
+    const previousRank = getStreetRank(this.respect);
     this.respect += 4 + mission.actNumber * 2;
+    const currentRank = getStreetRank(this.respect);
+    if (currentRank.name !== previousRank.name) {
+      this.maxHealth = this.getActiveHero().maxHealth + currentRank.healthBonus;
+      this.health = Math.min(this.maxHealth, this.health + currentRank.healthBonus - previousRank.healthBonus);
+      this.waveBanner = `RANK UP · ${currentRank.name.toUpperCase()}`;
+      this.waveBannerTimer = 4.0;
+      this.setStatusNote(`Street reputation increased · ${currentRank.name} · Health capacity +${currentRank.healthBonus - previousRank.healthBonus}`, 4.0);
+    }
     try {
       const unlockedMission = this.campaignFinished
         ? CAMPAIGN_MISSIONS.length
@@ -6185,6 +6197,10 @@ export class GameEngine {
       score: this.score,
       cash: this.cash,
       respect: this.respect,
+      streetRank: getStreetRank(this.respect).name,
+      rankProgress: getStreetRank(this.respect).progress,
+      rankNextRespect: getStreetRank(this.respect).nextRespect,
+      rankHealthBonus: getStreetRank(this.respect).healthBonus,
       bestScore: this.bestScore,
       wave: this.wave,
       enemiesAlive: alive,

@@ -461,6 +461,10 @@ export interface HudSnapshot {
   score: number;
   cash: number;
   respect: number;
+  streetRank: string;
+  rankProgress: number;
+  rankNextRespect: number | null;
+  rankHealthBonus: number;
   bestScore: number;
   wave: number;
   enemiesAlive: number;

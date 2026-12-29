@@ -283,6 +283,13 @@ export function GameHud({
               <span>RESPECT {hud.respect.toLocaleString()}</span>
               <span>CONTROL {hud.reclaimedTerritories.length}/{hud.territoryTotal}</span>
             </div>
+            <div className="flex items-center gap-2 text-[9px] uppercase tracking-[0.16em] text-[rgba(243,240,232,0.7)]">
+              <span className="font-bold text-[#f6bd45]">{hud.streetRank}</span>
+              {hud.rankNextRespect !== null ? <span>{Math.max(0, hud.rankNextRespect - hud.respect)} respect to next rank</span> : <span>Top rank reached</span>}
+            </div>
+            <div className="h-1 w-40 max-w-full bg-[rgba(255,255,255,0.12)] overflow-hidden">
+              <div className="h-full bg-[#f6bd45] transition-[width] duration-300" style={{ width: `${hud.rankProgress}%` }} />
+            </div>
           </>
         ) : (
           <div className="font-display text-2xl font-bold leading-none tracking-wide text-[#f3f0e8]">
