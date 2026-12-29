@@ -51,6 +51,15 @@ const m = (
 });
 
 export const CAMPAIGN_SAVE_KEY = 'blackstar_long_way_home_v2';
+export const CAMPAIGN_TERRITORIES = [
+  'Accra',
+  'Tema Corridor',
+  'Eastern Region',
+  'Ashanti Region',
+  'Central Coast',
+  'Western Coast',
+  'Northern Region',
+] as const;
 export const CAMPAIGN_TITLE = 'BLACKSTAR: THE LONG WAY HOME';
 export const CAMPAIGN_TAGLINE =
   'One country. A crew divided. A city worth fighting for. Bruce is home.';
