@@ -26,6 +26,17 @@ test('taxi fares choose among the three nearest reachable Ghana destinations', (
   assert.equal(choice?.distance, 100);
 });
 
+test('taxi destination selection samples the random source exactly once', () => {
+  let calls = 0;
+  const choice = chooseTaxiFareDestination(
+    { x: 0, z: 0 },
+    TAXI_FARE_DESTINATIONS,
+    () => { calls += 1; return 0.5; },
+  );
+  assert.ok(choice);
+  assert.equal(calls, 1);
+});
+
 test('taxi destination selection is deterministic for a supplied random roll', () => {
   const low = chooseTaxiFareDestination({ x: 0, z: 0 }, TAXI_FARE_DESTINATIONS, () => 0);
   const high = chooseTaxiFareDestination({ x: 0, z: 0 }, TAXI_FARE_DESTINATIONS, () => 0.99);
