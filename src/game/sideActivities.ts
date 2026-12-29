@@ -49,3 +49,32 @@ export function getTaxiFareTimeLimit(distance: number): number {
   const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 0;
   return Math.max(90, Math.min(210, safeDistance / 12 + 55));
 }
+
+export const COURIER_DELIVERY_DESTINATIONS: readonly TaxiFareDestination[] = [
+  { x: 68, z: 8, label: 'Osu Oxford Street' },
+  { x: -28, z: 103, label: 'Jamestown Lighthouse' },
+  { x: 255, z: 76, label: 'Tema Harbour' },
+  { x: 520, z: -250, label: 'Koforidua Station' },
+  { x: -520, z: -250, label: 'Kumasi Kejetia' },
+  { x: -520, z: 460, label: 'Cape Coast Castle Road' },
+  { x: -760, z: 292, label: 'Takoradi Harbour' },
+  { x: 160, z: 690, label: 'Tamale Market' },
+] as const;
+
+export function chooseCourierDeliveryDestination(
+  origin: { x: number; z: number },
+  destinations: readonly TaxiFareDestination[] = COURIER_DELIVERY_DESTINATIONS,
+  random: () => number = Math.random,
+): TaxiFareChoice | null {
+  return chooseTaxiFareDestination(origin, destinations, random);
+}
+
+export function getCourierDeliveryReward(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 0;
+  return Math.round(400 + safeDistance * 1.45);
+}
+
+export function getCourierDeliveryTimeLimit(distance: number): number {
+  const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 0;
+  return Math.max(120, Math.min(300, safeDistance / 9 + 80));
+}

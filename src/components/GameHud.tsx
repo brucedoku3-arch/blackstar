@@ -243,7 +243,7 @@ export function GameHud({
           </span>
           <div className="flex flex-col">
             <span className="text-[9px] uppercase tracking-[0.2em] text-[rgba(243,240,232,0.56)]">
-              {hud.taxiJobActive ? 'GPS · TAXI FARE' : hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
+              {hud.taxiJobActive ? 'GPS · TAXI FARE' : hud.courierJobActive ? 'GPS · CARGO DELIVERY' : hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
             </span>
             <span className="text-xs font-bold text-[#f3f0e8]">{hud.campaignLocation}</span>
           </div>

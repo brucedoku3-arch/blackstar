@@ -29,6 +29,7 @@ An original Ghanaian 3D open-world action adventure built with React, Three.js a
 | Weapon wheel | Hold Q |
 | Quick-cycle weapon | E |
 | Start / cancel a taxi fare (while driving a taxi) | T |
+| Start / cancel a cargo delivery (while driving the cargo truck) | O |
 | Pause | Escape |
 
 The in-game HUD and menu show additional vehicle, combat and interaction controls.

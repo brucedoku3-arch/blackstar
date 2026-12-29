@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  chooseCourierDeliveryDestination,
   chooseTaxiFareDestination,
+  getCourierDeliveryReward,
+  getCourierDeliveryTimeLimit,
   getTaxiFareReward,
   getTaxiFareTimeLimit,
   TAXI_FARE_DESTINATIONS,
@@ -51,4 +54,21 @@ test('taxi timers stay inside the playable 90 to 210 second window', () => {
   assert.equal(getTaxiFareTimeLimit(420), 90);
   assert.equal(getTaxiFareTimeLimit(2400), 210);
   assert.equal(getTaxiFareTimeLimit(Number.NaN), 90);
+});
+
+test('courier delivery contracts pay more and allow a longer delivery window', () => {
+  assert.equal(getCourierDeliveryReward(100), 545);
+  assert.equal(getCourierDeliveryReward(-10), 400);
+  assert.equal(getCourierDeliveryTimeLimit(0), 120);
+  assert.equal(getCourierDeliveryTimeLimit(900), 180);
+  assert.equal(getCourierDeliveryTimeLimit(3000), 300);
+});
+
+test('courier destinations use the same safe nearest-destination selection rules', () => {
+  const choice = chooseCourierDeliveryDestination(
+    { x: 0, z: 0 },
+    [{ x: 10, z: 10, label: 'Depot' }, { x: 150, z: 0, label: 'Tema Harbour' }],
+    () => 0,
+  );
+  assert.equal(choice?.label, 'Tema Harbour');
 });

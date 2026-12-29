@@ -89,7 +89,7 @@ import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehic
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
-import { chooseTaxiFareDestination, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
+import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -292,6 +292,11 @@ export class GameEngine {
   private taxiJobTimer = 0;
   private taxiJobReward = 0;
   private taxiJobLabel = '';
+  private courierJobActive = false;
+  private courierJobTarget = new THREE.Vector3();
+  private courierJobTimer = 0;
+  private courierJobReward = 0;
+  private courierJobLabel = '';
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -1277,6 +1282,88 @@ export class GameEngine {
     }
   }
 
+  private updateCourierJob(dt: number): void {
+    if (!this.courierJobActive || !this.playerBody) return;
+    if (!this.activeVehicle || this.activeVehicle.kind !== 'delivery') {
+      this.courierJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Delivery cancelled · The cargo run ended when you left the truck', 2.8);
+      this.emitHud();
+      return;
+    }
+    this.courierJobTimer = Math.max(0, this.courierJobTimer - dt);
+    const p = this.activeVehicle.pos;
+    const distance = Math.hypot(p.x - this.courierJobTarget.x, p.z - this.courierJobTarget.z);
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.copy(this.courierJobTarget);
+      this.campaignMarkerGroup.rotation.y += dt * 0.75;
+    }
+    if (distance <= 20) {
+      this.courierJobActive = false;
+      this.cash += this.courierJobReward;
+      this.score += this.courierJobReward;
+      const previousRespect = this.respect;
+      this.respect += 2;
+      this.applyStreetRankUpgrade(previousRespect);
+      this.setStatusNote(`Cargo delivered · GH₵${this.courierJobReward.toLocaleString()} earned · Respect +2`, 3.6);
+      this.waveBanner = 'DELIVERY COMPLETE · CARGO SIGNED';
+      this.waveBannerTimer = 3.2;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.audio.playWaveClear();
+      this.saveCampaignProfile();
+      this.emitHud();
+      return;
+    }
+    if (this.courierJobTimer <= 0) {
+      this.courierJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Delivery missed · The cargo contract expired', 3.2);
+      this.waveBanner = 'DELIVERY FAILED';
+      this.waveBannerTimer = 2.6;
+      this.emitHud();
+    }
+  }
+
+  private startCourierJob(): void {
+    if (this.courierJobActive) {
+      this.courierJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Cargo contract cancelled', 1.8);
+      this.emitHud();
+      return;
+    }
+    if (this.taxiJobActive) {
+      this.setStatusNote('Finish or cancel the current taxi fare first', 2.4);
+      return;
+    }
+    if (!this.activeVehicle || this.activeVehicle.kind !== 'delivery') {
+      this.setStatusNote('Cargo contracts require the Accra Cargo Truck · Press F near the delivery truck', 2.8);
+      return;
+    }
+    if (this.missionStage === 'campaign_travel' || this.missionStage === 'campaign_checkpoint' || this.missionStage === 'campaign_recover' || this.missionStage === 'campaign_combat') {
+      this.setStatusNote('Finish the current story objective before accepting a cargo contract', 2.6);
+      return;
+    }
+    const choice = chooseCourierDeliveryDestination(this.activeVehicle.pos);
+    if (!choice) {
+      this.setStatusNote('No cargo contracts available from this depot', 2.0);
+      return;
+    }
+    this.courierJobTarget.set(choice.x, 0, choice.z);
+    this.courierJobLabel = choice.label;
+    this.courierJobReward = getCourierDeliveryReward(choice.distance);
+    this.courierJobTimer = getCourierDeliveryTimeLimit(choice.distance);
+    this.courierJobActive = true;
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.copy(this.courierJobTarget);
+    }
+    this.setStatusNote(`Cargo loaded · Deliver to ${choice.label} · Press O to cancel`, 3.2);
+    this.audio.playWaveClear();
+    this.emitHud();
+  }
+
   private startTaxiJob(): void {
     if (this.taxiJobActive) {
       this.taxiJobActive = false;
@@ -1316,6 +1403,7 @@ export class GameEngine {
   private updateCampaignTravelAndCrew(dt: number): void {
     if (this.phase !== 'playing' || !this.playerBody) return;
     this.updateTaxiJob(dt);
+    this.updateCourierJob(dt);
     const travelling = this.missionStage === 'campaign_travel';
     const checkpointRun = this.missionStage === 'campaign_checkpoint';
     const recovering = this.missionStage === 'campaign_recover';
@@ -2304,6 +2392,8 @@ export class GameEngine {
     this.campaignTimerRemaining = null;
     this.taxiJobActive = false;
     this.taxiJobTimer = 0;
+    this.courierJobActive = false;
+    this.courierJobTimer = 0;
     this.taxiJobReward = 0;
     this.taxiJobLabel = '';
     this.campaignFinished = false;
@@ -2465,6 +2555,11 @@ export class GameEngine {
       // Horn / Police Siren toggle
       if (code === 'KeyT') {
         this.startTaxiJob();
+        this.held.add(code);
+        return;
+      }
+      if (code === 'KeyO') {
+        this.startCourierJob();
         this.held.add(code);
         return;
       }
@@ -6349,20 +6444,21 @@ export class GameEngine {
       specialCooldownRatio:
         hero.specialCooldown > 0 ? Math.min(1, this.specialCooldownTimer / hero.specialCooldown) : 0,
       missionStage: this.missionStage,
-      missionObjective: this.taxiJobActive ? `Taxi fare · Take the passenger to ${this.taxiJobLabel}` : this.getMissionObjective(),
+      missionObjective: this.taxiJobActive ? `Taxi fare · Take the passenger to ${this.taxiJobLabel}` : this.courierJobActive ? `Cargo delivery · Take the shipment to ${this.courierJobLabel}` : this.getMissionObjective(),
       campaignMissionNumber: this.campaignMissionIndex + 1,
       campaignTotalMissions: CAMPAIGN_MISSIONS.length,
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
-      campaignLocation: this.taxiJobActive ? this.taxiJobLabel : CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
-      campaignTimerSeconds: this.taxiJobActive ? Math.ceil(this.taxiJobTimer) : this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
+      campaignLocation: this.taxiJobActive ? this.taxiJobLabel : this.courierJobActive ? this.courierJobLabel : CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
+      campaignTimerSeconds: this.taxiJobActive ? Math.ceil(this.taxiJobTimer) : this.courierJobActive ? Math.ceil(this.courierJobTimer) : this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
       taxiJobActive: this.taxiJobActive,
-      campaignTargetX: this.taxiJobActive ? this.taxiJobTarget.x : this.missionStage === 'campaign_travel'
+      courierJobActive: this.courierJobActive,
+      campaignTargetX: this.taxiJobActive ? this.taxiJobTarget.x : this.courierJobActive ? this.courierJobTarget.x : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.x ?? null)
           : this.missionStage === 'campaign_recover' ? this.flashDrivePos.x : null,
-      campaignTargetZ: this.taxiJobActive ? this.taxiJobTarget.z : this.missionStage === 'campaign_travel'
+      campaignTargetZ: this.taxiJobActive ? this.taxiJobTarget.z : this.courierJobActive ? this.courierJobTarget.z : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.z ?? null)
