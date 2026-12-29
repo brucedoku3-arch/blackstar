@@ -2639,9 +2639,20 @@ export class GameEngine {
       const dz = n.root.position.z - oz;
       const d = Math.hypot(dx, dz);
       if (d <= radius) {
+        const len = Math.max(0.01, d);
+        if (n.role === 'cop') {
+          // Patrol officers hold position, face the disturbance and issue a clear warning.
+          n.state = 'idleChat';
+          n.stateTimer = 2.8;
+          n.root.rotation.y = Math.atan2(ox - n.root.position.x, oz - n.root.position.z);
+          if (!barked && d < 26) {
+            barked = true;
+            this.voiceBank.speak('megaphoneWarning', 0.9, 1.02, true);
+          }
+          continue;
+        }
         n.state = n.role === 'vendor' && Math.random() < 0.3 ? 'cower' : 'fleePanic';
         n.stateTimer = 5.5 + Math.random() * 3.0;
-        const len = Math.max(0.01, d);
         n.fleeDirX = dx / len;
         n.fleeDirZ = dz / len;
         if (!barked && d < 20) {
