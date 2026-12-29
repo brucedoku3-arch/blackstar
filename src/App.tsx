@@ -137,13 +137,14 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
     points.map(([x, z]) => `${mapX(x)},${mapY(z)}`).join(' ');
   const routes: Array<Array<[number, number]>> = [
     [[0, -132], [-104, -154], [-228, -188], [-356, -218], [-486, -246]],
+    [[132, 76], [170, 76], [220, 76], [255, 76]],
     [[132, -76], [232, -112], [334, -164], [432, -208], [486, -246]],
     [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456], [-610, 432], [-722, 372], [-760, 292]],
     [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
   ];
   const hubs: Array<{ name: string; x: number; z: number; kind: string; territory: string }> = [
     { name: 'ACCRA', x: 0, z: 0, kind: 'capital', territory: 'Accra' },
-    { name: 'TEMA', x: 150, z: 76, kind: 'coast', territory: 'Tema Corridor' },
+    { name: 'TEMA', x: 255, z: 76, kind: 'coast', territory: 'Tema Corridor' },
     { name: 'KUMASI', x: -520, z: -250, kind: 'city', territory: 'Ashanti Region' },
     { name: 'KOFORIDUA', x: 520, z: -250, kind: 'city', territory: 'Eastern Region' },
     { name: 'CAPE COAST', x: -520, z: 460, kind: 'coast', territory: 'Central Coast' },
