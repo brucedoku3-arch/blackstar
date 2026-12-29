@@ -293,6 +293,7 @@ export interface SkeletonDriver {
   ) => void;
   poseCivilian: (time: number, speed: number) => void;
   poseStory: (time: number, mode: 'relaxed' | 'talking' | 'panicked' | 'jog') => void;
+  poseRiding: (time: number) => void;
 }
 
 function normalizeBoneKey(name: string): string {
@@ -727,6 +728,29 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
         applyDelta(rUpperArm, -0.02 - breath * 1.4, 0, armDropZ);
         applyDelta(rLowerArm, -0.22, 0, armDropZ);
       }
+    },
+    poseRiding: (time) => {
+      beginPose();
+      setMouthOpen(0);
+      const bob = Math.sin(time * 4.2) * 0.014;
+      applyDelta(hips, -0.12, Math.sin(time * 1.7) * 0.018, 0);
+      applyDelta(torso, 0.10 + bob, 0, 0);
+      applyDelta(head, -0.035, Math.sin(time * 0.9) * 0.025, 0);
+
+      // Seated motorcycle posture: thighs forward, knees bent, feet tucked toward the pegs.
+      applyDelta(lUpperLeg, -0.78, 0, -0.10);
+      applyDelta(lLowerLeg, 1.22, 0, 0);
+      applyDelta(lFoot, -0.32, 0, 0);
+      applyDelta(rUpperLeg, -0.78, 0, 0.10);
+      applyDelta(rLowerLeg, 1.22, 0, 0);
+      applyDelta(rFoot, -0.32, 0, 0);
+
+      // Both hands reach forward to the handlebars.
+      applyDelta(lUpperArm, -1.08, 0.04, -armDropZ);
+      applyDelta(lLowerArm, -0.62, 0, -armDropZ);
+      applyDelta(rUpperArm, -1.08, -0.04, armDropZ);
+      applyDelta(rLowerArm, -0.62, 0, armDropZ);
+      wrapper.position.y = bob;
     },
   };
 }
