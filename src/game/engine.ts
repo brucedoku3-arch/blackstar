@@ -2903,7 +2903,7 @@ export class GameEngine {
       const distPlayer = Math.hypot(bodyPos.x - pPos.x, bodyPos.z - pPos.z);
       if (n.barkCooldown > 0) n.barkCooldown -= dt;
 
-      if (distPlayer < closestDist && n.state !== 'fleePanic' && n.state !== 'falling' && n.state !== 'defeated' && !this.activeVehicle) {
+      if (distPlayer < closestDist && n.state !== 'fleePanic' && !this.activeVehicle) {
         closestDist = distPlayer;
         closest = n;
       }
