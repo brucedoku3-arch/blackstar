@@ -329,6 +329,24 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
   const hips = find(['Hips', 'Pelvis']);
   const torso = find(['Torso', 'Spine1', 'Spine', 'Chest']);
   const head = find(['Head']);
+  const jaw = find(['Jaw', 'JawOpen', 'JawBone']);
+  const mouthMorphs: Array<{ mesh: THREE.Mesh; index: number }> = [];
+  wrapper.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.morphTargetDictionary || !mesh.morphTargetInfluences) return;
+    Object.entries(mesh.morphTargetDictionary).forEach(([name, index]) => {
+      if (/mouth.?open|jaw.?open|viseme.?aa|viseme.?oh/i.test(name)) {
+        mouthMorphs.push({ mesh, index });
+      }
+    });
+  });
+  const setMouthOpen = (amount: number) => {
+    const open = THREE.MathUtils.clamp(amount, 0, 0.7);
+    mouthMorphs.forEach(({ mesh, index }) => {
+      if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[index] = open;
+    });
+    applyDelta(jaw, open * 0.38, 0, 0);
+  };
   const lUpperArm = find(['UpperArm.L', 'UpperArmL', 'UpperArm_L', 'LeftArm', 'L_UpperArm']);
   const lLowerArm = find(['LowerArm.L', 'LowerArmL', 'LowerArm_L', 'LeftForeArm', 'L_LowerArm']);
   const rUpperArm = find(['UpperArm.R', 'UpperArmR', 'UpperArm_R', 'RightArm', 'R_UpperArm']);
@@ -609,6 +627,7 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
     },
     poseCivilian: (time, speed) => {
       beginPose();
+      setMouthOpen(0);
       const walkFactor = THREE.MathUtils.clamp(speed / 1.6, 0, 1);
       const stride = time * (5.2 + walkFactor * 1.4);
       const swing = Math.sin(stride) * 0.48 * walkFactor;
@@ -647,6 +666,7 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
     poseStory: (time, mode) => {
       beginPose();
       if (mode === 'jog') {
+        setMouthOpen(0);
         const stride = time * 9.5;
         const swing = Math.sin(stride) * 0.72;
         const hipYaw = Math.sin(stride) * 0.08;
@@ -674,6 +694,9 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
       wrapper.position.y = 0;
       const fast = mode === 'panicked';
       const talk = mode === 'talking' || fast;
+      // Drive available jaw bones or facial morph targets while NPC dialogue is playing.
+      const mouthPulse = talk ? 0.08 + Math.max(0, Math.sin(time * (fast ? 10.5 : 7.2))) * 0.42 : 0;
+      setMouthOpen(mouthPulse);
       const breath = Math.sin(time * (fast ? 5.2 : 2.1)) * (fast ? 0.045 : 0.018);
       const sway = Math.sin(time * (fast ? 2.4 : 0.95)) * (fast ? 0.06 : 0.025);
 
