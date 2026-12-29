@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "desktop:win": "electron-builder --win portable --x64 --publish never"
+    "desktop:win": "electron-builder --win portable --x64 --publish never",
+    "test:progression": "tsx --test src/game/progression.test.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
