@@ -2595,6 +2595,11 @@ export class GameEngine {
       { key: 'woman_formal', name: 'Bena', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[58, -18], [58, 18]], speed: 1.45 },
       { key: 'woman_worker', name: 'Ofori', role: 'gang', dialogueId: 'gang_scout', path: [[-12, -62], [18, -62]], speed: 1.58 },
       { key: 'woman_casual', name: 'Tetteh', role: 'vendor', dialogueId: 'jamestown_local', path: [[-4, 112], [22, 112]], speed: 1.32 },
+      // Visible human patrol officers (not just police vehicles).
+      { key: 'police_officer', name: 'Officer Mensah', role: 'cop', dialogueId: 'police_officer', path: [[-10, 18], [-10, 30]], speed: 1.15 },
+      { key: 'police_officer', name: 'Officer Owusu', role: 'cop', dialogueId: 'police_officer', path: [[10, 30], [10, 18]], speed: 1.12 },
+      { key: 'police_officer', name: 'Officer Agyeman', role: 'cop', dialogueId: 'police_officer', path: [[-42, 12], [-42, -4]], speed: 1.18 },
+      { key: 'police_officer', name: 'Officer Boateng', role: 'cop', dialogueId: 'police_officer', path: [[42, -4], [42, 12]], speed: 1.16 },
     ];
 
     const skinTone = this.glbRegistry.getSkinTone();
