@@ -1790,7 +1790,7 @@ export class GameEngine {
   private tryPurchaseNearestBusiness(): boolean {
     if (!this.playerBody || this.activeVehicle) return false;
     const p = this.playerBody.translation();
-    const nearby = findNearestBusiness({ x: p.x, z: p.z }, 10);
+    const nearby = findNearestBusiness({ x: p.x, z: p.z }, 12);
     if (!nearby) { this.setStatusNote('Move closer to a marked business to inspect it', 2.0); return true; }
     const { business } = nearby;
     if (this.ownedBusinesses.has(business.id)) {
