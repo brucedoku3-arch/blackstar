@@ -37,7 +37,8 @@ test('timed checkpoint missions have usable routes and positive time limits', ()
 
 test('the core crew and witness remain present in the campaign cast', () => {
   const names = new Set(CAMPAIGN_CAST.map((character) => character.name));
-  for (const name of ['Bruce', 'Slimboy', 'Agovi', 'Kweku Storm', 'Naa Dede']) {
+  const coreCrew: readonly string[] = ['Bruce', 'Slimboy', 'Agovi', 'Kweku Storm', 'Naa Dede'];
+  for (const name of coreCrew) {
     assert.ok(names.has(name), `Missing campaign character: ${name}`);
   }
   assert.match(CAMPAIGN_CAST.find((character) => character.name === 'Bruce')?.role ?? '', /Main character/);
