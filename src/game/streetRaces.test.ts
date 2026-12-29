@@ -20,3 +20,35 @@ test('race prizes include a bounded time bonus',()=>{
  assert.equal(getStreetRacePayout(r,100),r.reward+250);assert.equal(getStreetRacePayout(r,1000),r.reward+500);
  assert.equal(getStreetRacePayout({...r,reward:-40},-5),0);
 });
+
+import { formatStreetRaceTime, sanitizeStreetRaceRecords, updateStreetRaceRecord } from './streetRaces';
+
+test('race personal bests persist only for known Ghana routes and improve on faster times', () => {
+  const route = GHANA_STREET_RACES[0];
+  const first = updateStreetRaceRecord({}, route.id, 88.37);
+  assert.equal(first.isNewRecord, true);
+  assert.equal(first.records[route.id], 88.4);
+  const slower = updateStreetRaceRecord(first.records, route.id, 92);
+  assert.equal(slower.isNewRecord, false);
+  assert.equal(slower.records[route.id], 88.4);
+  const faster = updateStreetRaceRecord(slower.records, route.id, 80);
+  assert.equal(faster.isNewRecord, true);
+  assert.equal(faster.previousBest, 88.4);
+  assert.equal(faster.records[route.id], 80);
+});
+
+test('race records reject unknown routes and malformed saved values', () => {
+  assert.deepEqual(sanitizeStreetRaceRecords({
+    'accra-market-sprint': 85.16,
+    'not-a-route': 20,
+    'tema-port-run': -4,
+    'kumasi-kejetia-circuit': Number.NaN,
+    'tamale-northern-dash': 5000,
+  }), { 'accra-market-sprint': 85.2 });
+  assert.deepEqual(sanitizeStreetRaceRecords('corrupt'), {});
+});
+
+test('race time formatting is stable for HUD and results', () => {
+  assert.equal(formatStreetRaceTime(88.4), '1:28.4');
+  assert.equal(formatStreetRaceTime(12), '0:12.0');
+});

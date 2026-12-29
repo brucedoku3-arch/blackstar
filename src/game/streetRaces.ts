@@ -42,3 +42,46 @@ export function getStreetRacePayout(route:StreetRaceRoute,remainingSeconds:numbe
   const safeTime=Number.isFinite(remainingSeconds)?Math.max(0,remainingSeconds):0;
   return Math.max(0,Math.floor(route.reward))+Math.min(500,Math.floor(safeTime/10)*25);
 }
+
+export type StreetRaceRecordBook = Record<string, number>;
+
+export function sanitizeStreetRaceRecords(value: unknown): StreetRaceRecordBook {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const source = value as Record<string, unknown>;
+  const validIds = new Set(GHANA_STREET_RACES.map((route) => route.id));
+  const records: StreetRaceRecordBook = {};
+  for (const [id, rawTime] of Object.entries(source)) {
+    if (!validIds.has(id) || typeof rawTime !== 'number' || !Number.isFinite(rawTime) || rawTime <= 0 || rawTime > 3600) continue;
+    records[id] = Math.round(rawTime * 10) / 10;
+  }
+  return records;
+}
+
+export interface StreetRaceRecordUpdate {
+  records: StreetRaceRecordBook;
+  isNewRecord: boolean;
+  previousBest: number | null;
+  newBest: number;
+}
+
+export function updateStreetRaceRecord(
+  previous: unknown,
+  routeId: string,
+  elapsedSeconds: number,
+): StreetRaceRecordUpdate {
+  const records = sanitizeStreetRaceRecords(previous);
+  const newBest = Number.isFinite(elapsedSeconds)
+    ? Math.max(0.1, Math.round(Math.max(0, elapsedSeconds) * 10) / 10)
+    : 3600;
+  const previousBest = records[routeId] ?? null;
+  const isNewRecord = previousBest === null || newBest < previousBest;
+  if (GHANA_STREET_RACES.some((route) => route.id === routeId) && isNewRecord) records[routeId] = newBest;
+  return { records, isNewRecord, previousBest, newBest };
+}
+
+export function formatStreetRaceTime(seconds: number): string {
+  const safeSeconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = (safeSeconds - minutes * 60).toFixed(1).padStart(4, '0');
+  return minutes + ':' + remainder;
+}

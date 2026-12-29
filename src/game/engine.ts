@@ -92,7 +92,7 @@ import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
-import { findNearbyStreetRace, getStreetRaceCheckpointProgress, getStreetRacePayout, GHANA_STREET_RACES, type StreetRaceRoute } from './streetRaces';
+import { findNearbyStreetRace, formatStreetRaceTime, getStreetRaceCheckpointProgress, getStreetRacePayout, GHANA_STREET_RACES, sanitizeStreetRaceRecords, updateStreetRaceRecord, type StreetRaceRoute } from './streetRaces';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -304,6 +304,7 @@ export class GameEngine {
   private streetRaceRoute: StreetRaceRoute | null = null;
   private streetRaceCheckpointIndex = 0;
   private streetRaceTimer = 0;
+  private streetRaceRecords: Record<string, number> = {};
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -1473,12 +1474,16 @@ export class GameEngine {
       this.streetRaceCheckpointIndex = progress.nextIndex;
       if (progress.complete) {
         const payout = getStreetRacePayout(route,this.streetRaceTimer);
+        const elapsed = Math.max(0.1, route.timeLimitSeconds - this.streetRaceTimer);
+        const record = updateStreetRaceRecord(this.streetRaceRecords, route.id, elapsed);
+        this.streetRaceRecords = record.records;
         this.streetRaceActive = false; this.streetRaceRoute = null;
         this.cash += payout; this.score += payout;
         const previousRespect = this.respect; this.respect += 4; this.applyStreetRankUpgrade(previousRespect);
         if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
-        this.waveBanner = 'STREET RACE WON'; this.waveBannerTimer = 3.6;
-        this.setStatusNote(`Race won · GH₵${payout.toLocaleString()} earned · Respect +4`,3.8);
+        this.waveBanner = record.isNewRecord ? 'NEW STREET RACE RECORD' : 'STREET RACE WON'; this.waveBannerTimer = 3.6;
+        const recordText = record.isNewRecord ? ' · NEW RECORD ' + formatStreetRaceTime(record.newBest) : ' · Best ' + formatStreetRaceTime(record.newBest);
+        this.setStatusNote(`Race won · GH₵${payout.toLocaleString()} earned · Respect +4${recordText}`,3.8);
         this.audio.playWaveClear(); this.saveCampaignProfile(); this.emitHud(); return;
       }
       const next = route.checkpoints[this.streetRaceCheckpointIndex];
@@ -2159,10 +2164,11 @@ export class GameEngine {
     let savedBusinessLevels = new Map<string, number>();
     let savedBusinessWorldHours = 0;
     let savedBusinessPaidThroughDay = 0;
+    let savedStreetRaceRecords: Record<string, number> = {};
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -2181,6 +2187,7 @@ export class GameEngine {
         savedBusinessLevels = sanitizeBusinessLevels(saved.businessLevels, savedBusinesses);
         if (Number.isFinite(saved.businessWorldHours)) savedBusinessWorldHours = Math.max(0, saved.businessWorldHours!);
         if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
+        savedStreetRaceRecords = sanitizeStreetRaceRecords(saved.streetRaceRecords);
       }
     } catch {
       unlockedMission = 1;
@@ -2210,6 +2217,7 @@ export class GameEngine {
     this.businessLevels = new Map(savedBusinessLevels);
     this.businessWorldHours = savedBusinessWorldHours;
     this.businessPaidThroughDay = Math.min(savedBusinessPaidThroughDay, Math.floor(savedBusinessWorldHours / 24));
+    this.streetRaceRecords = { ...savedStreetRaceRecords };
     for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
     this.campaignMissionIndex = unlockedMission - 1;
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
@@ -2495,6 +2503,7 @@ export class GameEngine {
         businessLevels: Object.fromEntries(this.businessLevels),
         businessWorldHours: this.businessWorldHours,
         businessPaidThroughDay: this.businessPaidThroughDay,
+        streetRaceRecords: this.streetRaceRecords,
         savedAt: Date.now(),
       }));
     } catch {
@@ -2626,6 +2635,7 @@ export class GameEngine {
     this.streetRaceRoute = null;
     this.streetRaceCheckpointIndex = 0;
     this.streetRaceTimer = 0;
+    this.streetRaceRecords = {};
     this.taxiJobTimer = 0;
     this.courierJobActive = false;
     this.courierJobTimer = 0;
@@ -6846,7 +6856,9 @@ export class GameEngine {
         if (this.streetRaceActive && this.streetRaceRoute) return `RACE · CHECKPOINT ${this.streetRaceCheckpointIndex + 1}/${this.streetRaceRoute.checkpoints.length} · [I] Cancel`;
         if (!vActive || !this.canUseStreetRaceVehicle(vActive.kind)) return null;
         const nearby = findNearbyStreetRace(vActive.pos,26);
-        return nearby ? `[I] Enter ${nearby.route.name} · GH₵${nearby.route.entryFee.toLocaleString()} entry · GH₵${nearby.route.reward.toLocaleString()} prize` : null;
+        if (!nearby) return null;
+        const best = this.streetRaceRecords[nearby.route.id];
+        return `[I] Enter ${nearby.route.name} · GH₵${nearby.route.entryFee.toLocaleString()} entry · GH₵${nearby.route.reward.toLocaleString()} prize${best ? ' · BEST ' + formatStreetRaceTime(best) : ' · NO RECORD'}`;
       })(),
       propertyPrompt: (() => {
         if (vActive) return null;
