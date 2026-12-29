@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getTrafficFollowingSpeed } from './worldSimulation';
 import { sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -5480,43 +5480,46 @@ export class GameEngine {
         const dx = wp[0] - v.pos.x;
         const dz = wp[1] - v.pos.z;
         const dist = Math.hypot(dx, dz);
-        // Obstacle yielding check ahead of nose (stops for player or stopped cars)
+        // Traffic yields to the player and follows nearby vehicles with a
+        // time-headway rule. This avoids bumper-to-bumper pileups and the old
+        // binary stop/start behaviour when a parked car occupied the lane.
         const fwdX = Math.sin(v.yaw);
         const fwdZ = Math.cos(v.yaw);
-        let blocked = false;
+        let leadGap = Infinity;
+        let leadSpeed = 0;
         const pdx = pPos.x - v.pos.x;
         const pdz = pPos.z - v.pos.z;
         const pAhead = pdx * fwdX + pdz * fwdZ;
         const pSide = Math.abs(pdx * fwdZ - pdz * fwdX);
-        if (pAhead > 1.5 && pAhead < 7.8 && pSide < 2.2) {
-          blocked = true;
-          if (Math.random() < dt * 0.35) this.audio.playHorn();
+        if (pAhead > 1.5 && pAhead < 12 && pSide < 2.2) {
+          leadGap = Math.max(0, pAhead - 1.5);
+          leadSpeed = 0;
+          if (pAhead < 7.8 && Math.random() < dt * 0.35) this.audio.playHorn();
         }
-        if (!blocked) {
-          for (const other of this.vehicles) {
-            if (other === v || other.destroyed) continue;
-            const odx = other.pos.x - v.pos.x;
-            const odz = other.pos.z - v.pos.z;
-            const oAhead = odx * fwdX + odz * fwdZ;
-            const oSide = Math.abs(odx * fwdZ - odz * fwdX);
-            if (oAhead > 2.2 && oAhead < 8.5 && oSide < 2.3) {
-              blocked = true;
-              break;
-            }
+        for (const other of this.vehicles) {
+          if (other === v || other.destroyed) continue;
+          const odx = other.pos.x - v.pos.x;
+          const odz = other.pos.z - v.pos.z;
+          const oAhead = odx * fwdX + odz * fwdZ;
+          const oSide = Math.abs(odx * fwdZ - odz * fwdX);
+          const bumperGap = oAhead - v.handling.halfL - other.handling.halfL;
+          if (oAhead > 2.2 && oAhead < 15 && oSide < 2.3 && bumperGap < leadGap) {
+            leadGap = Math.max(0, bumperGap);
+            leadSpeed = Math.max(0, other.vel.x * fwdX + other.vel.z * fwdZ);
           }
         }
         if (dist < 4.5) {
           v.trafficWpIdx = (v.trafficWpIdx + 1) % loop.length;
-        } else if (blocked && this.trafficPanicTimer <= 0) {
-          v.vel.x *= Math.exp(-6.5 * dt);
-          v.vel.z *= Math.exp(-6.5 * dt);
         } else {
           const targetYaw = Math.atan2(dx, dz);
           v.yaw = dampAngle(v.yaw, targetYaw, 3.6, dt);
           const panicMult = this.trafficPanicTimer > 0 ? 1.48 : 1.0;
           const cruise = (v.kind === 'trotro' ? 8.2 : 10.6) * panicMult;
-          v.vel.x = Math.sin(v.yaw) * cruise;
-          v.vel.z = Math.cos(v.yaw) * cruise;
+          const followingSpeed = getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
+          const currentSpeed = Math.hypot(v.vel.x, v.vel.z);
+          const adjustedSpeed = THREE.MathUtils.damp(currentSpeed, followingSpeed, followingSpeed < currentSpeed ? 5.5 : 2.2, dt);
+          v.vel.x = Math.sin(v.yaw) * adjustedSpeed;
+          v.vel.z = Math.cos(v.yaw) * adjustedSpeed;
           v.pos.x += v.vel.x * dt;
           v.pos.z += v.vel.z * dt;
           this.resolveVehicleWorldCollisions(v, false);
@@ -5525,8 +5528,9 @@ export class GameEngine {
         // 1-to-6 Star escalated Black Crown pursuit chase AI!
         v.sirenOn = true;
         const tier = WANTED_TIERS[Math.max(0, this.wantedLevel - 1)] ?? WANTED_TIERS[0];
-        const dx = pPos.x - v.pos.x;
-        const dz = pPos.z - v.pos.z;
+        const pursuitTarget = this.activeVehicle?.pos ?? pPos;
+        const dx = pursuitTarget.x - v.pos.x;
+        const dz = pursuitTarget.z - v.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 3.5) {
           const targetYaw = Math.atan2(dx, dz);
