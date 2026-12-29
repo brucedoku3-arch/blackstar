@@ -817,6 +817,40 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     perimeterD.position.set(hub.x + 130, 0.04, hub.z);
     group.add(perimeterD);
 
+    // Realistic street furniture gives each regional junction road-level detail.
+    const junctions: Array<[number, number, number]> = [
+      [-12, -12, 0], [12, -12, Math.PI / 2], [12, 12, Math.PI], [-12, 12, -Math.PI / 2],
+    ];
+    junctions.forEach(([ox, oz, rotation]) => {
+      const signal = worldAssets?.cloneFitted('trafficlight', { height: 4.6, disableCastShadow: true });
+      if (signal) {
+        signal.position.set(hub.x + ox, 0, hub.z + oz);
+        signal.rotation.y = rotation;
+        group.add(signal);
+      }
+    });
+    const lampOffsets: Array<[number, number]> = [
+      [-116, -116], [116, -116], [-116, 116], [116, 116],
+      [-116, 0], [116, 0], [0, -116], [0, 116],
+    ];
+    lampOffsets.forEach(([ox, oz], index) => {
+      const lamp = worldAssets?.cloneFitted('streetlamp', { height: 7.2, disableCastShadow: true });
+      if (!lamp) return;
+      lamp.position.set(hub.x + ox, 0, hub.z + oz);
+      lamp.rotation.y = (index % 4) * Math.PI / 2;
+      group.add(lamp);
+    });
+    for (const [ox, oz, rotation] of [
+      [-104, -104, 0], [104, -104, Math.PI / 2],
+      [104, 104, Math.PI], [-104, 104, -Math.PI / 2],
+    ] as Array<[number, number, number]>) {
+      const stop = worldAssets?.cloneFitted('sign_stop', { height: 2.8, disableCastShadow: true });
+      if (!stop) continue;
+      stop.position.set(hub.x + ox, 0, hub.z + oz);
+      stop.rotation.y = rotation;
+      group.add(stop);
+    }
+
     // A modest four-quadrant town centre: realistic imported buildings, open streets,
     // and explicit Rapier blockers so cars and pedestrians cannot pass through them.
     const blocks: Array<[number, number]> = [
