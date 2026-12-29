@@ -602,7 +602,7 @@ export default function App() {
             </div>
             <div className="p-4 sm:px-7 border-t border-[rgba(255,255,255,0.1)] flex justify-between items-center gap-3">
               <span className="text-[10px] text-[rgba(243,240,232,0.5)]">Mission 01 is the opening playable chapter.</span>
-              <button type="button" onClick={() => { setCampaignOpen(false); engineRef.current?.startGame(); }} className="px-5 py-3 bg-[#f6bd45] text-[#101820] text-xs font-bold uppercase tracking-wider hover:bg-[#ffd16e]">Start Homecoming</button>
+              <button type="button" onClick={() => { setCampaignOpen(false); engineRef.current?.startGame(); }} className="px-5 py-3 bg-[#f6bd45] text-[#101820] text-xs font-bold uppercase tracking-wider hover:bg-[#ffd16e]">Begin The Long Way Home</button>
             </div>
           </div>
         </div>
