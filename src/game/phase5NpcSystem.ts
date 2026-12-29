@@ -53,6 +53,15 @@ export const DIALOGUE_TREES: Record<string, DialogueChoiceTree> = {
     negativeReply: 'Fine by me. Just do not sink your taxi into my nets!',
     positiveReward: 'stamina',
   },
+  police_officer: {
+    id: 'police_officer',
+    speaker: 'Patrol Officer',
+    color: '#93c5fd',
+    prompt: 'Evening, boss. Keep the road clear and report anything suspicious around the market.',
+    positiveReply: 'Good looking out. We have a patrol near the south junction if you need assistance.',
+    negativeReply: 'Alright. Stay safe and do not cause trouble out here.',
+    positiveReward: 'intel',
+  },
   ringroad_commuter: {
     id: 'ringroad_commuter',
     speaker: 'Accra Commuter',
