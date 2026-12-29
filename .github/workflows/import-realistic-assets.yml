@@ -39,7 +39,13 @@ jobs:
             if (statSync(path).size < 100_000) {
               throw new Error(`Unexpectedly small model: ${path}`);
             }
+            const jsonLength = bytes.readUInt32LE(12);
+            const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8').trim());
+            const jointNames = (json.skins ?? []).flatMap((skin) => (skin.joints ?? []).map((index) => json.nodes?.[index]?.name ?? `node-${index}`));
+            const animationNames = (json.animations ?? []).map((animation) => animation.name ?? 'unnamed');
             console.log(`${path}: ${(statSync(path).size / 1024 / 1024).toFixed(2)} MB, GLB header OK`);
+            console.log('Rig joints:', jointNames.join(', '));
+            console.log('Animation clips:', animationNames.join(', '));
           }
           NODE
       - name: Commit imported assets
