@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p public/models/realistic/vehicles public/models/realistic/city
+          mkdir -p public/models/realistic/vehicles public/models/realistic/city public/models/realistic/characters
           download() {
             local slug="$1"
             local output="$2"
@@ -38,13 +38,32 @@ jobs:
           download realistic-city-building public/models/realistic/city/building-modern.glb
           download small-apartment-building public/models/realistic/city/building-residential.glb
           download apartment-building public/models/realistic/city/building-apartment.glb
+          # These optional animated CC0 variants are inspected before the game uses them.
+          for slug in special-forces-soldier police-officer-character; do
+            if curl --fail --location --retry 2 "https://mint.gg/free-3d-models/download/${slug}-animated.glb" --output "public/models/realistic/characters/${slug}-animated.glb"; then
+              node --input-type=module - "public/models/realistic/characters/${slug}-animated.glb" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const path = process.argv[2];
+          const bytes = readFileSync(path);
+          if (bytes.subarray(0, 4).toString('ascii') !== 'glTF') throw new Error('Invalid GLB: ' + path);
+          const jsonLength = bytes.readUInt32LE(12);
+          const doc = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8').trim());
+          const joints = (doc.skins ?? []).flatMap((skin) => skin.joints.map((i) => doc.nodes?.[i]?.name ?? ''));
+          const clips = (doc.animations ?? []).map((a) => a.name ?? 'unnamed');
+          console.log(path, 'joints:', joints.join(','), 'clips:', clips.join(','));
+          NODE
+            else
+              rm -f "public/models/realistic/characters/${slug}-animated.glb"
+              echo "No free animated GLB published for ${slug}; keeping existing compatible human rig."
+            fi
+          done
       - name: Commit assets safely to main
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/models/realistic/vehicles/*.glb public/models/realistic/city/*.glb
+          git add public/models/realistic/vehicles/*.glb public/models/realistic/city/*.glb public/models/realistic/characters/*.glb
           git diff --cached --quiet && exit 0
           git commit -m "Import realistic CC0 vehicles and city buildings"
           for attempt in 1 2 3 4 5; do
