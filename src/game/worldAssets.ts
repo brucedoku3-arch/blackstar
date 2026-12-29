@@ -61,16 +61,15 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   gascan: '/models/props/gascan.glb',
   propane: '/models/props/propane.glb',
   cone: '/models/props/cone.glb',
-  // Quaternius Modular Women NPCs (CC0)
-  woman_casual: '/models/npcs/woman_casual.glb',
-  woman_formal: '/models/npcs/woman_formal.glb',
-  woman_worker: '/models/npcs/woman_worker.glb',
-  // Additional bundled male rigs broaden the pedestrian mix until high-detail human assets are integrated.
-  man_casual: '/models/enemy_punk.glb',
-  man_formal: '/models/enemy_suit.glb',
-  man_worker: '/models/enemy_worker.glb',
-  // Reuse the bundled rigged suit character as the base for a visible patrol officer.
-  police_officer: '/models/enemy_suit.glb',
+  // High-detail CC0 human models with embedded PBR textures and walk/run clips.
+  // NPC movement is driven by the game's compatible humanoid skeleton controller.
+  woman_casual: '/models/realistic/woman_base_rigged.glb',
+  woman_formal: '/models/realistic/woman_base_rigged.glb',
+  woman_worker: '/models/realistic/woman_base_rigged.glb',
+  man_casual: '/models/realistic/man_base_rigged.glb',
+  man_formal: '/models/realistic/man_base_rigged.glb',
+  man_worker: '/models/realistic/man_base_rigged.glb',
+  police_officer: '/models/realistic/man_base_rigged.glb',
 };
 
 interface CachedEntry {
@@ -225,34 +224,24 @@ export class WorldAssets {
     wrapper.add(cloned);
 
     if (key === 'police_officer') {
-      // Give the patrol model a clear Ghanaian-police-inspired navy uniform treatment.
-      cloned.traverse((obj) => {
-        if (!(obj as THREE.Mesh).isMesh) return;
-        const mesh = obj as THREE.Mesh;
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        materials.forEach((material) => {
-          const mat = material as THREE.MeshStandardMaterial;
-          const name = (mat.name || '').toLowerCase();
-          if (/skin|flesh|face|hair|beard|eye/.test(name)) return;
-          mat.color.set(name.includes('metal') ? 0xb69a52 : 0x172d48);
-          mat.roughness = 0.78;
-          mat.metalness = 0.04;
-          mat.needsUpdate = true;
-        });
-      });
-
+      // Keep the source skin and clothing textures intact; add recognisable patrol details
+      // as separate meshes instead of tinting the model's single combined skin/clothing material.
       const capMaterial = new THREE.MeshStandardMaterial({ color: 0x142840, roughness: 0.82 });
-      const badgeMaterial = new THREE.MeshStandardMaterial({ color: 0xc6a34b, metalness: 0.55, roughness: 0.38 });
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.075, 16), capMaterial);
+      const vestMaterial = new THREE.MeshStandardMaterial({ color: 0x172d48, roughness: 0.86 });
+      const badgeMaterial = new THREE.MeshStandardMaterial({ color: 0xc6a34b, metalness: 0.45, roughness: 0.42 });
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.075, 24), capMaterial);
       cap.position.set(0, targetHeight * 0.965, 0);
       cap.castShadow = true;
       const brim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.13), capMaterial);
       brim.position.set(0, targetHeight * 0.947, 0.105);
       brim.castShadow = true;
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.12), vestMaterial);
+      vest.position.set(0, targetHeight * 0.715, 0.055);
+      vest.castShadow = true;
       const badge = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.018), badgeMaterial);
       badge.position.set(0.13, targetHeight * 0.735, 0.12);
       badge.castShadow = true;
-      wrapper.add(cap, brim, badge);
+      wrapper.add(cap, brim, vest, badge);
     }
 
     return wrapper;
