@@ -83,3 +83,21 @@ test('invalid pursuit coordinates and wanted levels cannot create NaN movement',
   assert.equal(getPoliceFootPursuit({ x: Number.NaN, z: 0 }, { x: 5, z: 5 }, 2), null);
   assert.equal(getPoliceFootPursuit({ x: 0, z: 0 }, { x: 5, z: 5 }, Number.NaN), null);
 });
+
+
+import { getTrafficFollowingSpeed } from './worldSimulation';
+
+test('traffic maintains a safe headway behind moving and stopped vehicles', () => {
+  assert.equal(getTrafficFollowingSpeed(10, 30, 6), 10);
+  assert.ok(Math.abs(getTrafficFollowingSpeed(10, 8, 4) - 7.652173913043478) < 1e-9);
+  assert.equal(getTrafficFollowingSpeed(10, 3, 0), 0);
+  assert.ok(Math.abs(getTrafficFollowingSpeed(10, 8, 0) - 3.652173913043478) < 1e-9);
+});
+
+test('traffic following rejects invalid inputs and never exceeds cruise speed', () => {
+  assert.equal(getTrafficFollowingSpeed(Number.NaN, 12, 2), 0);
+  assert.equal(getTrafficFollowingSpeed(10, Number.NaN, 2), 0);
+  assert.equal(getTrafficFollowingSpeed(10, 12, Number.NaN), 0);
+  assert.equal(getTrafficFollowingSpeed(7, 100, 40), 7);
+  assert.equal(getTrafficFollowingSpeed(7, 0, -5), 0);
+});
