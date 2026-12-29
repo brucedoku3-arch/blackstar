@@ -15,6 +15,7 @@ import {
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit } from './worldSimulation';
+import { sanitizeSavedPlayerPosition } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
@@ -2343,10 +2344,11 @@ export class GameEngine {
     let savedBusinessPaidThroughDay = 0;
     let savedStreetRaceRecords: Record<string, number> = {};
     let savedGarageTuning: Partial<Record<VehicleKind, number>> = {};
+    let savedPlayerPosition: { x: number; z: number } | null = null;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown; vehicleGarageTuning?: unknown };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown; vehicleGarageTuning?: unknown; playerPosition?: unknown };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -2367,6 +2369,7 @@ export class GameEngine {
         if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
         savedStreetRaceRecords = sanitizeStreetRaceRecords(saved.streetRaceRecords);
         savedGarageTuning = sanitizeGarageTuning(saved.vehicleGarageTuning);
+        savedPlayerPosition = sanitizeSavedPlayerPosition(saved.playerPosition);
       }
     } catch {
       unlockedMission = 1;
@@ -2380,6 +2383,11 @@ export class GameEngine {
     this.audio.unlock();
     this.audio.setPaused(false);
     this.resetRunState();
+    if (savedPlayerPosition && this.playerBody) {
+      const current = this.playerBody.translation();
+      this.playerBody.setTranslation({ x: savedPlayerPosition.x, y: current.y, z: savedPlayerPosition.z }, true);
+      this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    }
     if (savedHeroId) this.heroIndex = HERO_DEFS.findIndex((hero) => hero.id === savedHeroId);
     this.cash = savedCash;
     this.respect = savedRespect;
@@ -2669,7 +2677,9 @@ export class GameEngine {
         CAMPAIGN_MISSIONS.length,
         this.campaignMissionIndex + (this.missionStage === 'mission_complete' ? 2 : 1),
       ));
+      const savePosition = this.activeVehicle?.pos ?? this.playerBody?.translation();
       localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+        playerPosition: savePosition ? { x: savePosition.x, z: savePosition.z } : null,
         unlockedMission,
         completed: this.campaignFinished,
         cash: this.cash,
