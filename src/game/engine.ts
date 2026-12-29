@@ -2600,6 +2600,12 @@ export class GameEngine {
       { key: 'police_officer', name: 'Officer Owusu', role: 'cop', dialogueId: 'police_officer', path: [[10, 30], [10, 18]], speed: 1.12 },
       { key: 'police_officer', name: 'Officer Agyeman', role: 'cop', dialogueId: 'police_officer', path: [[-42, 12], [-42, -4]], speed: 1.18 },
       { key: 'police_officer', name: 'Officer Boateng', role: 'cop', dialogueId: 'police_officer', path: [[42, -4], [42, 12]], speed: 1.16 },
+      // Male residents and workers make the street population feel less repetitive.
+      { key: 'man_worker', name: 'Kojo', role: 'vendor', dialogueId: 'makola_vendor', path: [[-22, 34], [-8, 34]], speed: 1.18 },
+      { key: 'man_formal', name: 'Yaw', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[28, 50], [8, 50]], speed: 1.32 },
+      { key: 'man_casual', name: 'Kwame', role: 'gang', dialogueId: 'gang_scout', path: [[-20, -38], [12, -38]], speed: 1.48 },
+      { key: 'man_worker', name: 'Kofi', role: 'civilian', dialogueId: 'jamestown_local', path: [[-34, 106], [-10, 106]], speed: 1.24 },
+      { key: 'man_formal', name: 'Nii', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[52, -26], [52, -8]], speed: 1.3 },
     ];
 
     const skinTone = this.glbRegistry.getSkinTone();
