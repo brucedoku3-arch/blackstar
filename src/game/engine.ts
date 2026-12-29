@@ -2204,6 +2204,10 @@ export class GameEngine {
     else if (wpn.id === 'sniper') this.audio.playSniper();
     else this.audio.playShot(false);
 
+    // Gunfire is a world event: nearby civilians panic and flee, while patrol officers react.
+    const shooterPos = this.playerBody.translation();
+    this.alertNearbyNpcs(shooterPos.x, shooterPos.z, 42, 'panic');
+
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + wpn.recoilPitch * (ghostActive ? 0.5 : 1), -0.58, 0.72);
     this.muzzleFlashMesh.position.copy(muzzlePos);
     this.muzzleFlashMesh.visible = true;
