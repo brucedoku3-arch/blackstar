@@ -29,6 +29,9 @@ export type WorldAssetKey =
   | 'woman_casual'
   | 'woman_formal'
   | 'woman_worker'
+  | 'man_casual'
+  | 'man_formal'
+  | 'man_worker'
   | 'police_officer';
 
 const ASSET_URLS: Record<WorldAssetKey, string> = {
@@ -62,6 +65,10 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   woman_casual: '/models/npcs/woman_casual.glb',
   woman_formal: '/models/npcs/woman_formal.glb',
   woman_worker: '/models/npcs/woman_worker.glb',
+  // Additional bundled male rigs broaden the pedestrian mix until high-detail human assets are integrated.
+  man_casual: '/models/enemy_punk.glb',
+  man_formal: '/models/enemy_suit.glb',
+  man_worker: '/models/enemy_worker.glb',
   // Reuse the bundled rigged suit character as the base for a visible patrol officer.
   police_officer: '/models/enemy_suit.glb',
 };
