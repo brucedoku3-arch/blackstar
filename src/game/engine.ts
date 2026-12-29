@@ -2424,7 +2424,9 @@ export class GameEngine {
     npc.root.rotation.z = Math.PI * 0.5;
     npc.driver = null;
     if (body && this.world.bodies.contains(body.handle)) {
-      for (const collider of body.colliders()) this.npcMapByCollider.delete(collider.handle);
+      for (const [handle, mappedNpc] of this.npcMapByCollider) {
+        if (mappedNpc === npc) this.npcMapByCollider.delete(handle);
+      }
       this.world.removeRigidBody(body);
     }
     this.npcBodies.delete(npc.id);
@@ -2700,8 +2702,7 @@ export class GameEngine {
         .setCollisionGroups(WORLD_GROUPS);
       const npcColliderBody = this.world.createCollider(npcCollider, npcBody);
       this.npcBodies.set(npcId, npcBody);
-      const npc = {
-        id: npcId,
+      const npc: PedestrianAgent = {
         id: npcId,
         name: cfg.name,
         role: cfg.role,
