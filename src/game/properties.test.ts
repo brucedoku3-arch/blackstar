@@ -24,5 +24,5 @@ test('business levels sanitize against owned IDs and the supported maximum', () 
     ['makola-provisions', 2],
     ['tamale-grain-depot', MAX_BUSINESS_LEVEL],
   ]);
-  assert.equal(getDailyBusinessIncome(owned, new Map([['makola-provisions', 2]])), 530);
+  assert.equal(getDailyBusinessIncome(owned, new Map([['makola-provisions', 2]])), 790);
 });

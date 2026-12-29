@@ -15,7 +15,7 @@ import {
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition } from './worldSimulation';
-import { findNearestBusiness, getBusinessPayout, getDailyBusinessIncome, GHANA_BUSINESSES, sanitizeOwnedBusinesses } from './properties';
+import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
   SURFACE_DEFS,
@@ -323,6 +323,7 @@ export class GameEngine {
   private readonly safehousePos = new THREE.Vector3(-18, 0, -18);
   private safehouseGroup: THREE.Group | null = null;
   private ownedBusinesses = new Set<string>();
+  private businessLevels = new Map<string, number>();
   private businessWorldHours = 0;
   private businessPaidThroughDay = 0;
   private businessMarkers = new Map<string, { primary: THREE.MeshBasicMaterial; accent: THREE.MeshBasicMaterial }>();
@@ -1783,8 +1784,11 @@ export class GameEngine {
     const marker = this.businessMarkers.get(businessId);
     if (!marker) return;
     const owned = this.ownedBusinesses.has(businessId);
-    marker.primary.color.setHex(owned ? 0x4ade80 : 0xf6bd45);
-    marker.accent.color.setHex(owned ? 0x86efac : 0xffe6a0);
+    const level = this.businessLevels.get(businessId) ?? 1;
+    const primary = !owned ? 0xf6bd45 : level === 1 ? 0x4ade80 : level === 2 ? 0x38bdf8 : 0xc084fc;
+    const accent = !owned ? 0xffe6a0 : level === 1 ? 0x86efac : level === 2 ? 0x7dd3fc : 0xe9d5ff;
+    marker.primary.color.setHex(primary);
+    marker.accent.color.setHex(accent);
   }
 
   private tryPurchaseNearestBusiness(): boolean {
@@ -1794,7 +1798,24 @@ export class GameEngine {
     if (!nearby) { this.setStatusNote('Move closer to a marked business to inspect it', 2.0); return true; }
     const { business } = nearby;
     if (this.ownedBusinesses.has(business.id)) {
-      this.setStatusNote(`${business.name} is yours · GH₵${business.dailyIncome.toLocaleString()} per business day`, 2.8);
+      const currentLevel = this.businessLevels.get(business.id) ?? 1;
+      const upgradeCost = getBusinessUpgradeCost(business, currentLevel);
+      if (upgradeCost === null) {
+        this.setStatusNote(`${business.name} is fully upgraded · Level ${MAX_BUSINESS_LEVEL}`, 2.8);
+        return true;
+      }
+      if (this.cash < upgradeCost) {
+        this.setStatusNote(`${business.name} upgrade costs GH₵${upgradeCost.toLocaleString()} · You need GH₵${(upgradeCost - this.cash).toLocaleString()} more`, 3.0);
+        return true;
+      }
+      this.cash -= upgradeCost;
+      this.businessLevels.set(business.id, currentLevel + 1);
+      this.updateBusinessMarker(business.id);
+      this.saveCampaignProfile();
+      this.audio.playWaveClear();
+      const upgradedIncome = Math.round(business.dailyIncome * (1 + currentLevel * 0.5));
+      this.setStatusNote(`${business.name} upgraded to Level ${currentLevel + 1} · GH₵${upgradedIncome.toLocaleString()} income per business day`, 3.5);
+      this.emitHud();
       return true;
     }
     if (this.cash < business.purchasePrice) {
@@ -1803,6 +1824,7 @@ export class GameEngine {
     }
     this.cash -= business.purchasePrice;
     this.ownedBusinesses.add(business.id);
+    this.businessLevels.set(business.id, 1);
     this.businessPaidThroughDay = Math.floor(this.businessWorldHours / 24);
     const previousRespect = this.respect; this.respect += 4;
     this.applyStreetRankUpgrade(previousRespect);
@@ -1819,7 +1841,7 @@ export class GameEngine {
     if (this.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
     this.businessWorldHours += dt / 45;
     if (this.ownedBusinesses.size === 0) return;
-    const payout = getBusinessPayout(this.businessWorldHours, this.businessPaidThroughDay, getDailyBusinessIncome(this.ownedBusinesses));
+    const payout = getBusinessPayout(this.businessWorldHours, this.businessPaidThroughDay, getDailyBusinessIncome(this.ownedBusinesses, this.businessLevels));
     if (payout.daysDue <= 0 || payout.amount <= 0) return;
     this.businessPaidThroughDay = payout.currentDay;
     this.cash += payout.amount; this.score += payout.amount;
@@ -2015,12 +2037,13 @@ export class GameEngine {
     let savedWeaponReserve: number[] | null = null;
     let savedWeaponSkillXp: number[] | null = null;
     let savedBusinesses = new Set<string>();
+    let savedBusinessLevels = new Map<string, number>();
     let savedBusinessWorldHours = 0;
     let savedBusinessPaidThroughDay = 0;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -2036,6 +2059,7 @@ export class GameEngine {
         if (Array.isArray(saved.weaponReserve)) savedWeaponReserve = saved.weaponReserve;
         if (Array.isArray(saved.weaponSkillXp)) savedWeaponSkillXp = saved.weaponSkillXp;
         savedBusinesses = sanitizeOwnedBusinesses(saved.businesses);
+        savedBusinessLevels = sanitizeBusinessLevels(saved.businessLevels, savedBusinesses);
         if (Number.isFinite(saved.businessWorldHours)) savedBusinessWorldHours = Math.max(0, saved.businessWorldHours!);
         if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
       }
@@ -2064,6 +2088,7 @@ export class GameEngine {
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
     this.ownedBusinesses = new Set(savedBusinesses);
+    this.businessLevels = new Map(savedBusinessLevels);
     this.businessWorldHours = savedBusinessWorldHours;
     this.businessPaidThroughDay = Math.min(savedBusinessPaidThroughDay, Math.floor(savedBusinessWorldHours / 24));
     for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
@@ -2348,6 +2373,7 @@ export class GameEngine {
         weaponReserve: [...this.weaponReserve],
         weaponSkillXp: [...this.weaponSkillXp],
         businesses: [...this.ownedBusinesses],
+        businessLevels: Object.fromEntries(this.businessLevels),
         businessWorldHours: this.businessWorldHours,
         businessPaidThroughDay: this.businessPaidThroughDay,
         savedAt: Date.now(),
@@ -2485,6 +2511,7 @@ export class GameEngine {
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
     this.ownedBusinesses.clear();
+    this.businessLevels.clear();
     this.businessWorldHours = 0;
     this.businessPaidThroughDay = 0;
     for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
@@ -6676,12 +6703,18 @@ export class GameEngine {
         const nearby = findNearestBusiness({ x: pPos.x, z: pPos.z }, 12);
         if (!nearby) return null;
         const { business } = nearby;
-        return this.ownedBusinesses.has(business.id)
-          ? `${business.name} · OWNED · GH₵${business.dailyIncome.toLocaleString()} / business day`
-          : `[P] Buy ${business.name} · GH₵${business.purchasePrice.toLocaleString()} · GH₵${business.dailyIncome.toLocaleString()} / day`;
+        if (!this.ownedBusinesses.has(business.id)) {
+          return `[P] Buy ${business.name} · GH₵${business.purchasePrice.toLocaleString()} · GH₵${business.dailyIncome.toLocaleString()} / day`;
+        }
+        const level = this.businessLevels.get(business.id) ?? 1;
+        const income = Math.round(business.dailyIncome * (1 + (level - 1) * 0.5));
+        const upgrade = getBusinessUpgradeCost(business, level);
+        return upgrade === null
+          ? `${business.name} · LEVEL ${level} · MAXED · GH₵${income.toLocaleString()} / day`
+          : `[P] Upgrade ${business.name} · LEVEL ${level} · GH₵${upgrade.toLocaleString()} · GH₵${income.toLocaleString()} / day`;
       })(),
       ownedBusinessCount: this.ownedBusinesses.size,
-      dailyBusinessIncome: getDailyBusinessIncome(this.ownedBusinesses),
+      dailyBusinessIncome: getDailyBusinessIncome(this.ownedBusinesses, this.businessLevels),
       activeNpcDialogue:
         this.activeNpcTree && this.activeNpcReplyText
           ? {
