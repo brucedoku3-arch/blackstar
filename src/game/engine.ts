@@ -3305,6 +3305,7 @@ export class GameEngine {
 
     // World boundary & building collisions
     this.resolveVehicleWorldCollisions(v, true);
+    this.resolveVehicleNpcContacts(v);
 
     // Sync player physics body seamlessly with occupied vehicle (so district/mission/radar/enemies all follow!)
     this.playerBody.setTranslation({ x: v.pos.x, y: v.pos.y + PLAYER_FOOT_OFFSET + 0.3, z: v.pos.z }, true);
@@ -3433,6 +3434,39 @@ export class GameEngine {
     }
   }
 
+  private resolveVehicleNpcContacts(vehicle: VehicleEntity): void {
+    const speed = Math.hypot(vehicle.vel.x, vehicle.vel.z);
+    if (speed < 0.8) return;
+    const sin = Math.sin(vehicle.yaw);
+    const cos = Math.cos(vehicle.yaw);
+    for (const npc of this.npcs) {
+      if (npc.state === 'defeated') continue;
+      const dx = npc.root.position.x - vehicle.pos.x;
+      const dz = npc.root.position.z - vehicle.pos.z;
+      const localX = dx * cos - dz * sin;
+      const localZ = dx * sin + dz * cos;
+      if (Math.abs(localX) > vehicle.handling.halfW + 0.42 ||
+          Math.abs(localZ) > vehicle.handling.halfL + 0.48) continue;
+
+      const length = Math.max(0.01, Math.hypot(dx, dz));
+      const nx = dx / length;
+      const nz = dz / length;
+      const body = this.npcBodies.get(npc.id);
+      if (body) {
+        body.applyImpulse({ x: nx * Math.min(8, speed * 0.48), y: speed > 8 ? 1.8 : 0.35, z: nz * Math.min(8, speed * 0.48) }, true);
+      }
+      if (speed > 4.5 && npc.state !== 'fleePanic') {
+        const contact = new THREE.Vector3(npc.root.position.x, 0.9, npc.root.position.z);
+        this.damageNpc(npc, speed * 2.2, new THREE.Vector3(nx, 0.18, nz), contact);
+      } else if (npc.state !== 'fleePanic') {
+        npc.fleeDirX = nx;
+        npc.fleeDirZ = nz;
+        npc.state = 'fleePanic';
+        npc.stateTimer = 5.5;
+      }
+    }
+  }
+
   private updateTrafficAndPolice(dt: number): void {
     const pPos = this.playerBody.translation();
     let nearest: VehicleEntity | null = null;
@@ -3524,6 +3558,9 @@ export class GameEngine {
           v.pos.z += v.vel.z * dt;
           this.resolveVehicleWorldCollisions(v, false);
         }
+      }
+      if (v !== this.activeVehicle && !v.destroyed && !v.handling.isHeli && !v.handling.isPlane) {
+        this.resolveVehicleNpcContacts(v);
       }
     }
 
