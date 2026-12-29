@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStreetRank } from './progression';
+import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { CAMPAIGN_ACTS, CAMPAIGN_MISSIONS, CAMPAIGN_TERRITORIES } from './storyCampaign';
 
 test('street ranks advance at their exact respect thresholds', () => {
@@ -43,4 +43,21 @@ test('every highway checkpoint mission has a route and a positive time limit', (
     assert.ok(mission.route && mission.route.length >= 3, mission.title + ' needs at least three checkpoints');
     assert.ok(Number.isFinite(mission.timeLimitSeconds) && mission.timeLimitSeconds! > 0, mission.title + ' needs a time limit');
   }
+});
+
+test('weapon proficiency advances from Poor to Gangster to Hitman', () => {
+  assert.equal(getWeaponSkillTier(0), 'Poor');
+  assert.equal(getWeaponSkillTier(99), 'Poor');
+  assert.equal(getWeaponSkillTier(100), 'Gangster');
+  assert.equal(getWeaponSkillTier(299), 'Gangster');
+  assert.equal(getWeaponSkillTier(300), 'Hitman');
+});
+
+test('weapon proficiency improves damage and accuracy without exceeding full progress', () => {
+  assert.equal(getWeaponSkillProgress(50), 50);
+  assert.equal(getWeaponSkillProgress(200), 50);
+  assert.equal(getWeaponSkillProgress(800), 100);
+  assert.deepEqual(getWeaponSkillModifiers(0), { damageMultiplier: 1, spreadMultiplier: 1 });
+  assert.deepEqual(getWeaponSkillModifiers(150), { damageMultiplier: 1.06, spreadMultiplier: 0.9 });
+  assert.deepEqual(getWeaponSkillModifiers(300), { damageMultiplier: 1.12, spreadMultiplier: 0.78 });
 });
