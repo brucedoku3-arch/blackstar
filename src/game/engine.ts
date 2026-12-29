@@ -4029,24 +4029,31 @@ export class GameEngine {
       // pursue the live vehicle position when Bruce is driving, not the parked
       // on-foot physics body, and fall back to their beat when the incident clears.
       const pursuitTarget = this.activeVehicle?.pos ?? pPos;
-      const pursuitDx = pursuitTarget.x - bodyPos.x;
-      const pursuitDz = pursuitTarget.z - bodyPos.z;
-      const pursuitDistance = Math.hypot(pursuitDx, pursuitDz);
-      if (n.role === 'cop' && this.wantedLevel > 0 && pursuitDistance < 105) {
-        if (pursuitDistance > 2.8) {
-          const officerSpeed = Math.min(8.0, 5.8 + this.wantedLevel * 0.38);
-          moveX = (pursuitDx / pursuitDistance) * officerSpeed;
-          moveZ = (pursuitDz / pursuitDistance) * officerSpeed;
-          poseSpeed = officerSpeed;
-          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(pursuitDx, pursuitDz), 9.0, dt);
-          if (n.barkCooldown <= 0) {
-            n.barkCooldown = 6.5;
-            this.voiceBank.speak('megaphoneWarning', 0.92, 1.08, true);
-          }
-        } else {
-          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(pursuitDx, pursuitDz), 10, dt);
-          n.driver?.poseStory(this.simTime + n.seed, 'panicked');
+      const pursuit = n.role === 'cop'
+        ? getPoliceFootPursuit(bodyPos, pursuitTarget, this.wantedLevel)
+        : null;
+      if (pursuit) {
+        moveX = pursuit.velocityX;
+        moveZ = pursuit.velocityZ;
+        poseSpeed = pursuit.speed;
+        n.root.rotation.y = dampAngle(
+          n.root.rotation.y,
+          Math.atan2(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z),
+          9.0,
+          dt,
+        );
+        if (n.barkCooldown <= 0) {
+          n.barkCooldown = 6.5;
+          this.voiceBank.speak('megaphoneWarning', 0.92, 1.08, true);
         }
+      } else if (n.role === 'cop' && this.wantedLevel > 0 && Math.hypot(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z) <= 2.8) {
+        n.root.rotation.y = dampAngle(
+          n.root.rotation.y,
+          Math.atan2(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z),
+          10,
+          dt,
+        );
+        n.driver?.poseStory(this.simTime + n.seed, 'panicked');
       } else if (n.state === 'fleePanic') {
         n.stateTimer -= dt;
         const fleeSpeed = 5.6;
