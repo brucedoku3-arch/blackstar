@@ -5144,7 +5144,6 @@ export class GameEngine {
         const targetRigYaw = this.phase === 'title' ? 0 : this.heroYaw;
         this.heroRig.root.rotation.y = dampAngle(this.heroRig.root.rotation.y, targetRigYaw, 22, rawDt);
       }
-      this.heroRig.root.rotation.y = dampAngle(this.heroRig.root.rotation.y, targetRigYaw, 22, rawDt);
 
       const hSpeed = this.phase === 'playing' ? this.actualSpeed : 0;
       if (this.phase === 'gameover') this.activeAnim = 'death';
