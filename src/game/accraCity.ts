@@ -918,6 +918,17 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
       const counter = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.05, 1.15), themeConcrete);
       counter.position.set(0, 0.55, 1.45);
       stall.add(counter);
+      // Market counters and support posts are solid gameplay geometry too:
+      // without these blockers the player and vehicles can pass straight through
+      // the busiest stalls despite the visible market dressing.
+      colliders.push({
+        x: hub.x + sx,
+        y: 0.55,
+        z: hub.z + sz + 1.45,
+        w: 5.6,
+        h: 1.05,
+        d: 1.15,
+      });
       for (const px of [-3.1, 3.1]) {
         for (const pz of [-2.1, 2.1]) {
           const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.9, 0.16), themeMetal);
