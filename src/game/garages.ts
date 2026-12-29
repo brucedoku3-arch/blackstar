@@ -1,4 +1,4 @@
-import type { VehicleKind } from './vehicles';
+import type { VehicleKind } from './types';
 export interface GarageLocation { id:string; name:string; city:string; x:number; z:number; }
 export const GHANA_GARAGES:readonly GarageLocation[]=[
 {id:'accra-motor-works',name:'Accra Motor Works',city:'Accra',x:82,z:-100},

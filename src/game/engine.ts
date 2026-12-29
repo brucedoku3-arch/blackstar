@@ -88,7 +88,7 @@ import {
   type VehicleKind,
   type WeaponDef,
 } from './types';
-import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity, type VehicleKind } from './vehicles';
+import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
