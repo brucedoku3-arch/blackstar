@@ -700,6 +700,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
   // original Makola/Jamestown gameplay remains intact.
   const regionalHubs = [
     { id: 'KUMASI', name: 'Kumasi', x: -520, z: -250, tint: 0x72855c },
+    { id: 'TEMA', name: 'Tema', x: 255, z: 76, tint: 0x8a8662 },
     { id: 'KOFORIDUA', name: 'Koforidua', x: 520, z: -250, tint: 0x7b8b60 },
     { id: 'CAPE_COAST', name: 'Cape Coast', x: -520, z: 460, tint: 0x9a8962 },
     { id: 'TAMALE', name: 'Tamale', x: 160, z: 690, tint: 0x9a865e },
@@ -757,6 +758,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
 
   const highways: Array<Array<[number, number]>> = [
     [[0, -132], [-104, -154], [-228, -188], [-356, -218], [-486, -246]],
+    [[132, 76], [170, 76], [220, 76], [255, 76]],
     [[132, -76], [232, -112], [334, -164], [432, -208], [486, -246]],
     [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456]],
     [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
@@ -773,9 +775,11 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
   ];
 
   const addRegionalHub = (hub: (typeof regionalHubs)[number], hubIndex: number) => {
+    const groundMaterial = regionalGroundMat.clone();
+    groundMaterial.color.setHex(hub.tint);
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(300, 300),
-      regionalGroundMat.clone()
+      groundMaterial
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(hub.x, -0.012, hub.z);
@@ -791,6 +795,20 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     crossRoadB.position.set(hub.x, 0.036, hub.z);
     crossRoadB.receiveShadow = true;
     group.add(crossRoadB);
+
+    // Perimeter roads give each regional centre its own local traffic circuit.
+    const perimeterA = new THREE.Mesh(new THREE.BoxGeometry(270, 0.12, 18), localRoadMat);
+    perimeterA.position.set(hub.x, 0.04, hub.z - 130);
+    group.add(perimeterA);
+    const perimeterB = new THREE.Mesh(new THREE.BoxGeometry(270, 0.12, 18), localRoadMat);
+    perimeterB.position.set(hub.x, 0.04, hub.z + 130);
+    group.add(perimeterB);
+    const perimeterC = new THREE.Mesh(new THREE.BoxGeometry(18, 0.12, 270), localRoadMat);
+    perimeterC.position.set(hub.x - 130, 0.04, hub.z);
+    group.add(perimeterC);
+    const perimeterD = new THREE.Mesh(new THREE.BoxGeometry(18, 0.12, 270), localRoadMat);
+    perimeterD.position.set(hub.x + 130, 0.04, hub.z);
+    group.add(perimeterD);
 
     // A modest four-quadrant town centre: realistic imported buildings, open streets,
     // and explicit Rapier blockers so cars and pedestrians cannot pass through them.
@@ -865,7 +883,15 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     group.add(label);
   };
 
-  regionalHubs.forEach((hub, index) => addRegionalHub(hub, index));
+  regionalHubs.forEach((hub, index) => {
+    addRegionalHub(hub, index);
+    roadLoops.push([
+      [hub.x - 130, hub.z - 130],
+      [hub.x + 130, hub.z - 130],
+      [hub.x + 130, hub.z + 130],
+      [hub.x - 130, hub.z + 130],
+    ]);
+  });
 
   const getDistrictName = (x: number, z: number): string => {
     if (Math.abs(x) <= 28 && Math.abs(z) <= 28) return 'Makola Market';
