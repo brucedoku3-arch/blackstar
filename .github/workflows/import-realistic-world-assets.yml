@@ -46,6 +46,8 @@ jobs:
           download metal-garbage-can public/models/realistic/city/trashcan.glb
           download orange-traffic-cone public/models/realistic/city/cone.glb
           download red-propane-tank public/models/realistic/city/propane.glb
+          download round-green-bush public/models/realistic/city/bush.glb
+          download red-fuel-jerry-can public/models/realistic/city/gascan.glb
           # These optional animated CC0 variants are inspected before the game uses them.
           for slug in special-forces-soldier police-officer-character; do
             if curl --fail --location --retry 2 "https://mint.gg/free-3d-models/download/${slug}-animated.glb" --output "public/models/realistic/characters/${slug}-animated.glb"; then
