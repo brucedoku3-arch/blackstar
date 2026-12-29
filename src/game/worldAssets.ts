@@ -51,11 +51,11 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   bldg_4story: '/models/realistic/city/building-apartment.glb',
   bldg_6story: '/models/realistic/city/building-modern.glb',
   // Quaternius Street & Nature Packs (CC0) + Kenney cone (CC0)
-  streetlamp: '/models/city/streetlamp.glb',
-  trafficlight: '/models/city/trafficlight.glb',
+  streetlamp: '/models/realistic/city/streetlight.glb',
+  trafficlight: '/models/realistic/city/trafficlight.glb',
   sign_stop: '/models/props/sign_stop.glb',
-  palm_1: '/models/city/palm_1.glb',
-  palm_2: '/models/city/palm_2.glb',
+  palm_1: '/models/realistic/city/palm-tree.glb',
+  palm_2: '/models/realistic/city/palm-coconut.glb',
   bush: '/models/props/bush.glb',
   trashcan: '/models/props/trashcan.glb',
   gascan: '/models/props/gascan.glb',
@@ -201,7 +201,7 @@ export class WorldAssets {
   }
 
   /**
-   * Clones a rigged Quaternius NPC (female/male civilian) using SkeletonUtils with unique materials.
+   * Clones a rigged realistic NPC using SkeletonUtils with unique materials.
    */
   public cloneNpcRigged(key: WorldAssetKey, targetHeight = 1.72): THREE.Group | null {
     const entry = this.cache.get(key);
