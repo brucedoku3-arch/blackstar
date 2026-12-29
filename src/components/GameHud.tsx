@@ -247,6 +247,7 @@ export function GameHud({
             </span>
             <span className="text-xs font-bold text-[#f3f0e8]">{hud.campaignLocation}</span>
           </div>
+          {hud.campaignTimerSeconds !== null && <span className="font-mono-num text-sm font-bold text-[#f6bd45]">{Math.floor(hud.campaignTimerSeconds / 60).toString().padStart(2, '0')}:{(hud.campaignTimerSeconds % 60).toString().padStart(2, '0')}</span>}
           <span className="font-mono-num text-sm font-bold text-[#f6bd45]">{waypointDistance.toLocaleString()} m</span>
         </div>
       )}

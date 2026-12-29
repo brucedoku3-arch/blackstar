@@ -422,6 +422,7 @@ export interface HudSnapshot {
   campaignMissionTitle: string;
   campaignActTitle: string;
   campaignLocation: string;
+  campaignTimerSeconds: number | null;
   campaignTargetX: number | null;
   campaignTargetZ: number | null;
   mapOpen: boolean;

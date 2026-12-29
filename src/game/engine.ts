@@ -285,6 +285,7 @@ export class GameEngine {
   private missionStage: MissionStage = 'intro_hangout';
   private campaignMissionIndex = 0;
   private campaignCheckpointIndex = 0;
+  private campaignTimerRemaining: number | null = null;
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -1288,6 +1289,19 @@ export class GameEngine {
     if (!mission) return;
 
     if (checkpointRun) {
+      if (this.campaignTimerRemaining !== null) {
+        this.campaignTimerRemaining = Math.max(0, this.campaignTimerRemaining - dt);
+        if (this.campaignTimerRemaining <= 0) {
+          this.campaignCheckpointIndex = 0;
+          this.campaignTimerRemaining = mission.timeLimitSeconds ?? null;
+          const firstCheckpoint = mission.route?.[0];
+          if (firstCheckpoint && this.campaignMarkerGroup) this.campaignMarkerGroup.position.set(firstCheckpoint.x, 0, firstCheckpoint.z);
+          this.waveBanner = 'TIME UP · ROUTE RESET';
+          this.waveBannerTimer = 3.0;
+          this.setStatusNote('Route time expired. The checkpoint route has restarted.', 3.0);
+          this.emitHud();
+        }
+      }
       const checkpoint = mission.route?.[this.campaignCheckpointIndex];
       if (!checkpoint) {
         this.completeCampaignMission();
@@ -1362,6 +1376,7 @@ export class GameEngine {
     this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
     this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
     this.campaignCheckpointIndex = 0;
+    this.campaignTimerRemaining = mission.missionType === 'checkpoint_run' ? mission.timeLimitSeconds ?? null : null;
     this.waveBanner = 'MISSION ' + String(mission.number).padStart(2, '0') + ' · ' + mission.title.toUpperCase();
     this.waveBannerTimer = 3.5;
 
@@ -2165,6 +2180,7 @@ export class GameEngine {
     this.overrideJamTimer = 0;
     this.campaignMissionIndex = 0;
     this.campaignCheckpointIndex = 0;
+    this.campaignTimerRemaining = null;
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
     this.mapOpen = false;
@@ -3054,6 +3070,7 @@ export class GameEngine {
     const reclaimedTerritory = this.resolveTerritory(mission.location);
     if (reclaimedTerritory) this.reclaimedTerritories.add(reclaimedTerritory);
     this.missionStage = 'mission_complete';
+    this.campaignTimerRemaining = null;
     this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
     this.flashDriveActive = false;
     this.storyPrompt = null;
@@ -6199,6 +6216,7 @@ export class GameEngine {
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
       campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
+      campaignTimerSeconds: this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
       campaignTargetX: this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null)
         : this.missionStage === 'campaign_checkpoint'

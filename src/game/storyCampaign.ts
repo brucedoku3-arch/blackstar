@@ -24,6 +24,7 @@ export interface CampaignMissionDef {
   reward: number;
   missionType: CampaignMissionType;
   route?: CampaignRoutePoint[];
+  timeLimitSeconds?: number;
 }
 
 type MissionSeed = Omit<CampaignMissionDef, 'number' | 'actNumber' | 'actTitle'>;
@@ -53,9 +54,10 @@ const m = (
   bossName?: string,
   missionType: CampaignMissionType = 'combat',
   route?: CampaignRoutePoint[],
+  timeLimitSeconds?: number,
 ): MissionSeed => ({
   title, location, spawn, objective, briefingSpeaker, briefing, companionLine,
-  debriefSpeaker, debrief, enemyCount, enemyHealth, timeOfDay, reward, bossName, missionType, route,
+  debriefSpeaker, debrief, enemyCount, enemyHealth, timeOfDay, reward, bossName, missionType, route, timeLimitSeconds,
 });
 
 export const CAMPAIGN_SAVE_KEY = 'blackstar_long_way_home_v2';
@@ -274,6 +276,7 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         7, 5, 'sunset', 1550, undefined, 'checkpoint_run', [
           { x: 334, z: -164 }, { x: 432, z: -208 }, { x: 486, z: -246 },
         ],
+        95,
       ),
       m(
         'Koforidua Has Receipts', 'Koforidua, Eastern Region', { x: 520, z: -250 },
@@ -363,8 +366,9 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         'Slimboy',
         'The recovered records show that the money was redirected through a northern account. We have one final region to check.',
         9, 7, 'sunset', 2050, undefined, 'checkpoint_run', [
-          { x: -610, z: 432 }, { x: -722, z: 372 }, { x: -812, z: 292 },
+          { x: -610, z: 432 }, { x: -722, z: 372 }, { x: -760, z: 292 },
         ],
+        125,
       ),
       m(
         'The Black Crown Warehouse', 'Takoradi Freight Yard', { x: -760, z: 292 },
@@ -396,6 +400,7 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         9, 7, 'afternoon', 2300, undefined, 'checkpoint_run', [
           { x: 30, z: 560 }, { x: 290, z: 560 }, { x: 290, z: 820 }, { x: 30, z: 820 },
         ],
+        120,
       ),
       m(
         'Tamale Night Run', 'Tamale, Northern Region', { x: 160, z: 690 },
