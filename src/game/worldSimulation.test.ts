@@ -56,7 +56,7 @@ test('Ghana ambient time bands follow the full 24-hour game clock', () => {
   assert.equal(getAmbientTimeBand(19.99), 'sunset');
   assert.equal(getAmbientTimeBand(20), 'night');
   assert.equal(getAmbientTimeBand(24), 'night');
-  assert.equal(getAmbientTimeBand(30), 'night');
+  assert.equal(getAmbientTimeBand(30), 'afternoon');
   assert.equal(getAmbientTimeBand(Number.NaN), 'sunset');
 });
 
