@@ -38,6 +38,7 @@ const INITIAL_HUD: HudSnapshot = {
   streetRaceActive: false,
   streetRacePrompt: null,
   garagePrompt: null,
+  territoryWarPrompt: null,
   campaignTargetX: null,
   campaignTargetZ: null,
   mapOpen: false,

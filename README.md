@@ -9,6 +9,8 @@ An original Ghanaian 3D open-world action adventure built with React, Three.js a
 - The story moves through Accra, Tema, Koforidua, Kumasi, Cape Coast, Takoradi and Tamale.
 - Driving, regional highway routes, timed checkpoint runs, evidence recovery, wanted levels, police response, NPC conversations, crew support and territory control.
 - Reputation ranks increase the player's health capacity as the campaign develops.
+- Seven repeatable-looking district war sites, with two escalating gang waves and a district captain before a territory can be reclaimed.
+- Regional street races, purchasable businesses with upgrades and passive income, and seven vehicle garages with persistent tuning and repairs.
 
 ## Controls
 
@@ -33,6 +35,7 @@ An original Ghanaian 3D open-world action adventure built with React, Three.js a
 | Buy a marked business / inspect an owned business | P |
 | Enter / cancel a regional street race | I |
 | Upgrade / repair the current vehicle at a blue garage marker | G |
+| Start a two-wave district turf war at a red marker / heavy melee elsewhere | K |
 
 Regional city traffic and police arrivals now use each town's perimeter-road circuit, not Accra's ring roads.
 | Pause | Escape |

@@ -400,7 +400,7 @@ export type TimeOfDayMode = 'afternoon' | 'sunset' | 'night' | 'dumsor';
 export interface RadarBlip {
   x: number;
   z: number;
-  kind: 'enemy' | 'boss' | 'vehicle' | 'heli' | 'police' | 'drive' | 'landmark' | 'ally' | 'story' | 'property' | 'race' | 'garage';
+  kind: 'enemy' | 'boss' | 'vehicle' | 'heli' | 'police' | 'drive' | 'landmark' | 'ally' | 'story' | 'property' | 'race' | 'garage' | 'war';
 }
 
 export interface HudSnapshot {
@@ -428,6 +428,7 @@ export interface HudSnapshot {
   streetRaceActive: boolean;
   streetRacePrompt: string | null;
   garagePrompt: string | null;
+  territoryWarPrompt: string | null;
   campaignTargetX: number | null;
   campaignTargetZ: number | null;
   mapOpen: boolean;

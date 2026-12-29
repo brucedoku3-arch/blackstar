@@ -16,6 +16,7 @@ import {
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit } from './worldSimulation';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
+import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
@@ -307,6 +308,11 @@ export class GameEngine {
   private streetRaceTimer = 0;
   private streetRaceRecords: Record<string, number> = {};
   private garageTuning: Partial<Record<VehicleKind, number>> = {};
+  private territoryWarActive = false;
+  private territoryWarSite: TerritoryWarSite | null = null;
+  private territoryWarWave = 0;
+  private territoryWarTimer = 0;
+  private territoryWarMarkers = new Map<string, { ring: THREE.MeshBasicMaterial; beacon: THREE.MeshBasicMaterial }>();
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -653,6 +659,7 @@ export class GameEngine {
     this.buildBusinessMarkers();
     this.buildStreetRaceMarkers();
     this.buildGarageMarkers();
+    this.buildTerritoryWarMarkers();
     this.campaignMarkerGroup = this.buildCampaignMarker();
     this.campaignMarkerGroup.visible = false;
     this.scene.add(this.campaignMarkerGroup);
@@ -1418,6 +1425,116 @@ export class GameEngine {
       this.campaignMarkerGroup.position.copy(this.taxiJobTarget);
     }
     this.setStatusNote(`Passenger aboard · Drive to ${choice.label} · Press T to cancel`, 3.2);
+    this.audio.playWaveClear();
+    this.emitHud();
+  }
+
+  private buildTerritoryWarMarkers(): void {
+    for (const site of GHANA_TERRITORY_WAR_SITES) {
+      const root = new THREE.Group();
+      const dark = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.78, metalness: 0.18 });
+      const ring = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.94 });
+      const beacon = new THREE.MeshBasicMaterial({ color: 0xfca5a5 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.0, 0.18, 24), dark);
+      base.position.y = 0.09; root.add(base);
+      const circle = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.11, 8, 36), ring);
+      circle.rotation.x = -Math.PI / 2; circle.position.y = 0.22; root.add(circle);
+      const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), beacon);
+      crest.position.y = 1.65; root.add(crest);
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(10,16,23,0.94)'; ctx.fillRect(0,0,512,128);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5; ctx.strokeRect(3,3,506,122);
+        ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(site.city.toUpperCase() + ' TURF',256,38);
+        ctx.fillStyle = '#f3f0e8'; ctx.font = 'bold 29px sans-serif'; ctx.fillText(site.district.toUpperCase(),256,86);
+      }
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(7.8,1.95),
+        new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+      label.position.y = 3.55; root.add(label);
+      root.position.set(site.x,0.03,site.z); this.scene.add(root);
+      this.territoryWarMarkers.set(site.territory,{ring,beacon});
+      this.updateTerritoryWarMarker(site.territory);
+    }
+  }
+
+  private updateTerritoryWarMarker(territory: string): void {
+    const marker = this.territoryWarMarkers.get(territory);
+    if (!marker) return;
+    const controlled = this.reclaimedTerritories.has(territory);
+    marker.ring.color.setHex(controlled ? 0x22c55e : 0xef4444);
+    marker.beacon.color.setHex(controlled ? 0x86efac : 0xfca5a5);
+  }
+
+  private tryStartTerritoryWar(): boolean {
+    if (!this.playerBody || this.activeVehicle) return false;
+    if (this.territoryWarActive) return false;
+    const position = this.playerBody.translation();
+    const site = findNearbyTerritoryWarSite({x:position.x,z:position.z},26);
+    if (!site) return false;
+    if (this.missionStage !== 'mission_complete' && this.missionStage !== 'endless' && !this.campaignFinished) {
+      this.setStatusNote('District battles unlock after the opening story missions',2.8);
+      return true;
+    }
+    if (this.reclaimedTerritories.has(site.territory)) {
+      this.setStatusNote(`${site.district} is already under crew control`,2.5);
+      return true;
+    }
+    if (this.taxiJobActive || this.courierJobActive || this.streetRaceActive) {
+      this.setStatusNote('Finish the current driving activity before starting a district battle',2.8);
+      return true;
+    }
+    this.territoryWarSite = site;
+    this.territoryWarWave = 1;
+    this.territoryWarTimer = 240;
+    this.territoryWarActive = true;
+    const firstWave = getTerritoryWarWave(1)!;
+    this.spawnWave(firstWave.wave,false,{x:site.x,z:site.z},firstWave.enemyCount,firstWave.enemyHealth);
+    this.waveBanner = `${site.district.toUpperCase()} · CREW TAKEOVER`;
+    this.waveBannerTimer = 3.4;
+    this.setStatusNote(`District battle started · Defeat the Black Crown crew and their captain · 4:00`,3.8);
+    this.audio.playWaveClear();
+    this.emitHud();
+    return true;
+  }
+
+  private updateTerritoryWar(dt: number): void {
+    if (!this.territoryWarActive || !this.territoryWarSite) return;
+    this.territoryWarTimer = Math.max(0,this.territoryWarTimer-dt);
+    if (this.territoryWarTimer <= 0) {
+      this.clearEnemies();
+      this.territoryWarActive = false;
+      this.territoryWarSite = null;
+      this.territoryWarWave = 0;
+      this.setStatusNote('District battle failed · The crew could not hold the streets in time',3.4);
+      this.waveBanner = 'DISTRICT LOST'; this.waveBannerTimer = 2.8;
+      this.emitHud(); return;
+    }
+    if (this.enemies.some((enemy) => enemy.alive)) return;
+    const site = this.territoryWarSite;
+    if (this.territoryWarWave === 1) {
+      this.territoryWarWave = 2;
+      const secondWave = getTerritoryWarWave(2)!;
+      this.spawnWave(secondWave.wave,false,{x:site.x,z:site.z},secondWave.enemyCount,secondWave.enemyHealth,secondWave.bossName);
+      this.waveBanner = 'DISTRICT BATTLE · CAPTAIN ARRIVES';
+      this.waveBannerTimer = 3.5;
+      this.setStatusNote(`Second wave · ${secondWave.bossName} has arrived`,3.0);
+      this.emitHud(); return;
+    }
+    const reward = getTerritoryWarReward(site,2);
+    this.clearEnemies();
+    this.reclaimedTerritories.add(site.territory);
+    this.updateTerritoryWarMarker(site.territory);
+    this.cash += reward; this.score += reward;
+    const previousRespect = this.respect; this.respect += 8; this.applyStreetRankUpgrade(previousRespect);
+    this.territoryWarActive = false;
+    this.territoryWarSite = null;
+    this.territoryWarWave = 0;
+    this.saveCampaignProfile();
+    this.waveBanner = 'TERRITORY RECLAIMED';
+    this.waveBannerTimer = 4.2;
+    this.setStatusNote(`${site.city} · ${site.district} reclaimed · GH₵${reward.toLocaleString()} · Respect +8`,4.2);
     this.audio.playWaveClear();
     this.emitHud();
   }
@@ -3000,7 +3117,7 @@ export class GameEngine {
         }
         // Phase 2 Hand-to-Hand Fighting System (J Light Combo, K Heavy/Kick, L Block/Parry, Z Dodge, U Style)
         if (code === 'KeyJ') this.triggerMeleeAttack('light');
-        if (code === 'KeyK') this.triggerMeleeAttack('heavy');
+        if (code === 'KeyK' && !this.tryStartTerritoryWar()) this.triggerMeleeAttack('heavy');
         if (code === 'KeyL') {
           this.combat.isBlocking = true;
           this.combat.blockJustPressedAt = this.realTime;
@@ -5529,6 +5646,7 @@ export class GameEngine {
 
     // Update enemy patrol/telegraph AI
     this.updateEnemies(dt);
+    this.updateTerritoryWar(dt);
 
     // Update enemy plasma projectiles
     this.updateProjectiles(dt);
@@ -6744,6 +6862,7 @@ export class GameEngine {
       ...GHANA_BUSINESSES.map((business) => ({ x: business.x, z: business.z, kind: 'property' as const })),
       ...GHANA_STREET_RACES.map((route) => ({ x: route.start.x, z: route.start.z, kind: 'race' as const })),
       ...GHANA_GARAGES.map((garage) => ({ x: garage.x, z: garage.z, kind: 'garage' as const })),
+      ...GHANA_TERRITORY_WAR_SITES.map((site) => ({ x: site.x, z: site.z, kind: 'war' as const })),
     ];
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
@@ -6930,6 +7049,19 @@ export class GameEngine {
         if (!nearby) return null;
         const best = this.streetRaceRecords[nearby.route.id];
         return `[I] Enter ${nearby.route.name} · GH₵${nearby.route.entryFee.toLocaleString()} entry · GH₵${nearby.route.reward.toLocaleString()} prize${best ? ' · BEST ' + formatStreetRaceTime(best) : ' · NO RECORD'}`;
+      })(),
+      territoryWarPrompt: (() => {
+        if (this.territoryWarActive && this.territoryWarSite) {
+          const minutes = Math.floor(this.territoryWarTimer / 60);
+          const seconds = Math.floor(this.territoryWarTimer % 60).toString().padStart(2,'0');
+          return `DISTRICT BATTLE · WAVE ${this.territoryWarWave}/2 · ${minutes}:${seconds} LEFT`;
+        }
+        if (vActive) return null;
+        const nearby = findNearbyTerritoryWarSite({x:pPos.x,z:pPos.z},26);
+        if (!nearby) return null;
+        return this.reclaimedTerritories.has(nearby.territory)
+          ? `${nearby.district} · CREW CONTROLLED`
+          : `[K] Fight for ${nearby.district} · GH₵${nearby.reward.toLocaleString()} REWARD`;
       })(),
       garagePrompt: (() => {
         if (!vActive || !TUNABLE_VEHICLE_KINDS.includes(vActive.kind)) return null;
