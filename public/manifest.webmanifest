@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "BLACKSTAR: THE LONG WAY HOME",
+  "short_name": "BLACKSTAR",
+  "description": "An original Ghanaian open-world 3D action adventure.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e141b",
+  "theme_color": "#0e141b",
+  "orientation": "landscape",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "/blackstar-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
