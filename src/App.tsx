@@ -11,21 +11,27 @@ import {
 } from './game/types';
 import { GameHud } from './components/GameHud';
 import { AssetTuningDock } from './components/AssetTuningDock';
+import { CAMPAIGN_ACTS, CAMPAIGN_CAST, CAMPAIGN_MISSIONS, CAMPAIGN_TAGLINE, CAMPAIGN_TITLE } from './game/storyCampaign';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'loading',
   health: 100,
   maxHealth: 100,
   stamina: 100,
-  heroId: 'slimboy',
-  heroName: 'Slimboy',
-  heroSpecialName: 'Ghost Reflex',
-  heroAccent: '#f59e0b',
+  heroId: 'bruce',
+  heroName: 'Bruce',
+  heroSpecialName: 'Black Star Focus',
+  heroAccent: '#f6bd45',
   specialReady: true,
   specialActive: false,
   specialCooldownRatio: 0,
   missionStage: 'intro_hangout',
-  missionObjective: 'Talk with Agovi & Kweku at Makola Market',
+  missionObjective: 'Meet Slimboy, Agovi and Kweku at Makola Market',
+  campaignMissionNumber: 1,
+  campaignTotalMissions: CAMPAIGN_MISSIONS.length,
+  campaignMissionTitle: CAMPAIGN_MISSIONS[0].title,
+  campaignActTitle: CAMPAIGN_MISSIONS[0].actTitle,
+  campaignLocation: CAMPAIGN_MISSIONS[0].location,
   blackoutActive: false,
   driveNearby: false,
   weaponsDrawn: false,
@@ -126,6 +132,7 @@ export default function App() {
   const [slots, setSlots] = useState<GlbSlotStatus[]>([]);
   const [distributeStatus, setDistributeStatus] = useState<string | null>(null);
   const [skinTone, setSkinTone] = useState<SkinTonePreset>('rich_dark');
+  const [campaignOpen, setCampaignOpen] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -278,12 +285,15 @@ export default function App() {
                 </text>
               </svg>
               <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
-                Rise of the Fallen
+                HOMECOMING
+              </div>
+              <div className="text-[10px] tracking-[0.32em] uppercase text-[rgba(243,240,232,0.64)] pl-1">
+                An Accra open-world crime saga
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-[rgba(243,240,232,0.88)] font-mono-num">
-              <span>Mission 1: The Night of Darkness</span>
+              <span>Mission 01: Homecoming — The Night of Darkness</span>
               <span aria-hidden="true">·</span>
               <span>Makola Market, Accra</span>
               {hud.bestScore > 0 && (
@@ -301,7 +311,14 @@ export default function App() {
                 className="flex items-center gap-2 px-8 py-3.5 bg-[#f59e0b] text-[#0e141b] font-display text-xl font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
-                <span>Play Mission 1</span>
+                <span>Start Story</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCampaignOpen(true)}
+                className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.2)] hover:border-[#f59e0b] transition-colors cursor-pointer"
+              >
+                Story & Chapters
               </button>
               <button
                 type="button"
@@ -313,7 +330,73 @@ export default function App() {
             </div>
 
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
-              Slimboy · Agovi · Kweku Storm (F1–F3 Switch · B Special) · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
+              Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
+            </div>
+          </div>
+        </div>
+      )}
+
+      {campaignOpen && hud.phase === 'title' && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(4,8,12,0.88)] p-3 sm:p-6">
+          <div className="w-full max-w-6xl max-h-[94vh] overflow-hidden bg-[#111922] border border-[rgba(245,158,11,0.48)] flex flex-col">
+            <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-[rgba(255,255,255,0.1)]">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.32em] text-[#f6bd45]">Original Blackstar campaign</div>
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#f3f0e8] mt-1">{CAMPAIGN_TITLE}</h2>
+                <p className="text-sm text-[rgba(243,240,232,0.68)] mt-2 max-w-2xl">{CAMPAIGN_TAGLINE}</p>
+              </div>
+              <button type="button" onClick={() => setCampaignOpen(false)} className="px-3 py-2 text-xs border border-[rgba(255,255,255,0.18)] text-[#f3f0e8] hover:border-[#f6bd45]">Close</button>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] min-h-0 overflow-hidden">
+              <div className="p-5 sm:p-7 overflow-y-auto max-h-[65vh]">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45]">Four acts · twenty missions</h3>
+                  <span className="text-[10px] text-[rgba(243,240,232,0.5)]">Campaign route</span>
+                </div>
+                <div className="flex flex-col gap-5">
+                  {CAMPAIGN_ACTS.map((act) => (
+                    <section key={act.number} className="border-l-2 border-[#b8792b] pl-4">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-[10px] text-[#f6bd45] tracking-widest">ACT {act.number}</span>
+                        <h4 className="font-display text-xl font-bold text-[#f3f0e8]">{act.title}</h4>
+                      </div>
+                      <p className="text-xs text-[rgba(243,240,232,0.58)] mt-1 mb-3">{act.subtitle}</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {act.missionNumbers.map((number) => {
+                          const mission = CAMPAIGN_MISSIONS[number - 1];
+                          return (
+                            <div key={mission.number} className="p-3 bg-[rgba(255,255,255,0.035)] border border-[rgba(255,255,255,0.09)]">
+                              <div className="text-[9px] tracking-widest text-[#d89a38]">MISSION {String(mission.number).padStart(2, '0')}</div>
+                              <div className="text-sm font-semibold text-[#f3f0e8] mt-1">{mission.title}</div>
+                              <div className="text-[10px] text-[rgba(243,240,232,0.55)] mt-1">{mission.location}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </div>
+              <aside className="p-5 sm:p-7 border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.1)] overflow-y-auto max-h-[35vh] lg:max-h-[65vh]">
+                <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45] mb-4">The people in this story</h3>
+                <div className="flex flex-col gap-3">
+                  {CAMPAIGN_CAST.map((person) => (
+                    <div key={person.name} className="border-b border-[rgba(255,255,255,0.08)] pb-3">
+                      <div className="text-sm font-bold text-[#f3f0e8]">{person.name}</div>
+                      <div className="text-[10px] uppercase tracking-wider text-[#d89a38] mt-0.5">{person.role}</div>
+                      <p className="text-xs leading-relaxed text-[rgba(243,240,232,0.64)] mt-1">{person.description}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-5 p-3 border border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.05)]">
+                  <div className="text-[10px] uppercase tracking-widest text-[#f6bd45]">The core promise</div>
+                  <p className="text-xs leading-relaxed text-[rgba(243,240,232,0.74)] mt-1">Bruce leads the story. Slimboy stays a major companion and selectable character. Agovi and Kweku remain part of the crew. This is a new Ghanaian plot — not a scene-for-scene remake of another game.</p>
+                </div>
+              </aside>
+            </div>
+            <div className="p-4 sm:px-7 border-t border-[rgba(255,255,255,0.1)] flex justify-between items-center gap-3">
+              <span className="text-[10px] text-[rgba(243,240,232,0.5)]">Mission 01 is the opening playable chapter.</span>
+              <button type="button" onClick={() => { setCampaignOpen(false); engineRef.current?.startGame(); }} className="px-5 py-3 bg-[#f6bd45] text-[#101820] text-xs font-bold uppercase tracking-wider hover:bg-[#ffd16e]">Start Homecoming</button>
             </div>
           </div>
         </div>
@@ -345,13 +428,17 @@ export default function App() {
           <div className="w-full max-w-md bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <div className="text-xs font-bold tracking-widest uppercase text-[#f59e0b]">
-                Mission 1 Complete
+                {hud.campaignMissionNumber < hud.campaignTotalMissions ? `Mission ${String(hud.campaignMissionNumber).padStart(2, '0')} Complete` : 'Campaign Complete'}
               </div>
               <h2 className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">
-                The Night of Darkness
+                {hud.campaignMissionTitle}
               </h2>
               <p className="text-xs text-[rgba(243,240,232,0.76)] pt-1 leading-relaxed">
-                Commander Raxen is down and Agovi has cracked the Project Eclipse files linking the blackouts to Chancellor Vortan Kade. Next up: <span className="text-[#f3f0e8] font-medium">Mission 2 — Ghosts of Jamestown</span>.
+                {hud.campaignMissionNumber === 1
+                  ? 'Raxen was only the street muscle. The files point to Vortan Kade, and the crew now knows Bruce is back. The next lead takes you to Jamestown.'
+                  : hud.campaignMissionNumber === hud.campaignTotalMissions
+                    ? 'The Black Crown network has fallen. Bruce, Slimboy, Agovi and Kweku have taken the fight all the way back to where it began.'
+                    : `The crew has secured ${hud.campaignLocation}. The next lead is waiting. Keep moving through Act ${hud.campaignActTitle}.`}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 py-3 border-y border-[rgba(255,255,255,0.1)] font-mono-num">
@@ -371,17 +458,17 @@ export default function App() {
             <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
-                onClick={() => engineRef.current?.startEndless()}
+                onClick={() => hud.campaignMissionNumber < hud.campaignTotalMissions ? engineRef.current?.advanceCampaign() : engineRef.current?.restartGame()}
                 className="flex-1 py-2.5 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
               >
-                Endless Waves
+                {hud.campaignMissionNumber < hud.campaignTotalMissions ? 'Continue Story' : 'Play Again'}
               </button>
               <button
                 type="button"
-                onClick={() => engineRef.current?.restartGame()}
+                onClick={() => engineRef.current?.startEndless()}
                 className="flex-1 py-2.5 bg-[rgba(255,255,255,0.08)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.16)] hover:bg-[rgba(255,255,255,0.14)] transition-colors cursor-pointer"
               >
-                Replay Mission 1
+                Endless Mode
               </button>
             </div>
           </div>

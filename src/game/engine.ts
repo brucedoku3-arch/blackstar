@@ -87,6 +87,7 @@ import {
 } from './types';
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
+import { CAMPAIGN_MISSIONS } from './storyCampaign';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -268,6 +269,8 @@ export class GameEngine {
   private specialCooldownTimer = 0;
   private overrideJamTimer = 0;
   private missionStage: MissionStage = 'intro_hangout';
+  private campaignMissionIndex = 0;
+  private campaignFinished = false;
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
   private weaponsDrawn = false;
   private storyTime = 0;
@@ -672,7 +675,7 @@ export class GameEngine {
 
     // Subscribe to live GLB overrides
     this.unsubGlb = this.glbRegistry.subscribe((slot: GlbSlotKey) => {
-      if (slot === 'hero' || slot === 'agovi' || slot === 'kweku') {
+      if (slot === 'bruce' || slot === 'hero' || slot === 'agovi' || slot === 'kweku') {
         this.heroRig.setGlbOverride(this.glbRegistry, this.getActiveHero().id);
         this.spawnStoryCast();
       } else if (slot === 'weapon') {
@@ -949,19 +952,21 @@ export class GameEngine {
     }
 
     const allySpecs: Array<{
-      id: 'agovi' | 'kweku';
+      id: 'slimboy' | 'agovi' | 'kweku';
       h: number;
       x: number;
       y: number;
       z: number;
       yaw: number;
     }> = [
-      { id: 'agovi', h: 1.84, x: -2.45, y: 0.44, z: 17.6, yaw: 0.85 },
-      { id: 'kweku', h: 1.94, x: 2.35, y: 0.44, z: 17.4, yaw: -0.9 },
+      { id: 'slimboy', h: 1.85, x: 0.0, y: 0.44, z: 15.6, yaw: Math.PI },
+      { id: 'agovi', h: 1.84, x: -3.45, y: 0.44, z: 17.6, yaw: 0.85 },
+      { id: 'kweku', h: 1.94, x: 3.35, y: 0.44, z: 17.4, yaw: -0.9 },
     ];
 
     for (const spec of allySpecs) {
-      const built = this.glbRegistry.instantiateCharacter(spec.id, spec.h);
+      const characterSlot = spec.id === 'slimboy' ? 'hero' : spec.id;
+      const built = this.glbRegistry.instantiateCharacter(characterSlot, spec.h);
       if (!built) continue;
       built.group.position.set(spec.x, spec.y, spec.z);
       built.group.rotation.y = spec.yaw;
@@ -1016,7 +1021,8 @@ export class GameEngine {
     this.storyPrompt = null;
     this.queueDialogue([
       { speaker: 'Naa Dede', text: 'They know I copied everything. Black Crown is right behind me!', color: '#f3f0e8', duration: 3.2 },
-      { speaker: 'Slimboy', text: 'Ei, sister, calm down. What have you brought us into?', color: '#f59e0b', duration: 2.6 },
+      { speaker: 'Bruce', text: 'You’re safe with us. Tell us what they are hiding.', color: '#f6bd45', duration: 2.5 },
+      { speaker: 'Slimboy', text: 'And tell us quickly. I don’t like the way those cars are circling.', color: '#f59e0b', duration: 2.6 },
       {
         speaker: 'Naa Dede',
         text: 'Project Eclipse... the blackouts are deliberate. When the lights die—run!',
@@ -1091,9 +1097,10 @@ export class GameEngine {
       if (this.missionStage === 'intro_hangout' || this.missionStage === 'naa_dede_warning' || this.phase === 'title') {
         const talking =
           this.activeDialogue !== null &&
-          ((ally.id === 'agovi' && this.activeDialogue.speaker === 'Agovi') ||
+          ((ally.id === 'slimboy' && this.activeDialogue.speaker === 'Slimboy') ||
+            (ally.id === 'agovi' && this.activeDialogue.speaker === 'Agovi') ||
             (ally.id === 'kweku' && this.activeDialogue.speaker === 'Kweku Storm'));
-        ally.driver?.poseStory(this.storyTime + (ally.id === 'kweku' ? 1.4 : 0), talking ? 'talking' : 'relaxed');
+        ally.driver?.poseStory(this.storyTime + (ally.id === 'kweku' ? 1.4 : ally.id === 'slimboy' ? 0.65 : 0), talking ? 'talking' : 'relaxed');
       } else {
         // Alert stance after blackout!
         ally.driver?.poseStory(this.storyTime + (ally.id === 'kweku' ? 1.1 : 0.3), 'relaxed');
@@ -1212,7 +1219,10 @@ export class GameEngine {
     this.specialCooldownTimer = hero.specialCooldown;
     this.audio.playWaveClear();
 
-    if (hero.id === 'slimboy') {
+    if (hero.id === 'bruce') {
+      this.setStatusNote('Black Star Focus — Precision Boost', 1.8);
+      this.queueDialogue([{ speaker: 'Bruce', text: 'I know these streets. Stay sharp and keep moving.', color: '#f6bd45', duration: 2.8 }]);
+    } else if (hero.id === 'slimboy') {
       this.setStatusNote('Ghost Reflex Active', 1.6);
       this.queueDialogue([{ speaker: 'Slimboy', text: 'Chale, you brought all these guns for three boys?', color: '#f59e0b', duration: 2.8 }]);
     } else if (hero.id === 'agovi') {
@@ -1244,8 +1254,12 @@ export class GameEngine {
         return 'Recover the encrypted flash drive [Tab]';
       case 'boss_raxen':
         return 'Defeat Commander Raxen';
+      case 'campaign_combat':
+        return CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.objective ?? 'Secure the district';
       case 'mission_complete':
-        return 'Mission 1 Complete — Makola Secured';
+        return this.campaignFinished
+          ? 'Campaign complete — Accra is free.'
+          : `Mission ${this.campaignMissionIndex + 1} complete · Continue the story`;
       case 'endless':
         return `Hold Makola Market · Wave ${this.wave}`;
     }
@@ -1330,6 +1344,69 @@ export class GameEngine {
     });
   }
 
+  public advanceCampaign(): void {
+    if (this.missionStage !== 'mission_complete' || this.campaignFinished) return;
+    const nextIndex = this.campaignMissionIndex + 1;
+    const mission = CAMPAIGN_MISSIONS[nextIndex];
+    if (!mission || !this.playerBody) return;
+
+    this.campaignMissionIndex = nextIndex;
+    this.missionStage = 'campaign_combat';
+    this.weaponsDrawn = true;
+    this.storyPrompt = null;
+    this.flashDriveActive = false;
+    this.driveNearby = false;
+    if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
+    if (this.storyBeaconGroup) this.storyBeaconGroup.visible = false;
+    if (this.naaDedeActor) this.naaDedeActor.root.visible = false;
+    this.naaDedeFleeing = false;
+    this.naaDedeFleeDone = true;
+    this.dialogueQueue = [];
+    this.activeDialogue = null;
+    this.activeDialogueOnComplete = undefined;
+    this.dialogueTimer = 0;
+    this.clearProjectiles();
+    this.ragdolls.clearAll();
+
+    this.playerBody.setTranslation({ x: mission.spawn.x, y: 1.8, z: mission.spawn.z }, true);
+    this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.playerVel = { x: 0, y: 0, z: 0 };
+    this.actualSpeed = 0;
+    this.heroYaw = Math.PI;
+    this.camYaw = 0;
+    this.camPitch = 0.08;
+    this.health = Math.min(this.maxHealth, this.health + 35);
+    this.weaponAmmo = WEAPON_DEFS.map((w, i) => Math.min(w.magSize, this.weaponAmmo[i] + Math.ceil(w.magSize * 0.6)));
+    this.reloading = false;
+    this.reloadTimer = 0;
+    this.wantedLevel = 0;
+    this.wantedHeat = 0;
+    this.wantedCooling = false;
+    this.timeOfDay = mission.timeOfDay;
+    this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
+    this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
+
+    // Keep the crew travelling with Bruce between campaign locations.
+    this.storyAllies.forEach((ally, i) => {
+      const side = i === 0 ? -2.8 : i === 1 ? 2.8 : 0;
+      ally.root.position.set(mission.spawn.x + side, 0.44, mission.spawn.z + (i === 2 ? 4.0 : 2.2));
+      ally.root.rotation.y = Math.PI;
+      ally.root.visible = this.getActiveHero().id !== ally.id;
+    });
+
+    this.spawnWave(nextIndex + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth);
+    this.waveBanner = `ACT ${mission.actNumber} · ${mission.actTitle.toUpperCase()} — ${mission.title.toUpperCase()}`;
+    this.waveBannerTimer = 3.5;
+    this.queueDialogue([
+      { speaker: 'Bruce', text: mission.briefing, color: '#f6bd45', duration: 4.3 },
+      { speaker: mission.briefingSpeaker, text: 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 2.8 },
+    ], true);
+    this.phase = 'playing';
+    this.lastTime = performance.now();
+    this.requestLockSafe();
+    this.emitHud();
+  }
+
   public startEndless(): void {
     this.audio.unlock();
     this.missionStage = 'endless';
@@ -1377,14 +1454,28 @@ export class GameEngine {
     this.enemyMapByCollider.clear();
   }
 
-  private spawnWave(waveNum: number, silent = false): void {
+  private spawnWave(
+    waveNum: number,
+    silent = false,
+    anchor?: { x: number; z: number },
+    spawnCount?: number,
+    healthOverride?: number
+  ): void {
     this.clearEnemies();
     this.wave = waveNum;
-    const count = Math.min(ENEMY_SPAWNS.length, 4 + Math.min(3, waveNum));
+    const count = Math.min(ENEMY_SPAWNS.length, spawnCount ?? (4 + Math.min(3, waveNum)));
     const R = this.rapier;
 
     for (let i = 0; i < count; i++) {
-      const sp = ENEMY_SPAWNS[i];
+      const baseSpawn = ENEMY_SPAWNS[i];
+      const sp = anchor
+        ? {
+            ...baseSpawn,
+            x: anchor.x + baseSpawn.x * 0.72,
+            z: anchor.z + baseSpawn.z * 0.72,
+            patrol: baseSpawn.patrol.map(([x, z]) => [anchor.x + x * 0.72, anchor.z + z * 0.72] as [number, number]),
+          }
+        : baseSpawn;
       const bodyDesc = R.RigidBodyDesc.dynamic()
         .setTranslation(sp.x, sp.y, sp.z)
         .lockRotations()
@@ -1401,7 +1492,7 @@ export class GameEngine {
       this.scene.add(rig.root);
       this.scene.add(rig.telegraphLine);
 
-      const maxHp = 3 + Math.floor((waveNum - 1) / 2);
+      const maxHp = healthOverride ?? (3 + Math.floor((waveNum - 1) / 2));
       const entity: EnemyEntity = {
         id: sp.id,
         spawn: sp,
@@ -1575,6 +1666,8 @@ export class GameEngine {
     this.specialActiveTimer = 0;
     this.specialCooldownTimer = 0;
     this.overrideJamTimer = 0;
+    this.campaignMissionIndex = 0;
+    this.campaignFinished = false;
     this.missionStage = 'intro_hangout';
     this.weaponsDrawn = false;
     this.blackoutDropTimer = 0;
@@ -1615,16 +1708,17 @@ export class GameEngine {
     this.timeOfDay = 'sunset';
     this.clockHours = 17.5;
     this.combat = createCombatState();
-    this.waveBanner = 'Mission 1 · The Night of Darkness';
-    this.waveBannerTimer = 2.8;
+    this.waveBanner = 'ACT I · HOME GROUND — HOMECOMING';
+    this.waveBannerTimer = 3.2;
     this.queueDialogue([
-      { speaker: 'Kweku Storm', text: 'Madam, is this chicken or a passport photograph?', color: '#ef4444', duration: 2.8 },
-      { speaker: 'Agovi', text: 'Keep it down, Kweku. Half the market just locked up early.', color: '#38bdf8', duration: 3.0 },
+      { speaker: 'Kweku Storm', text: 'Ei. Bruce actually came back. I was beginning to think Accra had forgotten you.', color: '#ef4444', duration: 3.0 },
+      { speaker: 'Agovi', text: 'Accra has changed. Black Crown is buying streets with money nobody can explain.', color: '#38bdf8', duration: 3.2 },
+      { speaker: 'Slimboy', text: 'I kept this crew together while you were away. Don’t think that means nothing happened, chale.', color: '#f59e0b', duration: 3.3 },
       {
-        speaker: 'Slimboy',
-        text: 'Relax, boys. Just waakye, cold malt, and a quiet evening.',
-        color: '#f59e0b',
-        duration: 2.8,
+        speaker: 'Bruce',
+        text: 'I came back for my family and my home. Nobody gets to sell this city from under us.',
+        color: '#f6bd45',
+        duration: 3.4,
         onComplete: () => this.beginNaaDedeWarning(),
       },
     ], true);
@@ -1778,9 +1872,10 @@ export class GameEngine {
       if (code === 'Digit7') this.selectWeapon(6);
       if (code === 'Digit8') this.selectWeapon(7);
       // Hero Switching (F1 / F2 / F3) & Hero Special Ability (B)
-      if (code === 'F1') { e.preventDefault(); this.selectHero('slimboy'); }
-      if (code === 'F2') { e.preventDefault(); this.selectHero('agovi'); }
-      if (code === 'F3') { e.preventDefault(); this.selectHero('kweku'); }
+      if (code === 'F1') { e.preventDefault(); this.selectHero('bruce'); }
+      if (code === 'F2') { e.preventDefault(); this.selectHero('slimboy'); }
+      if (code === 'F3') { e.preventDefault(); this.selectHero('agovi'); }
+      if (code === 'F4') { e.preventDefault(); this.selectHero('kweku'); }
       if (code === 'KeyB') this.activateSpecial();
       if (code === 'Tab') {
         if (this.missionStage === 'intro_hangout') {
@@ -2137,7 +2232,8 @@ export class GameEngine {
     const hero = this.getActiveHero();
     const ghostActive = this.specialActiveTimer > 0 && hero.id === 'slimboy';
     const titanActive = this.specialActiveTimer > 0 && hero.id === 'kweku';
-    const effDamage = wpn.damage * (titanActive ? 1.55 : 1.0);
+    const precisionActive = this.specialActiveTimer > 0 && hero.id === 'bruce';
+    const effDamage = wpn.damage * (titanActive ? 1.55 : precisionActive ? 1.28 : 1.0);
 
     // 1) Melee Weapon (Baseball Bat)
     if (wpn.ballisticKind === 'melee') {
@@ -2181,7 +2277,7 @@ export class GameEngine {
       this.trafficPanicTimer = Math.max(this.trafficPanicTimer, 2.5);
     }
     this.aimingTimer = 0.55;
-    this.fireCooldown = ghostActive ? wpn.fireRate * 0.68 : wpn.fireRate;
+    this.fireCooldown = ghostActive ? wpn.fireRate * 0.68 : precisionActive ? wpn.fireRate * 0.82 : wpn.fireRate;
     this.shootKick = 1.0;
     this.crosshairSpread = Math.min(26, this.crosshairSpread + (wpn.id === 'shotgun' ? 12 : wpn.id === 'sniper' ? 14 : 4.8));
     this.shakeIntensity = Math.max(this.shakeIntensity, wpn.id === 'rpg' ? 0.34 : wpn.id === 'sniper' ? 0.28 : wpn.id === 'shotgun' ? 0.24 : 0.12);
@@ -2254,6 +2350,7 @@ export class GameEngine {
     if (this.isAiming) spreadMult *= 0.45;
     if (this.isCrouching) spreadMult *= 0.72;
     if (ghostActive) spreadMult *= 0.55;
+    if (precisionActive) spreadMult *= 0.58;
     const effSpread = wpn.spread * spreadMult;
 
     for (let i = 0; i < wpn.pellets; i++) {
@@ -2533,6 +2630,27 @@ export class GameEngine {
           this.queueDialogue([
             { speaker: 'Slimboy', text: 'Raxen is down! Next stop: Jamestown.', color: '#f59e0b', duration: 3.8 },
           ]);
+        } else if (this.missionStage === 'campaign_combat') {
+          const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+          this.missionStage = 'mission_complete';
+          this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
+          this.score += mission?.reward ?? 650;
+          if (this.score > this.bestScore) {
+            this.bestScore = this.score;
+            try {
+              localStorage.setItem('kestrel_best_score', String(this.bestScore));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          this.health = Math.min(this.maxHealth, this.health + 25);
+          this.audio.playWaveClear();
+          this.exitPointerLockSafe();
+          this.waveBanner = this.campaignFinished ? 'BLACK STAR RISING · CAMPAIGN COMPLETE' : `MISSION ${this.campaignMissionIndex + 1} COMPLETE`;
+          this.waveBannerTimer = 3.0;
+          if (mission) {
+            this.queueDialogue([{ speaker: mission.debriefSpeaker, text: mission.debrief, color: mission.debriefSpeaker === 'Bruce' ? '#f6bd45' : '#f59e0b', duration: 4.2 }]);
+          }
         } else if (this.missionStage === 'endless') {
           this.waveClearDelay = 1.85;
           this.waveBanner = `Wave ${this.wave} Cleared`;
@@ -5449,6 +5567,11 @@ export class GameEngine {
         hero.specialCooldown > 0 ? Math.min(1, this.specialCooldownTimer / hero.specialCooldown) : 0,
       missionStage: this.missionStage,
       missionObjective: this.getMissionObjective(),
+      campaignMissionNumber: this.campaignMissionIndex + 1,
+      campaignTotalMissions: CAMPAIGN_MISSIONS.length,
+      campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
+      campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
+      campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
       blackoutActive: this.blackoutBlend > 0.35,
       weaponsDrawn: this.weaponsDrawn,
       storyPrompt: this.storyPrompt,

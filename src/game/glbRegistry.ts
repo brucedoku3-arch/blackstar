@@ -23,7 +23,7 @@ interface PersistedAssetRecord {
   savedAt: number;
 }
 
-export type CharacterSlotKey = 'hero' | 'agovi' | 'kweku' | 'enemy' | 'boss';
+export type CharacterSlotKey = 'bruce' | 'hero' | 'agovi' | 'kweku' | 'enemy' | 'boss';
 
 const ASSET_DB_NAME = 'kestrel_3d_assets_v1';
 const ASSET_STORE_NAME = 'slots';
@@ -59,14 +59,16 @@ export function applyCharacterAppearance(
 ): void {
   const palette = preset === 'original' ? null : SKIN_TONE_PALETTES[preset];
   const slotOffset =
-    slot === 'kweku' ? 3 : slot === 'agovi' ? 2 : slot === 'boss' ? 1 : variantIndex;
+    slot === 'bruce' ? 4 : slot === 'kweku' ? 3 : slot === 'agovi' ? 2 : slot === 'boss' ? 1 : variantIndex;
   const skinHex = palette ? palette[Math.abs(slotOffset) % palette.length] : null;
   const skinDarkerHex = skinHex !== null ? new THREE.Color(skinHex).multiplyScalar(0.84).getHex() : null;
 
   const outfitOverrides: Record<string, number> =
-    slot === 'hero'
-      ? { Purple: 0x181c21, White: 0x2f353d, LightBlue: 0x2b3138 } // Slimboy: black tactical jacket, dark tee, cargo pants
-      : slot === 'agovi'
+    slot === 'bruce'
+      ? { Purple: 0x18242c, White: 0xc18a32, LightBlue: 0x29343b, Green: 0x27332f } // Bruce: charcoal street jacket with restrained gold detail
+      : slot === 'hero'
+        ? { Purple: 0x181c21, White: 0x2f353d, LightBlue: 0x2b3138 } // Slimboy: black tactical jacket, dark tee, cargo pants
+        : slot === 'agovi'
         ? { LightBrown: 0x28353d, Red_Dark: 0x1c252b, White: 0x3a4249, LightBlue: 0x2b333a } // Agovi: tactical slate
         : slot === 'kweku'
           ? { Green: 0x4b2121, LightGreen: 0x2c1b1c, Brown: 0x202328, Brown2: 0x1a1d21 } // Kweku Storm: crimson/dark heavy gear
@@ -117,10 +119,16 @@ export function applyCharacterAppearance(
 }
 
 export const GLB_SLOT_META: Record<GlbSlotKey, { label: string; recommendedFile: string; packHint: string; targetHeight: number }> = {
+  bruce: {
+    label: 'Bruce (Main Character)',
+    recommendedFile: 'Bruce.glb / .fbx / .obj',
+    packHint: 'Main player character model. Falls back to the bundled realistic Ghanaian operative.',
+    targetHeight: 1.85,
+  },
   hero: {
-    label: 'Slimboy (Hero)',
+    label: 'Slimboy (Crew Character)',
     recommendedFile: 'Slimboy.glb / .fbx / .obj',
-    packHint: 'Quaternius Modular Men / Universal Character Pack (CC0)',
+    packHint: 'Slimboy remains a separate playable character and story companion.',
     targetHeight: 1.85,
   },
   agovi: {
@@ -174,6 +182,7 @@ export const GLB_SLOT_META: Record<GlbSlotKey, { label: string; recommendedFile:
 };
 
 export const GLB_SLOT_ORDER: GlbSlotKey[] = [
+  'bruce',
   'hero',
   'agovi',
   'kweku',
@@ -191,6 +200,7 @@ function stemOf(fileName: string): string {
 
 function classifySlotFromName(fileName: string): GlbSlotKey | null {
   const name = stemOf(fileName);
+  if (/bruce|main[_-]?player|protagonist/.test(name)) return 'bruce';
   if (/slimboy|leader|main[_-]?hero|player/.test(name)) return 'hero';
   if (/agovi|tactical|hacker|tech|scout/.test(name)) return 'agovi';
   if (/kweku|storm|heavy|titan|brute|tank|juggernaut/.test(name)) return 'kweku';
@@ -458,7 +468,8 @@ export class GlbAssetRegistry {
   public async loadBundledDefaults(): Promise<void> {
     const realisticCharacterUrl = '/models/realistic/characters/special-forces-soldier-animated.glb';
     const defaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
-      { slot: 'hero', url: realisticCharacterUrl, fileName: 'Blackstar Tactical Operative (CC0)' },
+      { slot: 'bruce', url: realisticCharacterUrl, fileName: 'Bruce — Blackstar Tactical Operative (CC0)' },
+      { slot: 'hero', url: realisticCharacterUrl, fileName: 'Slimboy — Blackstar Tactical Operative (CC0)' },
       { slot: 'agovi', url: realisticCharacterUrl, fileName: 'Agovi Tactical Operative (CC0)' },
       { slot: 'kweku', url: realisticCharacterUrl, fileName: 'Kweku Tactical Operative (CC0)' },
       { slot: 'boss', url: realisticCharacterUrl, fileName: 'Commander Raxen (CC0 tactical rig)' },
@@ -500,8 +511,9 @@ export class GlbAssetRegistry {
       })
     );
 
-    if (!realisticSquadEntry && ['hero', 'agovi', 'kweku', 'boss'].some((slot) => !this.entries.has(slot as GlbSlotKey))) {
+    if (!realisticSquadEntry && ['bruce', 'hero', 'agovi', 'kweku', 'boss'].some((slot) => !this.entries.has(slot as GlbSlotKey))) {
       const legacyDefaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
+        { slot: 'bruce', url: '/models/realistic/man_base_rigged.glb', fileName: 'Bruce (bundled rig fallback)' },
         { slot: 'hero', url: '/models/slimboy.glb', fileName: 'Slimboy (built-in fallback)' },
         { slot: 'agovi', url: '/models/agovi.glb', fileName: 'Agovi (built-in fallback)' },
         { slot: 'kweku', url: '/models/kweku.glb', fileName: 'Kweku Storm (built-in fallback)' },
@@ -988,6 +1000,8 @@ export class GlbAssetRegistry {
         (this.enemyEntries.length > 0 ? this.enemyEntries[this.enemyEntries.length - 1] : null) ??
         this.entries.get('enemy') ??
         null;
+    } else if (slot === 'bruce') {
+      entry = this.entries.get('bruce') ?? this.entries.get('hero') ?? null;
     } else if (slot === 'agovi' || slot === 'kweku') {
       entry = this.entries.get(slot) ?? this.entries.get('hero') ?? null;
     } else {

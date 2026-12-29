@@ -236,7 +236,7 @@ export const WEAPON_DEFS: WeaponDef[] = [
   },
 ];
 
-export type GlbSlotKey = 'hero' | 'agovi' | 'kweku' | 'enemy' | 'boss' | 'weapon' | 'cover' | 'pillar' | 'crate';
+export type GlbSlotKey = 'bruce' | 'hero' | 'agovi' | 'kweku' | 'enemy' | 'boss' | 'weapon' | 'cover' | 'pillar' | 'crate';
 
 export type SkinTonePreset = 'deep_ebony' | 'rich_dark' | 'warm_brown' | 'original';
 
@@ -282,7 +282,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   rollSpeed: 11.2, // Aim + Left Shift combat roll
 };
 
-export type HeroId = 'slimboy' | 'agovi' | 'kweku';
+export type HeroId = 'bruce' | 'slimboy' | 'agovi' | 'kweku';
 
 export interface HeroDef {
   id: HeroId;
@@ -304,11 +304,28 @@ export interface HeroDef {
 
 export const HERO_DEFS: HeroDef[] = [
   {
+    id: 'bruce',
+    name: 'Bruce',
+    role: 'Main Character',
+    specialName: 'Black Star Focus',
+    preferredWeaponIndex: 4,
+    maxHealth: 110,
+    speedMult: 1.02,
+    specialDuration: 6.5,
+    specialCooldown: 19,
+    accentHex: '#f6bd45',
+    jacketHex: 0x222b32,
+    vestHex: 0x182027,
+    pantsHex: 0x30363d,
+    shoulderScale: 1.0,
+    sunglasses: false,
+  },
+  {
     id: 'slimboy',
     name: 'Slimboy',
-    role: 'Leader',
+    role: 'Second-in-command',
     specialName: 'Ghost Reflex',
-    preferredWeaponIndex: 4, // AK-47 Carbine
+    preferredWeaponIndex: 4,
     maxHealth: 100,
     speedMult: 1.06,
     specialDuration: 6,
@@ -325,7 +342,7 @@ export const HERO_DEFS: HeroDef[] = [
     name: 'Agovi',
     role: 'Tactical',
     specialName: 'System Override',
-    preferredWeaponIndex: 1, // 9mm Pistol
+    preferredWeaponIndex: 1,
     maxHealth: 100,
     speedMult: 1.0,
     specialDuration: 5.5,
@@ -342,7 +359,7 @@ export const HERO_DEFS: HeroDef[] = [
     name: 'Kweku Storm',
     role: 'Powerhouse',
     specialName: 'Titan Mode',
-    preferredWeaponIndex: 3, // Pump Shotgun
+    preferredWeaponIndex: 3,
     maxHealth: 135,
     speedMult: 0.94,
     specialDuration: 6,
@@ -363,6 +380,7 @@ export type MissionStage =
   | 'blackout_ambush'
   | 'recover_drive'
   | 'boss_raxen'
+  | 'campaign_combat'
   | 'mission_complete'
   | 'endless';
 
@@ -396,6 +414,11 @@ export interface HudSnapshot {
   specialCooldownRatio: number; // 0..1 remaining cooldown
   missionStage: MissionStage;
   missionObjective: string;
+  campaignMissionNumber: number;
+  campaignTotalMissions: number;
+  campaignMissionTitle: string;
+  campaignActTitle: string;
+  campaignLocation: string;
   blackoutActive: boolean;
   weaponsDrawn: boolean;
   storyPrompt: string | null;

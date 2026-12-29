@@ -1144,7 +1144,8 @@ export function createHeroRig(textures: ProceduralTextures): HeroRig {
         rig.glbActions = {};
         rig.currentGlbState = null;
       }
-      const heroSlot = heroId === 'agovi' ? 'agovi' : heroId === 'kweku' ? 'kweku' : 'hero';
+      const heroSlot =
+        heroId === 'bruce' ? 'bruce' : heroId === 'agovi' ? 'agovi' : heroId === 'kweku' ? 'kweku' : 'hero';
       const targetH = heroId === 'kweku' ? 1.94 : heroId === 'agovi' ? 1.84 : 1.85;
       const heroGlb = glb.instantiateCharacter(heroSlot, targetH);
       if (heroGlb) {

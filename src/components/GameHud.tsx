@@ -252,7 +252,7 @@ export function GameHud({
           </>
         ) : (
           <div className="font-display text-2xl font-bold leading-none tracking-wide text-[#f3f0e8]">
-            Mission 1 · Prologue
+            Mission {hud.campaignMissionNumber} · {hud.campaignMissionTitle}
           </div>
         )}
         <div className="text-[11px] font-medium text-[#fbbf24] pt-0.5">
@@ -573,7 +573,7 @@ export function GameHud({
       {/* Bottom-left Hero Switcher, Health, Stamina, Special & movement readout */}
       <div className="pointer-events-auto fixed bottom-5 left-5 flex flex-col gap-2 w-60 px-3.5 py-3 bg-[rgba(14,20,27,0.76)] border border-[rgba(255,255,255,0.12)]">
         {/* Compact Squad Switcher */}
-        <div className="grid grid-cols-3 gap-1 pb-1 border-b border-[rgba(255,255,255,0.1)]">
+        <div className="grid grid-cols-4 gap-1 pb-1 border-b border-[rgba(255,255,255,0.1)]">
           {HERO_DEFS.map((h, i) => {
             const active = h.id === hud.heroId;
             return (
