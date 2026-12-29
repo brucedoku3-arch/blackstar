@@ -2692,6 +2692,15 @@ export class GameEngine {
           ]);
         } else if (this.missionStage === 'boss_raxen') {
           this.missionStage = 'mission_complete';
+          try {
+            localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+              unlockedMission: Math.min(CAMPAIGN_MISSIONS.length, 2),
+              completed: false,
+              savedAt: Date.now(),
+            }));
+          } catch {
+            // Keep the current session playable if browser storage is unavailable.
+          }
           this.score += 1000;
           if (this.score > this.bestScore) {
             this.bestScore = this.score;
