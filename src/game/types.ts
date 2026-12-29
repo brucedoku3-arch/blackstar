@@ -400,7 +400,7 @@ export type TimeOfDayMode = 'afternoon' | 'sunset' | 'night' | 'dumsor';
 export interface RadarBlip {
   x: number;
   z: number;
-  kind: 'enemy' | 'boss' | 'vehicle' | 'heli' | 'police' | 'drive' | 'landmark' | 'ally' | 'story';
+  kind: 'enemy' | 'boss' | 'vehicle' | 'heli' | 'police' | 'drive' | 'landmark' | 'ally' | 'story' | 'property';
 }
 
 export interface HudSnapshot {
@@ -511,6 +511,9 @@ export interface HudSnapshot {
   wantedLabel: string | null;
   npcTalkPrompt: string | null;
   safehouseNearby: boolean;
+  propertyPrompt: string | null;
+  ownedBusinessCount: number;
+  dailyBusinessIncome: number;
   activeNpcDialogue: { speaker: string; color: string; text: string; awaitingChoice: boolean } | null;
   timeOfDay: TimeOfDayMode;
   clockTime: string;

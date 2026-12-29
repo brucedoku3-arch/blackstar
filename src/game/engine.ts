@@ -15,6 +15,7 @@ import {
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition } from './worldSimulation';
+import { findNearestBusiness, getBusinessPayout, getDailyBusinessIncome, GHANA_BUSINESSES, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
   SURFACE_DEFS,
@@ -321,6 +322,10 @@ export class GameEngine {
   private campaignMarkerGroup: THREE.Group | null = null;
   private readonly safehousePos = new THREE.Vector3(-18, 0, -18);
   private safehouseGroup: THREE.Group | null = null;
+  private ownedBusinesses = new Set<string>();
+  private businessWorldHours = 0;
+  private businessPaidThroughDay = 0;
+  private businessMarkers = new Map<string, { primary: THREE.MeshBasicMaterial; accent: THREE.MeshBasicMaterial }>();
   private storyAllies: Array<{
     id: 'slimboy' | 'agovi' | 'kweku';
     root: THREE.Group;
@@ -636,6 +641,7 @@ export class GameEngine {
     this.scene.add(this.accraCity.group);
     this.safehouseGroup = this.buildSafehouseMarker();
     this.scene.add(this.safehouseGroup);
+    this.buildBusinessMarkers();
     this.campaignMarkerGroup = this.buildCampaignMarker();
     this.campaignMarkerGroup.visible = false;
     this.scene.add(this.campaignMarkerGroup);
@@ -1742,6 +1748,87 @@ export class GameEngine {
     return marker;
   }
 
+  private buildBusinessMarkers(): void {
+    for (const business of GHANA_BUSINESSES) {
+      const root = new THREE.Group();
+      const dark = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.76, metalness: 0.18 });
+      const primary = new THREE.MeshBasicMaterial({ color: 0xf6bd45, transparent: true, opacity: 0.92 });
+      const accent = new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.9 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.16, 24), dark);
+      base.position.y = 0.08; root.add(base);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.075, 8, 32), primary);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; root.add(ring);
+      const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), accent);
+      marker.position.y = 1.45; root.add(marker);
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(10,16,23,0.91)'; ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = '#f6bd45'; ctx.lineWidth = 5; ctx.strokeRect(3, 3, 506, 122);
+        ctx.fillStyle = '#f6bd45'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(business.city.toUpperCase() + ' BUSINESS', 256, 38);
+        ctx.fillStyle = '#f3f0e8'; ctx.font = 'bold 30px sans-serif'; ctx.fillText(business.name.toUpperCase(), 256, 86);
+      }
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.8),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      label.position.y = 3.25; root.add(label);
+      root.position.set(business.x, 0.03, business.z);
+      this.scene.add(root);
+      this.businessMarkers.set(business.id, { primary, accent });
+      this.updateBusinessMarker(business.id);
+    }
+  }
+
+  private updateBusinessMarker(businessId: string): void {
+    const marker = this.businessMarkers.get(businessId);
+    if (!marker) return;
+    const owned = this.ownedBusinesses.has(businessId);
+    marker.primary.color.setHex(owned ? 0x4ade80 : 0xf6bd45);
+    marker.accent.color.setHex(owned ? 0x86efac : 0xffe6a0);
+  }
+
+  private tryPurchaseNearestBusiness(): boolean {
+    if (!this.playerBody || this.activeVehicle) return false;
+    const p = this.playerBody.translation();
+    const nearby = findNearestBusiness({ x: p.x, z: p.z }, 10);
+    if (!nearby) { this.setStatusNote('Move closer to a marked business to inspect it', 2.0); return true; }
+    const { business } = nearby;
+    if (this.ownedBusinesses.has(business.id)) {
+      this.setStatusNote(`${business.name} is yours · GH₵${business.dailyIncome.toLocaleString()} per business day`, 2.8);
+      return true;
+    }
+    if (this.cash < business.purchasePrice) {
+      this.setStatusNote(`${business.name} costs GH₵${business.purchasePrice.toLocaleString()} · You need GH₵${(business.purchasePrice - this.cash).toLocaleString()} more`, 3.0);
+      return true;
+    }
+    this.cash -= business.purchasePrice;
+    this.ownedBusinesses.add(business.id);
+    this.businessPaidThroughDay = Math.floor(this.businessWorldHours / 24);
+    const previousRespect = this.respect; this.respect += 4;
+    this.applyStreetRankUpgrade(previousRespect);
+    this.updateBusinessMarker(business.id);
+    this.saveCampaignProfile();
+    this.audio.playWaveClear();
+    this.waveBanner = 'NEW BUSINESS ACQUIRED'; this.waveBannerTimer = 3.5;
+    this.setStatusNote(`${business.name} acquired · GH₵${business.dailyIncome.toLocaleString()} income per business day`, 3.5);
+    this.emitHud();
+    return true;
+  }
+
+  private updateBusinessIncome(dt: number): void {
+    if (this.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
+    this.businessWorldHours += dt / 45;
+    if (this.ownedBusinesses.size === 0) return;
+    const payout = getBusinessPayout(this.businessWorldHours, this.businessPaidThroughDay, getDailyBusinessIncome(this.ownedBusinesses));
+    if (payout.daysDue <= 0 || payout.amount <= 0) return;
+    this.businessPaidThroughDay = payout.currentDay;
+    this.cash += payout.amount; this.score += payout.amount;
+    this.saveCampaignProfile();
+    this.waveBanner = 'BUSINESS INCOME RECEIVED'; this.waveBannerTimer = 3.0;
+    this.setStatusNote(`Business income · GH₵${payout.amount.toLocaleString()} received for ${payout.daysDue} day${payout.daysDue === 1 ? '' : 's'}`, 3.6);
+    this.audio.playWaveClear(); this.emitHud();
+  }
+
   private buildSafehouseMarker(): THREE.Group {
     const marker = new THREE.Group();
     const gold = new THREE.MeshBasicMaterial({ color: 0xf6bd45, transparent: true, opacity: 0.82 });
@@ -1819,26 +1906,7 @@ export class GameEngine {
     this.respect += 2;
     this.applyStreetRankUpgrade(previousRespect);
 
-    try {
-      let saved: { unlockedMission?: number; completed?: boolean; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] } = {};
-      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
-      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] };
-      localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
-        unlockedMission: Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, saved.unlockedMission ?? this.campaignMissionIndex + 1)),
-        completed: Boolean(saved.completed || this.campaignFinished),
-        cash: this.cash,
-        respect: this.respect,
-        territories: Array.from(this.reclaimedTerritories),
-        heroId: this.getActiveHero().id,
-        weaponIndex: this.weaponIndex,
-        weaponAmmo: [...this.weaponAmmo],
-        weaponReserve: [...this.weaponReserve],
-        weaponSkillXp: [...this.weaponSkillXp],
-        savedAt: Date.now(),
-      }));
-    } catch {
-      // Resupply still works in-session if browser storage is unavailable.
-    }
+    this.saveCampaignProfile();
 
     this.audio.playWaveClear();
     this.setStatusNote('Crew hideout · Health and ammo restored · GH₵500 spent · Respect +2', 2.6);
@@ -1946,10 +2014,13 @@ export class GameEngine {
     let savedWeaponAmmo: number[] | null = null;
     let savedWeaponReserve: number[] | null = null;
     let savedWeaponSkillXp: number[] | null = null;
+    let savedBusinesses = new Set<string>();
+    let savedBusinessWorldHours = 0;
+    let savedBusinessPaidThroughDay = 0;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[] };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -1964,6 +2035,9 @@ export class GameEngine {
         if (Array.isArray(saved.weaponAmmo)) savedWeaponAmmo = saved.weaponAmmo;
         if (Array.isArray(saved.weaponReserve)) savedWeaponReserve = saved.weaponReserve;
         if (Array.isArray(saved.weaponSkillXp)) savedWeaponSkillXp = saved.weaponSkillXp;
+        savedBusinesses = sanitizeOwnedBusinesses(saved.businesses);
+        if (Number.isFinite(saved.businessWorldHours)) savedBusinessWorldHours = Math.max(0, saved.businessWorldHours!);
+        if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
       }
     } catch {
       unlockedMission = 1;
@@ -1989,6 +2063,10 @@ export class GameEngine {
     this.heroRig?.applyHeroLook(this.getActiveHero());
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
+    this.ownedBusinesses = new Set(savedBusinesses);
+    this.businessWorldHours = savedBusinessWorldHours;
+    this.businessPaidThroughDay = Math.min(savedBusinessPaidThroughDay, Math.floor(savedBusinessWorldHours / 24));
+    for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
     this.campaignMissionIndex = unlockedMission - 1;
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
     if (!mission || !this.playerBody) {
@@ -2269,6 +2347,9 @@ export class GameEngine {
         weaponAmmo: [...this.weaponAmmo],
         weaponReserve: [...this.weaponReserve],
         weaponSkillXp: [...this.weaponSkillXp],
+        businesses: [...this.ownedBusinesses],
+        businessWorldHours: this.businessWorldHours,
+        businessPaidThroughDay: this.businessPaidThroughDay,
         savedAt: Date.now(),
       }));
     } catch {
@@ -2403,6 +2484,10 @@ export class GameEngine {
     this.taxiJobLabel = '';
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
+    this.ownedBusinesses.clear();
+    this.businessWorldHours = 0;
+    this.businessPaidThroughDay = 0;
+    for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
     this.mapOpen = false;
     this.missionStage = 'intro_hangout';
     this.weaponsDrawn = false;
@@ -2565,6 +2650,11 @@ export class GameEngine {
       }
       if (code === 'KeyO') {
         this.startCourierJob();
+        this.held.add(code);
+        return;
+      }
+      if (code === 'KeyP') {
+        this.tryPurchaseNearestBusiness();
         this.held.add(code);
         return;
       }
@@ -5205,6 +5295,7 @@ export class GameEngine {
     // Update ambient Accra traffic, police pursuit AI & walking Ghanaian sidewalk NPCs
     this.updateTrafficAndPolice(dt);
     this.updateWantedLevel(dt);
+    this.updateBusinessIncome(dt);
     this.updateNpcs(dt);
 
     // Update enemy patrol/telegraph AI
@@ -6418,6 +6509,7 @@ export class GameEngine {
       { x: -28, z: 110, kind: 'landmark' }, // Jamestown Lighthouse
       { x: 0, z: -124, kind: 'landmark' }, // Black Crown HQ
       { x: this.safehousePos.x, z: this.safehousePos.z, kind: 'landmark' }, // Makola crew hideout
+      ...GHANA_BUSINESSES.map((business) => ({ x: business.x, z: business.z, kind: 'property' as const })),
     ];
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
@@ -6592,6 +6684,17 @@ export class GameEngine {
           ? `[Tab] Talk to ${this.nearestNpc.name}`
           : null,
       safehouseNearby: !vActive && Math.hypot(pPos.x - this.safehousePos.x, pPos.z - this.safehousePos.z) <= 5.2,
+      propertyPrompt: (() => {
+        if (vActive) return null;
+        const nearby = findNearestBusiness({ x: pPos.x, z: pPos.z }, 12);
+        if (!nearby) return null;
+        const { business } = nearby;
+        return this.ownedBusinesses.has(business.id)
+          ? `${business.name} · OWNED · GH₵${business.dailyIncome.toLocaleString()} / business day`
+          : `[P] Buy ${business.name} · GH₵${business.purchasePrice.toLocaleString()} · GH₵${business.dailyIncome.toLocaleString()} / day`;
+      })(),
+      ownedBusinessCount: this.ownedBusinesses.size,
+      dailyBusinessIncome: getDailyBusinessIncome(this.ownedBusinesses),
       activeNpcDialogue:
         this.activeNpcTree && this.activeNpcReplyText
           ? {
