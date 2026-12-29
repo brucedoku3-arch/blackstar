@@ -1689,6 +1689,7 @@ export class GameEngine {
     }
 
     if (this.phase !== 'playing') return;
+    if (this.vehicleInteraction) return;
 
     if (!this.held.has(code)) {
       // Enter / Exit Vehicle (works on foot AND while driving/flying!)
@@ -2609,6 +2610,7 @@ export class GameEngine {
     this.vehicles = [];
     this.activeVehicle = null;
     this.nearestVehicle = null;
+    this.vehicleInteraction = null;
     if (this.heroRig) this.heroRig.root.visible = true;
 
     const add = (kind: VehicleKind, x: number, y: number, z: number, yaw: number, isTraffic = false, loopIdx = 0, wpIdx = 0) => {
@@ -3791,6 +3793,48 @@ export class GameEngine {
     }
   }
 
+  private resolvePlayerVehicleContacts(position: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+    let x = position.x;
+    let z = position.z;
+    for (const vehicle of this.vehicles) {
+      if (vehicle === this.activeVehicle || vehicle.destroyed || vehicle.handling.isHeli || vehicle.handling.isPlane) continue;
+      const footY = position.y - PLAYER_FOOT_OFFSET;
+      if (footY > vehicle.pos.y + vehicle.handling.height + 0.2 || footY < vehicle.pos.y - 0.5) continue;
+      const dx = x - vehicle.pos.x;
+      const dz = z - vehicle.pos.z;
+      const sin = Math.sin(vehicle.yaw);
+      const cos = Math.cos(vehicle.yaw);
+      const localX = dx * cos - dz * sin;
+      const localZ = dx * sin + dz * cos;
+      const overlapX = vehicle.handling.halfW + PLAYER_RADIUS - Math.abs(localX);
+      const overlapZ = vehicle.handling.halfL + PLAYER_RADIUS - Math.abs(localZ);
+      if (overlapX <= 0 || overlapZ <= 0) continue;
+
+      let nx = 0;
+      let nz = 0;
+      if (overlapX < overlapZ) {
+        const sign = localX >= 0 ? 1 : -1;
+        nx = cos * sign;
+        nz = -sin * sign;
+        x += nx * (overlapX + 0.06);
+        z += nz * (overlapX + 0.06);
+      } else {
+        const sign = localZ >= 0 ? 1 : -1;
+        nx = sin * sign;
+        nz = cos * sign;
+        x += nx * (overlapZ + 0.06);
+        z += nz * (overlapZ + 0.06);
+      }
+      const into = this.playerVel.x * nx + this.playerVel.z * nz;
+      if (into < 0) {
+        this.playerVel.x -= nx * into;
+        this.playerVel.z -= nz * into;
+      }
+    }
+    this.playerBody.setTranslation({ x, y: position.y, z }, true);
+    return { x, y: position.y, z };
+  }
+
   private updateTrafficAndPolice(dt: number): void {
     const pPos = this.playerBody.translation();
     let nearest: VehicleEntity | null = null;
@@ -4038,7 +4082,7 @@ export class GameEngine {
 
   private updatePlayerMovement(dt: number): void {
     const cfg = this.config;
-    const pPos = this.playerBody.translation();
+    let pPos = this.playerBody.translation();
 
     // Update timers
     this.rollCooldown = Math.max(0, this.rollCooldown - dt);
@@ -4317,6 +4361,9 @@ export class GameEngine {
         }
       }
     }
+
+    // Vehicles use custom handling rather than Rapier bodies, so resolve their solid body bounds here.
+    pPos = this.resolvePlayerVehicleContacts(pPos);
 
     // Sync with Rapier wall/ceiling collisions using lastAppliedVelY so fresh jump impulses are NEVER erased!
     const curVel = this.playerBody.linvel();
