@@ -34,6 +34,7 @@ const INITIAL_HUD: HudSnapshot = {
   campaignLocation: CAMPAIGN_MISSIONS[0].location,
   campaignTargetX: null,
   campaignTargetZ: null,
+  mapOpen: false,
   blackoutActive: false,
   driveNearby: false,
   weaponsDrawn: false,
