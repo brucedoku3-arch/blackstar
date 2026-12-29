@@ -54,17 +54,32 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
           ]
         }
       ],
-      "artifactName": "BLACKSTAR-Setup-${version}-Windows-${arch}.${ext}"
+      "artifactName": "BLACKSTAR-${version}-Windows-${arch}.${ext}"
     },
     "portable": {
       "artifactName": "BLACKSTAR-Portable-${version}-Windows-${arch}.${ext}"
     },
-    "publish": null
+    "publish": null,
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BLACKSTAR - THE LONG WAY HOME",
+      "artifactName": "BLACKSTAR-Installer-${version}-Windows-${arch}.${ext}"
+    }
   }
 }
