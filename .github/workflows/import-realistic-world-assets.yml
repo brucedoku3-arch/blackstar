@@ -38,6 +38,10 @@ jobs:
           download realistic-city-building public/models/realistic/city/building-modern.glb
           download small-apartment-building public/models/realistic/city/building-residential.glb
           download apartment-building public/models/realistic/city/building-apartment.glb
+          download palm-tree public/models/realistic/city/palm-tree.glb
+          download coconut-palm-tree public/models/realistic/city/palm-coconut.glb
+          download modern-led-street-light public/models/realistic/city/streetlight.glb
+          download three-lamp-traffic-light public/models/realistic/city/trafficlight.glb
           # These optional animated CC0 variants are inspected before the game uses them.
           for slug in special-forces-soldier police-officer-character; do
             if curl --fail --location --retry 2 "https://mint.gg/free-3d-models/download/${slug}-animated.glb" --output "public/models/realistic/characters/${slug}-animated.glb"; then
