@@ -1573,7 +1573,7 @@ export class GameEngine {
 
   private tryUseGarage(): boolean {
     const vehicle=this.activeVehicle;
-    if(!vehicle||vehicle.destroyed||!TUNABLE_VEHICLE_KINDS.includes(vehicle.kind))return false;
+    if(!vehicle||!TUNABLE_VEHICLE_KINDS.includes(vehicle.kind))return false;
     const garage=findNearbyGarage(vehicle.pos,24);
     if(!garage){this.setStatusNote('Drive to a blue garage marker before tuning or repairing this vehicle',2.6);return true;}
     const level=this.garageTuning[vehicle.kind]??0;
