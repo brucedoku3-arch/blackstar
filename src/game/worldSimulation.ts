@@ -104,3 +104,42 @@ export function getAmbientTimeBand(clockHours: number): AmbientTimeBand {
   if (hour >= 16) return 'sunset';
   return 'afternoon';
 }
+
+
+export interface PoliceFootPursuit {
+  velocityX: number;
+  velocityZ: number;
+  speed: number;
+  distance: number;
+}
+
+/** Returns a safe closing velocity for a nearby foot patrol, or null when it
+ * should remain on its beat. The same calculation is shared by the live AI
+ * and deterministic tests so wanted-level tuning cannot drift. */
+export function getPoliceFootPursuit(
+  officer: WorldPoint,
+  target: WorldPoint,
+  wantedLevel: number,
+  maxDistance = 105,
+  stopDistance = 2.8,
+): PoliceFootPursuit | null {
+  if (
+    !Number.isFinite(officer.x) || !Number.isFinite(officer.z) ||
+    !Number.isFinite(target.x) || !Number.isFinite(target.z) ||
+    !Number.isFinite(wantedLevel) || wantedLevel <= 0 ||
+    !Number.isFinite(maxDistance) || maxDistance <= 0 ||
+    !Number.isFinite(stopDistance) || stopDistance < 0
+  ) return null;
+  const dx = target.x - officer.x;
+  const dz = target.z - officer.z;
+  const distance = Math.hypot(dx, dz);
+  if (!Number.isFinite(distance) || distance <= stopDistance || distance >= maxDistance) return null;
+  const level = Math.max(1, Math.min(6, Math.floor(wantedLevel)));
+  const speed = Math.min(8, 5.8 + level * 0.38);
+  return {
+    velocityX: (dx / distance) * speed,
+    velocityZ: (dz / distance) * speed,
+    speed,
+    distance,
+  };
+}
