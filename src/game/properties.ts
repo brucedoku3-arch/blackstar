@@ -10,7 +10,28 @@ export const GHANA_BUSINESSES: readonly GhanaBusiness[] = [
   { id: 'takoradi-freight-yard', name: 'Takoradi Freight Yard', city: 'Takoradi', x: -738, z: 316, purchasePrice: 12000, dailyIncome: 700 },
   { id: 'tamale-grain-depot', name: 'Tamale Grain Depot', city: 'Tamale', x: 182, z: 714, purchasePrice: 7000, dailyIncome: 400 },
 ] as const;
+export const MAX_BUSINESS_LEVEL = 3;
 export interface BusinessPayout { currentDay: number; daysDue: number; amount: number; }
+export function getBusinessIncomeAtLevel(business: GhanaBusiness, level: number): number {
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.min(MAX_BUSINESS_LEVEL, Math.floor(level))) : 1;
+  return Math.round(business.dailyIncome * (1 + (safeLevel - 1) * 0.5));
+}
+export function getBusinessUpgradeCost(business: GhanaBusiness, currentLevel: number): number | null {
+  if (!Number.isFinite(currentLevel) || currentLevel < 1 || currentLevel >= MAX_BUSINESS_LEVEL) return null;
+  return Math.round(business.purchasePrice * (currentLevel === 1 ? 0.55 : 0.9));
+}
+export function sanitizeBusinessLevels(value: unknown, ownedIds: ReadonlySet<string>): Map<string, number> {
+  const result = new Map<string, number>();
+  const source = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+  for (const id of ownedIds) {
+    const raw = source[id];
+    const level = Number.isFinite(raw) ? Math.floor(raw as number) : 1;
+    result.set(id, Math.max(1, Math.min(MAX_BUSINESS_LEVEL, level)));
+  }
+  return result;
+}
 export function findNearestBusiness(position: {x:number;z:number}, radius=10, businesses: readonly GhanaBusiness[]=GHANA_BUSINESSES) {
   if (!Number.isFinite(position.x)||!Number.isFinite(position.z)||!Number.isFinite(radius)||radius<0) return null;
   let nearest: {business:GhanaBusiness;distance:number}|null=null;
@@ -25,9 +46,12 @@ export function sanitizeOwnedBusinesses(value: unknown): Set<string> {
   const valid=new Set(GHANA_BUSINESSES.map(b=>b.id));
   return new Set(value.filter((id):id is string=>typeof id==='string'&&valid.has(id)));
 }
-export function getDailyBusinessIncome(ownedIds: ReadonlySet<string>|readonly string[]): number {
+export function getDailyBusinessIncome(
+  ownedIds: ReadonlySet<string>|readonly string[],
+  levels: ReadonlyMap<string, number> = new Map(),
+): number {
   const owned=ownedIds instanceof Set?ownedIds:new Set(ownedIds);
-  return GHANA_BUSINESSES.reduce((sum,b)=>sum+(owned.has(b.id)?b.dailyIncome:0),0);
+  return GHANA_BUSINESSES.reduce((sum,b)=>sum+(owned.has(b.id)?getBusinessIncomeAtLevel(b,levels.get(b.id)??1):0),0);
 }
 export function getBusinessPayout(totalGameHours:number,paidThroughDay:number,dailyIncome:number):BusinessPayout {
   const hours=Number.isFinite(totalGameHours)?Math.max(0,totalGameHours):0;
