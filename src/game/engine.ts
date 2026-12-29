@@ -2065,8 +2065,33 @@ export class GameEngine {
     else this.emitHud();
   }
 
+  private saveCampaignProfile(): void {
+    if (this.phase === 'loading' || this.phase === 'title') return;
+    try {
+      const unlockedMission = Math.max(1, Math.min(
+        CAMPAIGN_MISSIONS.length,
+        this.campaignMissionIndex + (this.missionStage === 'mission_complete' ? 2 : 1),
+      ));
+      localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+        unlockedMission,
+        completed: this.campaignFinished,
+        cash: this.cash,
+        respect: this.respect,
+        territories: Array.from(this.reclaimedTerritories),
+        heroId: this.getActiveHero().id,
+        weaponIndex: this.weaponIndex,
+        weaponAmmo: [...this.weaponAmmo],
+        weaponReserve: [...this.weaponReserve],
+        savedAt: Date.now(),
+      }));
+    } catch {
+      // The current session remains playable when browser storage is unavailable.
+    }
+  }
+
   public pauseGame(): void {
     if (this.phase === 'playing') {
+      this.saveCampaignProfile();
       this.phase = 'paused';
       this.held.clear();
       this.pointerDown = false;
@@ -6353,6 +6378,7 @@ export class GameEngine {
   }
 
   public dispose(): void {
+    this.saveCampaignProfile();
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
