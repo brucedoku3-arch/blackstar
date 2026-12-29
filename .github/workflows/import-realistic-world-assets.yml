@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/import-realistic-world-assets.yml"
-  workflow_dispatch:
+  workflow_dispatch: # Keep the asset importer manually runnable
 
 permissions:
   contents: write
