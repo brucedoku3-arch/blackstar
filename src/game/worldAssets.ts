@@ -53,14 +53,14 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   // Quaternius Street & Nature Packs (CC0) + Kenney cone (CC0)
   streetlamp: '/models/realistic/city/streetlight.glb',
   trafficlight: '/models/realistic/city/trafficlight.glb',
-  sign_stop: '/models/props/sign_stop.glb',
+  sign_stop: '/models/realistic/city/stop-sign.glb',
   palm_1: '/models/realistic/city/palm-tree.glb',
   palm_2: '/models/realistic/city/palm-coconut.glb',
   bush: '/models/props/bush.glb',
-  trashcan: '/models/props/trashcan.glb',
+  trashcan: '/models/realistic/city/trashcan.glb',
   gascan: '/models/props/gascan.glb',
-  propane: '/models/props/propane.glb',
-  cone: '/models/props/cone.glb',
+  propane: '/models/realistic/city/propane.glb',
+  cone: '/models/realistic/city/cone.glb',
   // High-detail CC0 human models with embedded PBR textures and walk/run clips.
   // NPC movement is driven by the game's compatible humanoid skeleton controller.
   woman_casual: '/models/realistic/woman_base_rigged.glb',
