@@ -3831,6 +3831,7 @@ export class GameEngine {
   private resolvePlayerVehicleContacts(position: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
     let x = position.x;
     let z = position.z;
+    let moved = false;
     for (const vehicle of this.vehicles) {
       if (vehicle === this.activeVehicle || vehicle.destroyed || vehicle.handling.isHeli || vehicle.handling.isPlane) continue;
       const footY = position.y - PLAYER_FOOT_OFFSET;
@@ -3844,6 +3845,7 @@ export class GameEngine {
       const overlapX = vehicle.handling.halfW + PLAYER_RADIUS - Math.abs(localX);
       const overlapZ = vehicle.handling.halfL + PLAYER_RADIUS - Math.abs(localZ);
       if (overlapX <= 0 || overlapZ <= 0) continue;
+      moved = true;
 
       let nx = 0;
       let nz = 0;
@@ -3866,7 +3868,7 @@ export class GameEngine {
         this.playerVel.z -= nz * into;
       }
     }
-    this.playerBody.setTranslation({ x, y: position.y, z }, true);
+    if (moved) this.playerBody.setTranslation({ x, y: position.y, z }, true);
     return { x, y: position.y, z };
   }
 
