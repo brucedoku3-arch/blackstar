@@ -3458,6 +3458,8 @@ export class GameEngine {
       { key: 'woman_casual', name: 'Zainab (Tamale)', role: 'civilian', dialogueId: 'tamale_trader', path: [[30, 690], [55, 690]], speed: 1.32 },
       { key: 'man_formal', name: 'Nii Armah (Tema)', role: 'civilian', dialogueId: 'tema_dockworker', path: [[385, 76], [405, 76]], speed: 1.22 },
       { key: 'woman_worker', name: 'Adwoa (Tema)', role: 'vendor', dialogueId: 'tema_dockworker', path: [[255, 206], [255, 184]], speed: 1.3 },
+      { key: 'man_worker', name: 'Kobby (Takoradi)', role: 'vendor', dialogueId: 'takoradi_portworker', path: [[-800, 292], [-780, 292]], speed: 1.2 },
+      { key: 'woman_casual', name: 'Eunice (Takoradi)', role: 'civilian', dialogueId: 'takoradi_portworker', path: [[-760, 330], [-760, 350]], speed: 1.28 },
     ];
 
     const skinTone = this.glbRegistry.getSkinTone();

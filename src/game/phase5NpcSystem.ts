@@ -127,6 +127,15 @@ export const DIALOGUE_TREES: Record<string, DialogueChoiceTree> = {
     negativeReply: 'I need this job. Please do not ask me again.',
     positiveReward: 'health',
   },
+  takoradi_portworker: {
+    id: 'takoradi_portworker',
+    speaker: 'Takoradi Port Worker',
+    color: '#67e8f9',
+    prompt: 'The harbour has been busy after dark. Lartey’s people keep moving sealed containers without the usual paperwork.',
+    positiveReply: 'The old fish market has a clerk who copied the container numbers. He is waiting near the western loading road.',
+    negativeReply: 'I have worked this harbour all my life. I will not risk it for strangers.',
+    positiveReward: 'intel',
+  },
 };
 
 export interface WantedTierSpec {
