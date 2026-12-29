@@ -46,6 +46,7 @@ jobs:
             console.log(`${path}: ${(statSync(path).size / 1024 / 1024).toFixed(2)} MB, GLB header OK`);
             console.log('Rig joints:', jointNames.join(', '));
             console.log('Animation clips:', animationNames.join(', '));
+            console.log('Materials:', (json.materials ?? []).map((material) => material.name ?? 'unnamed').join(', '));
           }
           NODE
       - name: Commit imported assets
