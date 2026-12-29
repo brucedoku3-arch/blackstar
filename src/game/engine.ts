@@ -437,7 +437,8 @@ export class GameEngine {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Softer contact shadows help ground characters and vehicles in the world.
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
 
     const canvas = this.renderer.domElement;
@@ -478,7 +479,8 @@ export class GameEngine {
     this.sunLight = new THREE.DirectionalLight(0xffdfa8, 2.45);
     this.sunLight.position.set(38, 28, -18);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    // Higher-resolution shadows on hardware that passed the software-GL check.
+    this.sunLight.shadow.mapSize.set(this.isSoftwareGl ? 512 : 2048, this.isSoftwareGl ? 512 : 2048);
     const d = 46;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
