@@ -5926,6 +5926,8 @@ export class GameEngine {
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
       campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
+      campaignTargetX: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null) : null,
+      campaignTargetZ: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null) : null,
       blackoutActive: this.blackoutBlend > 0.35,
       weaponsDrawn: this.weaponsDrawn,
       storyPrompt: this.storyPrompt,
