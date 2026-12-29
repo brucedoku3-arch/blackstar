@@ -88,6 +88,7 @@ test('invalid pursuit coordinates and wanted levels cannot create NaN movement',
 import { getTrafficFollowingSpeed } from './worldSimulation';
 
 test('traffic maintains a safe headway behind moving and stopped vehicles', () => {
+  assert.equal(getTrafficFollowingSpeed(10, Number.POSITIVE_INFINITY, 0), 10);
   assert.equal(getTrafficFollowingSpeed(10, 30, 6), 10);
   assert.ok(Math.abs(getTrafficFollowingSpeed(10, 8, 4) - 7.652173913043478) < 1e-9);
   assert.equal(getTrafficFollowingSpeed(10, 3, 0), 0);
