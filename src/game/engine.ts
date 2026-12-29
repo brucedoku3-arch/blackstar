@@ -391,6 +391,8 @@ export class GameEngine {
   private voiceBank = new NPCVoiceBank();
   private scannerStitcher = new PoliceScannerStitcher();
   private npcs: PedestrianAgent[] = [];
+  // Dynamic locked-rotation bodies give pedestrians real world/player collision instead of visual-only movement.
+  private npcBodies = new Map<number, RAPIER.RigidBody>();
   private nearestNpc: PedestrianAgent | null = null;
   private activeNpcTree: DialogueChoiceTree | null = null;
   private activeNpcReplyText: string | null = null;
@@ -2572,6 +2574,10 @@ export class GameEngine {
 
   private spawnAccraNpcs(): void {
     for (const n of this.npcs) this.scene.remove(n.root);
+    for (const body of this.npcBodies.values()) {
+      if (this.world.bodies.contains(body.handle)) this.world.removeRigidBody(body);
+    }
+    this.npcBodies.clear();
     this.npcs = [];
     this.nearestNpc = null;
 
@@ -2621,8 +2627,24 @@ export class GameEngine {
       root.position.set(start[0], 0, start[1]);
       this.scene.add(root);
       const driver = createSkeletonDriver(root);
+      const npcId = idx + 1;
+      const npcBody = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(start[0], 0.78, start[1])
+          .setGravityScale(0)
+          .setLinearDamping(5.5)
+          .setAngularDamping(8)
+          .lockRotations()
+          .setCcdEnabled(true)
+      );
+      const npcCollider = RAPIER.ColliderDesc.capsule(0.48, 0.30)
+        .setFriction(0.72)
+        .setRestitution(0)
+        .setCollisionGroups(WORLD_GROUPS);
+      this.world.createCollider(npcCollider, npcBody);
+      this.npcBodies.set(npcId, npcBody);
       this.npcs.push({
-        id: idx + 1,
+        id: npcId,
         name: cfg.name,
         role: cfg.role,
         root,
@@ -2733,7 +2755,14 @@ export class GameEngine {
     }
 
     for (const n of this.npcs) {
-      const distPlayer = Math.hypot(n.root.position.x - pPos.x, n.root.position.z - pPos.z);
+      const body = this.npcBodies.get(n.id);
+      if (!body || !this.world.bodies.contains(body.handle)) continue;
+
+      // Rapier owns the pedestrian position. Visuals are only synchronized to the solved body,
+      // so people collide with buildings, props, the player and other physical actors.
+      const bodyPos = body.translation();
+      n.root.position.set(bodyPos.x, bodyPos.y - 0.78, bodyPos.z);
+      const distPlayer = Math.hypot(bodyPos.x - pPos.x, bodyPos.z - pPos.z);
       if (n.barkCooldown > 0) n.barkCooldown -= dt;
 
       if (distPlayer < closestDist && n.state !== 'fleePanic' && !this.activeVehicle) {
@@ -2741,15 +2770,17 @@ export class GameEngine {
         closest = n;
       }
 
+      let moveX = 0;
+      let moveZ = 0;
+      let poseSpeed = 0;
+
       if (n.state === 'fleePanic') {
         n.stateTimer -= dt;
-        const fleeSpd = 4.8;
-        n.root.position.x += n.fleeDirX * fleeSpd * dt;
-        n.root.position.z += n.fleeDirZ * fleeSpd * dt;
-        n.root.position.x = THREE.MathUtils.clamp(n.root.position.x, -104, 104);
-        n.root.position.z = THREE.MathUtils.clamp(n.root.position.z, -104, 110);
+        const fleeSpeed = 5.6;
+        moveX = n.fleeDirX * fleeSpeed;
+        moveZ = n.fleeDirZ * fleeSpeed;
+        poseSpeed = fleeSpeed;
         n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(n.fleeDirX, n.fleeDirZ), 10, dt);
-        if (distPlayer < 62) n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, fleeSpd);
         if (n.stateTimer <= 0) n.state = 'wander';
       } else if (n.state === 'cower') {
         n.stateTimer -= dt;
@@ -2759,7 +2790,7 @@ export class GameEngine {
         n.stateTimer -= dt;
         n.root.rotation.y = dampAngle(
           n.root.rotation.y,
-          Math.atan2(pPos.x - n.root.position.x, pPos.z - n.root.position.z),
+          Math.atan2(pPos.x - bodyPos.x, pPos.z - bodyPos.z),
           6.5,
           dt
         );
@@ -2767,23 +2798,28 @@ export class GameEngine {
         if (n.stateTimer <= 0 || distPlayer > 8.5) n.state = 'wander';
       } else {
         const wp = n.path[n.wpIdx % n.path.length];
-        const dx = wp[0] - n.root.position.x;
-        const dz = wp[1] - n.root.position.z;
+        const dx = wp[0] - bodyPos.x;
+        const dz = wp[1] - bodyPos.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.8) {
           n.wpIdx = (n.wpIdx + 1) % n.path.length;
         } else {
-          n.root.position.x += (dx / d) * n.speed * dt;
-          n.root.position.z += (dz / d) * n.speed * dt;
+          moveX = (dx / d) * n.speed;
+          moveZ = (dz / d) * n.speed;
+          poseSpeed = n.speed;
           n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 6.5, dt);
         }
-        if (distPlayer < 60) {
-          n.driver?.poseCivilian(this.simTime + n.seed, n.speed);
-        }
+        if (distPlayer < 60) n.driver?.poseCivilian(this.simTime + n.seed, n.speed);
         if (distPlayer < 5.5 && n.barkCooldown <= 0 && this.phase === 'playing') {
           n.barkCooldown = 9 + Math.random() * 8;
           this.setStatusNote(`${n.name}: "${this.voiceBank.speak('greet', 0.96 + (n.id % 4) * 0.08, 1.06)}"`, 2.0);
         }
+      }
+
+      // Let the solver stop pedestrians at solid geometry and resolve body-to-body contacts.
+      body.setLinvel({ x: moveX, y: 0, z: moveZ }, true);
+      if (poseSpeed > 2.0 && distPlayer < 62) {
+        n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, poseSpeed);
       }
     }
 
