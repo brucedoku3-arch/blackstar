@@ -290,6 +290,8 @@ export class GameEngine {
   private flashDrivePos = new THREE.Vector3(0, 0.55, -2.5);
   private driveNearby = false;
   private storyBeaconGroup: THREE.Group | null = null;
+  private readonly safehousePos = new THREE.Vector3(-18, 0, -18);
+  private safehouseGroup: THREE.Group | null = null;
   private storyAllies: Array<{
     id: 'slimboy' | 'agovi' | 'kweku';
     root: THREE.Group;
@@ -602,6 +604,8 @@ export class GameEngine {
     this.scene.add(createSkyDome());
     this.accraCity = buildAccraCity(this.worldAssets);
     this.scene.add(this.accraCity.group);
+    this.safehouseGroup = this.buildSafehouseMarker();
+    this.scene.add(this.safehouseGroup);
 
     // 3. Initialize Rapier WASM Physics
     await RAPIER.init();
@@ -1266,6 +1270,91 @@ export class GameEngine {
       case 'endless':
         return `Hold Makola Market · Wave ${this.wave}`;
     }
+  }
+
+  private buildSafehouseMarker(): THREE.Group {
+    const marker = new THREE.Group();
+    const gold = new THREE.MeshBasicMaterial({ color: 0xf6bd45, transparent: true, opacity: 0.82 });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x101820 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.16, 28), dark);
+    base.position.y = 0.08;
+    marker.add(base);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.075, 8, 36), gold);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.2;
+    marker.add(ring);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), gold);
+    star.position.y = 1.7;
+    marker.add(star);
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512;
+    labelCanvas.height = 128;
+    const ctx = labelCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(10,16,23,0.88)';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#f6bd45';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(3, 3, 506, 122);
+      ctx.fillStyle = '#f6bd45';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CREW HIDEOUT', 256, 45);
+      ctx.fillStyle = '#f3f0e8';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('MAKOLA  ·  SAFEHOUSE', 256, 88);
+    }
+    const labelTexture = new THREE.CanvasTexture(labelCanvas);
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 1.3),
+      new THREE.MeshBasicMaterial({ map: labelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    label.position.set(0, 3.0, 0);
+    marker.add(label);
+    marker.position.set(this.safehousePos.x, 0.02, this.safehousePos.z);
+    return marker;
+  }
+
+  private tryUseSafehouse(): boolean {
+    if (!this.playerBody || this.activeVehicle) return false;
+    const p = this.playerBody.translation();
+    if (Math.hypot(p.x - this.safehousePos.x, p.z - this.safehousePos.z) > 5.2) return false;
+    const serviceCost = 500;
+    if (this.cash < serviceCost) {
+      this.setStatusNote('Crew hideout: GH₵500 needed for resupply', 2.0);
+      return true;
+    }
+
+    this.cash -= serviceCost;
+    this.health = this.maxHealth;
+    this.stamina = 100;
+    this.weaponAmmo = WEAPON_DEFS.map((weapon) => weapon.magSize);
+    this.weaponReserve = WEAPON_DEFS.map((weapon) => weapon.maxReserve);
+    this.reloading = false;
+    this.reloadTimer = 0;
+    this.respect += 2;
+
+    try {
+      let saved: { unlockedMission?: number; completed?: boolean } = {};
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean };
+      localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+        unlockedMission: Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, saved.unlockedMission ?? this.campaignMissionIndex + 1)),
+        completed: Boolean(saved.completed || this.campaignFinished),
+        cash: this.cash,
+        respect: this.respect,
+        savedAt: Date.now(),
+      }));
+    } catch {
+      // Resupply still works in-session if browser storage is unavailable.
+    }
+
+    this.audio.playWaveClear();
+    this.setStatusNote('Crew hideout · Health and ammo restored · GH₵500 spent · Respect +2', 2.6);
+    this.queueDialogue([{ speaker: 'Slimboy', text: 'Take a breather, Bruce. We kept this corner safe for a reason.', color: '#f59e0b', duration: 3.2 }]);
+    this.emitHud();
+    return true;
   }
 
   private tryPickupFlashDrive(): boolean {
@@ -1970,7 +2059,7 @@ export class GameEngine {
           this.triggerNaaDedeDialogue();
         } else if (this.isAiming) {
           this.cycleLockTarget();
-        } else if (!this.tryPickupFlashDrive() && !this.tryTalkNearestNpc()) {
+        } else if (!this.tryPickupFlashDrive() && !this.tryUseSafehouse() && !this.tryTalkNearestNpc()) {
           this.setStatusNote('Nothing to interact with nearby', 1.2);
         }
       }
@@ -5637,6 +5726,7 @@ export class GameEngine {
     const radarBlips: RadarBlip[] = [
       { x: -28, z: 110, kind: 'landmark' }, // Jamestown Lighthouse
       { x: 0, z: -124, kind: 'landmark' }, // Black Crown HQ
+      { x: this.safehousePos.x, z: this.safehousePos.z, kind: 'landmark' }, // Makola crew hideout
     ];
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
@@ -5777,6 +5867,7 @@ export class GameEngine {
         !this.activeNpcTree && !vActive && this.nearestNpc && !this.storyPrompt && !this.driveNearby
           ? `[Tab] Talk to ${this.nearestNpc.name}`
           : null,
+      safehouseNearby: !vActive && Math.hypot(pPos.x - this.safehousePos.x, pPos.z - this.safehousePos.z) <= 5.2,
       activeNpcDialogue:
         this.activeNpcTree && this.activeNpcReplyText
           ? {

@@ -494,6 +494,7 @@ export interface HudSnapshot {
   wantedCooling: boolean;
   wantedLabel: string | null;
   npcTalkPrompt: string | null;
+  safehouseNearby: boolean;
   activeNpcDialogue: { speaker: string; color: string; text: string; awaitingChoice: boolean } | null;
   timeOfDay: TimeOfDayMode;
   clockTime: string;

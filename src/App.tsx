@@ -106,6 +106,7 @@ const INITIAL_HUD: HudSnapshot = {
   wantedCooling: false,
   wantedLabel: null,
   npcTalkPrompt: null,
+  safehouseNearby: false,
   activeNpcDialogue: null,
   timeOfDay: 'sunset',
   clockTime: '17:30',
