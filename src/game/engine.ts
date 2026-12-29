@@ -2642,6 +2642,7 @@ export class GameEngine {
     this.activeVehicle = null;
     this.nearestVehicle = null;
     this.vehicleInteraction = null;
+    this.heroRideDriver = null;
     if (this.heroRig) this.heroRig.root.visible = true;
 
     const add = (kind: VehicleKind, x: number, y: number, z: number, yaw: number, isTraffic = false, loopIdx = 0, wpIdx = 0) => {
