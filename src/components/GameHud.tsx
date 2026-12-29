@@ -289,6 +289,8 @@ export function GameHud({
               <span className="text-[#f6bd45]">GH₵ {hud.cash.toLocaleString()}</span>
               <span>RESPECT {hud.respect.toLocaleString()}</span>
               <span>CONTROL {hud.reclaimedTerritories.length}/{hud.territoryTotal}</span>
+              <span>BUSINESSES {hud.ownedBusinessCount}/7</span>
+              {hud.ownedBusinessCount > 0 && <span className="text-[#86efac]">INCOME GH₵ {hud.dailyBusinessIncome.toLocaleString()}/DAY</span>}
             </div>
             <div className="flex items-center gap-2 text-[9px] uppercase tracking-[0.16em] text-[rgba(243,240,232,0.7)]">
               <span className="font-bold text-[#f6bd45]">{hud.streetRank}</span>
