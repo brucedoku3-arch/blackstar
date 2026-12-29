@@ -381,6 +381,8 @@ export type MissionStage =
   | 'recover_drive'
   | 'boss_raxen'
   | 'campaign_travel'
+  | 'campaign_checkpoint'
+  | 'campaign_recover'
   | 'campaign_combat'
   | 'mission_complete'
   | 'endless';
