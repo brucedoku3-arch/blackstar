@@ -4565,17 +4565,29 @@ export class GameEngine {
         const wallBlock = this.world.castRay(losRay, Math.max(0.1, dist - 0.5), true, undefined, WORLD_ONLY_FILTER, e.collider);
         const hasLos = !wallBlock;
 
-        // Subtle tactical patrol / strafe movement
-        const wp = e.spawn.patrol[e.patrolIdx];
-        const wdx = wp[0] - ePos.x;
-        const wdz = wp[1] - ePos.z;
-        const wdist = Math.hypot(wdx, wdz);
-        if (wdist < 0.7) {
-          e.patrolIdx = (e.patrolIdx + 1) % e.spawn.patrol.length;
+        // Tactical pursuit: close distance when the player is visible, strafe at close range,
+        // and return to patrol when a building blocks line of sight.
+        const flatDist = Math.hypot(dx, dz);
+        if (hasLos && flatDist > 5.8) {
+          const chaseSpeed = e.windupTimer > 0 ? 1.8 : (e.isBoss ? 3.5 : 4.0);
+          moveX = (dx / Math.max(0.01, flatDist)) * chaseSpeed;
+          moveZ = (dz / Math.max(0.01, flatDist)) * chaseSpeed;
+        } else if (hasLos && flatDist > 0.1) {
+          const strafeSign = e.id % 2 === 0 ? 1 : -1;
+          const strafeSpeed = e.windupTimer > 0 ? 0.8 : 1.55;
+          moveX = (-dz / flatDist) * strafeSpeed * strafeSign;
+          moveZ = (dx / flatDist) * strafeSpeed * strafeSign;
         } else {
-          const speed = e.windupTimer > 0 ? 1.1 : 2.6;
-          moveX = (wdx / wdist) * speed;
-          moveZ = (wdz / wdist) * speed;
+          const wp = e.spawn.patrol[e.patrolIdx];
+          const wdx = wp[0] - ePos.x;
+          const wdz = wp[1] - ePos.z;
+          const wdist = Math.hypot(wdx, wdz);
+          if (wdist < 0.7) {
+            e.patrolIdx = (e.patrolIdx + 1) % e.spawn.patrol.length;
+          } else {
+            moveX = (wdx / wdist) * 2.1;
+            moveZ = (wdz / wdist) * 2.1;
+          }
         }
 
         // Telegraph laser sight windup (jammed when Agovi's System Override is active!)
