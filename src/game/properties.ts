@@ -1,0 +1,38 @@
+export interface GhanaBusiness {
+  id: string; name: string; city: string; x: number; z: number; purchasePrice: number; dailyIncome: number;
+}
+export const GHANA_BUSINESSES: readonly GhanaBusiness[] = [
+  { id: 'makola-provisions', name: 'Makola Provisions', city: 'Accra', x: 19, z: 18, purchasePrice: 4500, dailyIncome: 260 },
+  { id: 'tema-haulage-yard', name: 'Tema Haulage Yard', city: 'Tema', x: 276, z: 102, purchasePrice: 9000, dailyIncome: 520 },
+  { id: 'kumasi-kejetia-outlet', name: 'Kejetia Trading Outlet', city: 'Kumasi', x: -498, z: -226, purchasePrice: 7500, dailyIncome: 430 },
+  { id: 'koforidua-guest-house', name: 'Eastern Guest House', city: 'Koforidua', x: 542, z: -226, purchasePrice: 6500, dailyIncome: 370 },
+  { id: 'cape-coast-fish-market', name: 'Cape Coast Fish Market', city: 'Cape Coast', x: -498, z: 484, purchasePrice: 8000, dailyIncome: 460 },
+  { id: 'takoradi-freight-yard', name: 'Takoradi Freight Yard', city: 'Takoradi', x: -738, z: 316, purchasePrice: 12000, dailyIncome: 700 },
+  { id: 'tamale-grain-depot', name: 'Tamale Grain Depot', city: 'Tamale', x: 182, z: 714, purchasePrice: 7000, dailyIncome: 400 },
+] as const;
+export interface BusinessPayout { currentDay: number; daysDue: number; amount: number; }
+export function findNearestBusiness(position: {x:number;z:number}, radius=10, businesses: readonly GhanaBusiness[]=GHANA_BUSINESSES) {
+  if (!Number.isFinite(position.x)||!Number.isFinite(position.z)||!Number.isFinite(radius)||radius<0) return null;
+  let nearest: {business:GhanaBusiness;distance:number}|null=null;
+  for (const business of businesses) {
+    const distance=Math.hypot(position.x-business.x,position.z-business.z);
+    if(distance<=radius&&(!nearest||distance<nearest.distance)) nearest={business,distance};
+  }
+  return nearest;
+}
+export function sanitizeOwnedBusinesses(value: unknown): Set<string> {
+  if(!Array.isArray(value)) return new Set();
+  const valid=new Set(GHANA_BUSINESSES.map(b=>b.id));
+  return new Set(value.filter((id):id is string=>typeof id==='string'&&valid.has(id)));
+}
+export function getDailyBusinessIncome(ownedIds: ReadonlySet<string>|readonly string[]): number {
+  const owned=ownedIds instanceof Set?ownedIds:new Set(ownedIds);
+  return GHANA_BUSINESSES.reduce((sum,b)=>sum+(owned.has(b.id)?b.dailyIncome:0),0);
+}
+export function getBusinessPayout(totalGameHours:number,paidThroughDay:number,dailyIncome:number):BusinessPayout {
+  const hours=Number.isFinite(totalGameHours)?Math.max(0,totalGameHours):0;
+  const paid=Number.isFinite(paidThroughDay)?Math.max(0,Math.floor(paidThroughDay)):0;
+  const income=Number.isFinite(dailyIncome)?Math.max(0,Math.floor(dailyIncome)):0;
+  const currentDay=Math.floor(hours/24),daysDue=Math.max(0,currentDay-paid);
+  return {currentDay,daysDue,amount:daysDue*income};
+}
