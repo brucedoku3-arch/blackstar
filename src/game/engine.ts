@@ -89,6 +89,7 @@ import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehic
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
+import { chooseTaxiFareDestination, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -1241,7 +1242,9 @@ export class GameEngine {
       return;
     }
     this.taxiJobTimer = Math.max(0, this.taxiJobTimer - dt);
-    const p = this.playerBody.translation();
+    // The vehicle is the authoritative position while driving; the hidden on-foot
+    // capsule can lag behind during vehicle physics updates.
+    const p = this.activeVehicle.pos;
     const distance = Math.hypot(p.x - this.taxiJobTarget.x, p.z - this.taxiJobTarget.z);
     if (this.campaignMarkerGroup) {
       this.campaignMarkerGroup.visible = true;
@@ -1290,31 +1293,16 @@ export class GameEngine {
       this.setStatusNote('Finish the current story objective before accepting a taxi fare', 2.6);
       return;
     }
-    const destinations = [
-      { x: 68, z: 8, label: 'Osu Oxford Street' },
-      { x: -28, z: 103, label: 'Jamestown Lighthouse' },
-      { x: 255, z: 76, label: 'Tema Harbour' },
-      { x: 520, z: -250, label: 'Koforidua Station' },
-      { x: -520, z: -250, label: 'Kumasi Kejetia' },
-      { x: -520, z: 460, label: 'Cape Coast Castle Road' },
-      { x: -760, z: 292, label: 'Takoradi Harbour' },
-      { x: 160, z: 690, label: 'Tamale Market' },
-    ];
-    const p = this.playerBody?.translation();
-    if (!p) return;
-    const candidates = destinations
-      .map((destination) => ({ ...destination, distance: Math.hypot(p.x - destination.x, p.z - destination.z) }))
-      .filter((destination) => destination.distance > 90)
-      .sort((a, b) => a.distance - b.distance);
-    if (!candidates.length) {
+    const p = this.activeVehicle.pos;
+    const choice = chooseTaxiFareDestination(p, TAXI_FARE_DESTINATIONS);
+    if (!choice) {
       this.setStatusNote('No passenger fares available from this stop', 2.0);
       return;
     }
-    const choice = candidates[Math.floor(Math.random() * Math.min(3, candidates.length))];
     this.taxiJobTarget.set(choice.x, 0, choice.z);
     this.taxiJobLabel = choice.label;
-    this.taxiJobReward = Math.round(250 + choice.distance * 1.15);
-    this.taxiJobTimer = Math.max(90, Math.min(210, choice.distance / 12 + 55));
+    this.taxiJobReward = getTaxiFareReward(choice.distance);
+    this.taxiJobTimer = getTaxiFareTimeLimit(choice.distance);
     this.taxiJobActive = true;
     if (this.campaignMarkerGroup) {
       this.campaignMarkerGroup.visible = true;

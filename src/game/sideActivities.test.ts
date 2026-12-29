@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  chooseTaxiFareDestination,
+  getTaxiFareReward,
+  getTaxiFareTimeLimit,
+  TAXI_FARE_DESTINATIONS,
+} from './sideActivities';
+
+test('taxi fares choose among the three nearest reachable Ghana destinations', () => {
+  const choice = chooseTaxiFareDestination(
+    { x: 0, z: 0 },
+    [
+      { x: 20, z: 0, label: 'Too close' },
+      { x: 100, z: 0, label: 'Nearest' },
+      { x: 150, z: 0, label: 'Second' },
+      { x: 200, z: 0, label: 'Third' },
+      { x: 300, z: 0, label: 'Fourth' },
+    ],
+    () => 0,
+  );
+  assert.equal(choice?.label, 'Nearest');
+  assert.equal(choice?.distance, 100);
+});
+
+test('taxi destination selection is deterministic for a supplied random roll', () => {
+  const low = chooseTaxiFareDestination({ x: 0, z: 0 }, TAXI_FARE_DESTINATIONS, () => 0);
+  const high = chooseTaxiFareDestination({ x: 0, z: 0 }, TAXI_FARE_DESTINATIONS, () => 0.99);
+  assert.ok(low);
+  assert.ok(high);
+  assert.notEqual(low.label, high.label);
+});
+
+test('taxi fare selection safely handles invalid origins and no distant destinations', () => {
+  assert.equal(chooseTaxiFareDestination({ x: Number.NaN, z: 0 }), null);
+  assert.equal(chooseTaxiFareDestination(
+    { x: 0, z: 0 },
+    [{ x: 30, z: 40, label: 'Nearby' }],
+  ), null);
+});
+
+test('taxi rewards scale with distance and remain whole Ghana cedis', () => {
+  assert.equal(getTaxiFareReward(0), 250);
+  assert.equal(getTaxiFareReward(100), 365);
+  assert.equal(getTaxiFareReward(-10), 250);
+  assert.equal(getTaxiFareReward(Number.NaN), 250);
+});
+
+test('taxi timers stay inside the playable 90 to 210 second window', () => {
+  assert.equal(getTaxiFareTimeLimit(0), 90);
+  assert.equal(getTaxiFareTimeLimit(420), 90);
+  assert.equal(getTaxiFareTimeLimit(2400), 210);
+  assert.equal(getTaxiFareTimeLimit(Number.NaN), 90);
+});
