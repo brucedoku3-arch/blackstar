@@ -87,7 +87,7 @@ import {
 } from './types';
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
-import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY } from './storyCampaign';
+import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -273,6 +273,7 @@ export class GameEngine {
   private missionStage: MissionStage = 'intro_hangout';
   private campaignMissionIndex = 0;
   private campaignFinished = false;
+  private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
   private weaponsDrawn = false;
   private storyTime = 0;
@@ -1364,6 +1365,20 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private resolveTerritory(location?: string): string | null {
+    const value = (location ?? '').toLowerCase();
+    if (value.includes('tema')) return 'Tema Corridor';
+    if (value.includes('koforidua') || value.includes('eastern corridor')) return 'Eastern Region';
+    if (value.includes('kumasi') || value.includes('ashanti') || value.includes('manhyia')) return 'Ashanti Region';
+    if (value.includes('cape coast') || value.includes('elmina')) return 'Central Coast';
+    if (value.includes('takoradi') || value.includes('western')) return 'Western Coast';
+    if (value.includes('tamale') || value.includes('northern')) return 'Northern Region';
+    if (value.includes('accra') || value.includes('makola') || value.includes('jamestown') || value.includes('osu') || value.includes('adabraka') || value.includes('ridge')) {
+      return 'Accra';
+    }
+    return null;
+  }
+
   private getMissionObjective(): string {
     switch (this.missionStage) {
       case 'intro_hangout':
@@ -1508,14 +1523,15 @@ export class GameEngine {
     this.respect += 2;
 
     try {
-      let saved: { unlockedMission?: number; completed?: boolean } = {};
+      let saved: { unlockedMission?: number; completed?: boolean; territories?: string[] } = {};
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
-      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean };
+      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean; territories?: string[] };
       localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
         unlockedMission: Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, saved.unlockedMission ?? this.campaignMissionIndex + 1)),
         completed: Boolean(saved.completed || this.campaignFinished),
         cash: this.cash,
         respect: this.respect,
+        territories: Array.from(this.reclaimedTerritories),
         savedAt: Date.now(),
       }));
     } catch {
@@ -1612,15 +1628,19 @@ export class GameEngine {
     let unlockedMission = 1;
     let savedCash = 2500;
     let savedRespect = 0;
+    let savedTerritories: string[] = [];
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[] };
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
         }
         if (Number.isFinite(saved.cash)) savedCash = Math.max(0, Math.floor(saved.cash!));
         if (Number.isFinite(saved.respect)) savedRespect = Math.max(0, Math.floor(saved.respect!));
+        if (Array.isArray(saved.territories)) {
+          savedTerritories = saved.territories.filter((value) => CAMPAIGN_TERRITORIES.some((territory) => territory === value));
+        }
       }
     } catch {
       unlockedMission = 1;
@@ -1636,6 +1656,8 @@ export class GameEngine {
     this.resetRunState();
     this.cash = savedCash;
     this.respect = savedRespect;
+    this.reclaimedTerritories.clear();
+    savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
     this.campaignMissionIndex = unlockedMission - 1;
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
     if (!mission || !this.playerBody) {
@@ -2017,6 +2039,7 @@ export class GameEngine {
     this.overrideJamTimer = 0;
     this.campaignMissionIndex = 0;
     this.campaignFinished = false;
+    this.reclaimedTerritories.clear();
     this.mapOpen = false;
     this.missionStage = 'intro_hangout';
     this.weaponsDrawn = false;
@@ -2971,6 +2994,7 @@ export class GameEngine {
           ]);
         } else if (this.missionStage === 'boss_raxen') {
           this.missionStage = 'mission_complete';
+          this.reclaimedTerritories.add('Accra');
           this.cash += 800;
           this.respect += 3;
           try {
@@ -2979,6 +3003,7 @@ export class GameEngine {
               completed: false,
               cash: this.cash,
               respect: this.respect,
+              territories: Array.from(this.reclaimedTerritories),
               savedAt: Date.now(),
             }));
           } catch {
@@ -3000,6 +3025,8 @@ export class GameEngine {
           ]);
         } else if (this.missionStage === 'campaign_combat') {
           const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+          const reclaimedTerritory = this.resolveTerritory(mission?.location);
+          if (reclaimedTerritory) this.reclaimedTerritories.add(reclaimedTerritory);
           this.missionStage = 'mission_complete';
           this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
           const missionReward = mission?.reward ?? 650;
@@ -3014,6 +3041,7 @@ export class GameEngine {
               completed: this.campaignFinished,
               cash: this.cash,
               respect: this.respect,
+              territories: Array.from(this.reclaimedTerritories),
               savedAt: Date.now(),
             }));
           } catch {
@@ -5966,6 +5994,8 @@ export class GameEngine {
       campaignTargetX: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null) : null,
       campaignTargetZ: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null) : null,
       mapOpen: this.mapOpen,
+      reclaimedTerritories: Array.from(this.reclaimedTerritories),
+      territoryTotal: CAMPAIGN_TERRITORIES.length,
       blackoutActive: this.blackoutBlend > 0.35,
       weaponsDrawn: this.weaponsDrawn,
       storyPrompt: this.storyPrompt,
