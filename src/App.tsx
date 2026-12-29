@@ -282,12 +282,20 @@ export default function App() {
   const [distributeStatus, setDistributeStatus] = useState<string | null>(null);
   const [skinTone, setSkinTone] = useState<SkinTonePreset>('rich_dark');
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
+    try {
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      return raw ? Boolean((JSON.parse(raw) as { completed?: boolean }).completed) : false;
+    } catch {
+      return false;
+    }
+  });
   const [hasSavedCampaign, setHasSavedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (!raw) return false;
-      const saved = JSON.parse(raw) as { unlockedMission?: number };
-      return Number(saved.unlockedMission ?? 1) > 1;
+      const saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean };
+      return Boolean(saved.completed) || Number(saved.unlockedMission ?? 1) > 1;
     } catch {
       return false;
     }
@@ -452,7 +460,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-[rgba(243,240,232,0.88)] font-mono-num">
-              <span>Mission 01: Homecoming — The Night of Darkness</span>
+              <span>Mission 01: {CAMPAIGN_MISSIONS[0].title}</span>
               <span aria-hidden="true">·</span>
               <span>Makola Market, Accra</span>
               {hud.bestScore > 0 && (
@@ -482,10 +490,10 @@ export default function App() {
               {hasSavedCampaign && (
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.continueSavedCampaign()}
+                  onClick={() => hasCompletedCampaign ? engineRef.current?.startGame() : engineRef.current?.continueSavedCampaign()}
                   className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f6bd45] text-sm font-semibold border border-[rgba(245,158,11,0.48)] hover:border-[#fbbf24] transition-colors cursor-pointer"
                 >
-                  Continue Saved Story
+                  {hasCompletedCampaign ? 'Replay Full Campaign' : 'Continue Saved Story'}
                 </button>
               )}
               <button
