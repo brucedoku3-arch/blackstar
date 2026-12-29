@@ -22,6 +22,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Type-check
         run: bun run lint
+      - name: Validate Electron desktop entry
+        run: node --check electron/main.cjs
       - name: Test campaign progression rules
         run: bun run test:progression
       - name: Build game
