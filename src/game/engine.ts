@@ -2403,7 +2403,7 @@ export class GameEngine {
   }
 
   private damageNpc(npc: PedestrianAgent, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
-    if (npc.state === 'defeated') return;
+    if (npc.state === 'defeated' || npc.state === 'falling') return;
     npc.hp -= dmg;
     const body = this.npcBodies.get(npc.id);
     if (body) body.applyImpulse({ x: shotDir.x * 1.7, y: 0.45, z: shotDir.z * 1.7 }, true);
@@ -2421,10 +2421,10 @@ export class GameEngine {
     }
 
     // Leave a visible, grounded casualty instead of letting a hit NPC keep walking.
-    npc.state = 'defeated';
-    npc.stateTimer = 999;
-    npc.root.position.y = 0.22;
-    npc.root.rotation.z = Math.PI * 0.5;
+    npc.state = 'falling';
+    npc.stateTimer = 0;
+    npc.root.position.y = 0;
+    npc.root.rotation.set(0, npc.root.rotation.y, 0);
     npc.driver = null;
     if (body && this.world.bodies.contains(body.handle)) {
       for (const [handle, mappedNpc] of this.npcMapByCollider) {
@@ -2799,6 +2799,7 @@ export class GameEngine {
       const d = Math.hypot(dx, dz);
       if (d <= radius) {
         const len = Math.max(0.01, d);
+        if (n.state === 'defeated' || n.state === 'falling') continue;
         if (n.role === 'cop') {
           // Patrol officers hold position, face the disturbance and issue a clear warning.
           n.state = 'idleChat';
@@ -2882,6 +2883,16 @@ export class GameEngine {
     }
 
     for (const n of this.npcs) {
+      if (n.state === 'falling') {
+        n.stateTimer += dt;
+        const fall = THREE.MathUtils.clamp(n.stateTimer / 0.42, 0, 1);
+        const easedFall = fall * fall * (3 - 2 * fall);
+        n.root.rotation.z = (Math.PI * 0.5) * easedFall;
+        n.root.position.y = 0.22 * easedFall;
+        if (fall >= 1) n.state = 'defeated';
+        continue;
+      }
+      if (n.state === 'defeated') continue;
       const body = this.npcBodies.get(n.id);
       if (!body || !this.world.bodies.contains(body.handle)) continue;
 
@@ -2892,7 +2903,7 @@ export class GameEngine {
       const distPlayer = Math.hypot(bodyPos.x - pPos.x, bodyPos.z - pPos.z);
       if (n.barkCooldown > 0) n.barkCooldown -= dt;
 
-      if (distPlayer < closestDist && n.state !== 'fleePanic' && !this.activeVehicle) {
+      if (distPlayer < closestDist && n.state !== 'fleePanic' && n.state !== 'falling' && n.state !== 'defeated' && !this.activeVehicle) {
         closestDist = distPlayer;
         closest = n;
       }
@@ -3315,7 +3326,7 @@ export class GameEngine {
         // Pedestrians can be struck by melee attacks too: they react, flee or fall when health is exhausted.
         for (const npc of this.npcs) {
           const hitId = 30000 + npc.id;
-          if (npc.state === 'defeated' || this.combat.hitIdsThisSwing.has(hitId)) continue;
+          if (npc.state === 'defeated' || npc.state === 'falling' || this.combat.hitIdsThisSwing.has(hitId)) continue;
           const dx = npc.root.position.x - pPos.x;
           const dz = npc.root.position.z - pPos.z;
           const dist = Math.hypot(dx, dz);
@@ -3835,7 +3846,7 @@ export class GameEngine {
     const sin = Math.sin(vehicle.yaw);
     const cos = Math.cos(vehicle.yaw);
     for (const npc of this.npcs) {
-      if (npc.state === 'defeated') continue;
+      if (npc.state === 'defeated' || npc.state === 'falling') continue;
       const dx = npc.root.position.x - vehicle.pos.x;
       const dz = npc.root.position.z - vehicle.pos.z;
       const localX = dx * cos - dz * sin;
