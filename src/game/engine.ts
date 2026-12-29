@@ -3936,6 +3936,7 @@ export class GameEngine {
           v.vel.z = Math.cos(v.yaw) * cruise;
           v.pos.x += v.vel.x * dt;
           v.pos.z += v.vel.z * dt;
+          this.resolveVehicleWorldCollisions(v, false);
         }
       } else if (v.isPoliceChaser && !v.destroyed && this.phase === 'playing') {
         // 1-to-6 Star escalated Black Crown pursuit chase AI!
