@@ -132,7 +132,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
   const mapX = (x: number) => 360 + x * 0.4;
   const mapY = (z: number) => 360 + z * 0.4;
   const pointList = (points: Array<[number, number]>) =>
-    points.map(([x, z]) => \`\${mapX(x)},\${mapY(z)}\`).join(' ');
+    points.map(([x, z]) => `${mapX(x)},${mapY(z)}`).join(' ');
   const routes: Array<Array<[number, number]>> = [
     [[0, -132], [-104, -154], [-228, -188], [-356, -218], [-486, -246]],
     [[132, -76], [232, -112], [334, -164], [432, -208], [486, -246]],
@@ -215,7 +215,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
                 <g>
                   <line x1={playerX} y1={playerY} x2={targetX} y2={targetY} stroke="#f6bd45" strokeWidth="2.3" strokeDasharray="8 8" opacity="0.85" />
                   <circle cx={targetX} cy={targetY} r="17" fill="none" stroke="#f6bd45" strokeWidth="2" />
-                  <path d={\`M \${targetX} \${targetY - 9} L \${targetX + 8} \${targetY} L \${targetX} \${targetY + 9} L \${targetX - 8} \${targetY} Z\`} fill="#f6bd45" />
+                  <path d={`M ${targetX} ${targetY - 9} L ${targetX + 8} ${targetY} L ${targetX} ${targetY + 9} L ${targetX - 8} ${targetY} Z`} fill="#f6bd45" />
                   <text x={targetX + 14} y={targetY + 24} fill="#f6bd45" fontSize="10" fontWeight="700">NEXT MISSION</text>
                 </g>
               )}
