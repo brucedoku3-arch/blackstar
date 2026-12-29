@@ -200,6 +200,8 @@ export interface VehicleEntity {
   bodyPivot: THREE.Group;
   wheels: THREE.Object3D[];
   frontSteerPivots: THREE.Object3D[];
+  doorPivots: THREE.Group[];
+  doorOpen: boolean;
   brakeLightMat: THREE.MeshBasicMaterial;
   headLightMat: THREE.MeshBasicMaterial;
   headLightBeam: THREE.SpotLight | null;
@@ -634,6 +636,32 @@ export function createVehicleEntity(
     }
   }
 
+  // Hinged, visible side doors for ground vehicles. Bikes have no doors: their boarding
+  // choreography is handled as a mount rather than a teleport onto the seat.
+  const doorPivots: THREE.Group[] = [];
+  if (kind !== 'bike' && kind !== 'bmx' && kind !== 'heli' && kind !== 'plane') {
+    for (const side of [-1, 1]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(side * handling.halfW * 0.91, 0.98, -0.12);
+      const lowerDoor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, 0.58, Math.max(0.92, handling.halfL * 0.62)),
+        bodyMat
+      );
+      lowerDoor.position.set(side * 0.035, -0.16, 0.56);
+      lowerDoor.castShadow = true;
+      lowerDoor.receiveShadow = true;
+      hinge.add(lowerDoor);
+      const windowPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.055, 0.30, Math.max(0.78, handling.halfL * 0.54)),
+        glassMat
+      );
+      windowPanel.position.set(side * 0.035, 0.27, 0.56);
+      hinge.add(windowPanel);
+      root.add(hinge);
+      doorPivots.push(hinge);
+    }
+  }
+
   return {
     id,
     kind,
@@ -642,6 +670,8 @@ export function createVehicleEntity(
     bodyPivot,
     wheels,
     frontSteerPivots,
+    doorPivots,
+    doorOpen: false,
     brakeLightMat,
     headLightMat,
     headLightBeam,
