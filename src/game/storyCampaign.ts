@@ -1,5 +1,9 @@
 import type { TimeOfDayMode } from './types';
 
+export type CampaignMissionType = 'combat' | 'recovery' | 'checkpoint_run';
+
+export interface CampaignRoutePoint { x: number; z: number }
+
 export interface CampaignMissionDef {
   number: number;
   actNumber: number;
@@ -18,6 +22,8 @@ export interface CampaignMissionDef {
   bossName?: string;
   timeOfDay: TimeOfDayMode;
   reward: number;
+  missionType: CampaignMissionType;
+  route?: CampaignRoutePoint[];
 }
 
 type MissionSeed = Omit<CampaignMissionDef, 'number' | 'actNumber' | 'actTitle'>;
@@ -45,9 +51,11 @@ const m = (
   timeOfDay: TimeOfDayMode,
   reward: number,
   bossName?: string,
+  missionType: CampaignMissionType = 'combat',
+  route?: CampaignRoutePoint[],
 ): MissionSeed => ({
   title, location, spawn, objective, briefingSpeaker, briefing, companionLine,
-  debriefSpeaker, debrief, enemyCount, enemyHealth, timeOfDay, reward, bossName,
+  debriefSpeaker, debrief, enemyCount, enemyHealth, timeOfDay, reward, bossName, missionType, route,
 });
 
 export const CAMPAIGN_SAVE_KEY = 'blackstar_long_way_home_v2';
@@ -263,7 +271,9 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         'The first copy gave us a clue. The originals will give us proof.',
         'Bruce',
         'The records show a second operation in Koforidua and identify the people who moved the money.',
-        7, 5, 'sunset', 1550,
+        7, 5, 'sunset', 1550, undefined, 'checkpoint_run', [
+          { x: 334, z: -164 }, { x: 432, z: -208 }, { x: 486, z: -246 },
+        ],
       ),
       m(
         'Koforidua Has Receipts', 'Koforidua, Eastern Region', { x: 520, z: -250 },
@@ -273,7 +283,7 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         'You know I am not leaving you to handle this alone again.',
         'Agovi',
         'The accounts connect the land transfers to private security contracts and a coastal freight broker.',
-        7, 5, 'afternoon', 1600,
+        7, 5, 'afternoon', 1600, undefined, 'recovery',
       ),
       m(
         'The Ashanti Ledger', 'Kumasi, Ashanti Region', { x: -520, z: -250 },
@@ -332,7 +342,7 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         'Take the log intact. I can match the time stamps to the orders.',
         'Agovi',
         'The communications log reveals a hidden warehouse near Takoradi and a planned transfer of the remaining evidence.',
-        8, 6, 'night', 1950,
+        8, 6, 'night', 1950, undefined, 'recovery',
       ),
       m(
         'Takoradi Cargo', 'Takoradi Western Corridor', { x: -760, z: 292 },
@@ -345,14 +355,16 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         8, 7, 'night', 2000,
       ),
       m(
-        'The Western Route', 'Western Coastal Road', { x: -720, z: 350 },
+        'The Western Route', 'Cape Coast to Takoradi Road', { x: -520, z: 460 },
         'Break the security detail protecting the last transfer team.',
         'Slimboy',
         'The transfer team is moving its last records before sunrise. We intercept them and close the route.',
         'We have come too far to let the paper trail disappear now.',
         'Slimboy',
         'The recovered records show that the money was redirected through a northern account. We have one final region to check.',
-        9, 7, 'sunset', 2050,
+        9, 7, 'sunset', 2050, undefined, 'checkpoint_run', [
+          { x: -610, z: 432 }, { x: -722, z: 372 }, { x: -812, z: 292 },
+        ],
       ),
       m(
         'The Black Crown Warehouse', 'Takoradi Freight Yard', { x: -760, z: 292 },
@@ -381,7 +393,9 @@ export const CAMPAIGN_ACTS: CampaignActDef[] = [
         'The same people who took the streets are trying to hide the money in plain sight.',
         'Bruce',
         'The key confirms that Agyeman protected the operation from investigations across the country.',
-        9, 7, 'afternoon', 2300,
+        9, 7, 'afternoon', 2300, undefined, 'checkpoint_run', [
+          { x: 30, z: 560 }, { x: 290, z: 560 }, { x: 290, z: 820 }, { x: 30, z: 820 },
+        ],
       ),
       m(
         'Tamale Night Run', 'Tamale, Northern Region', { x: 160, z: 690 },
