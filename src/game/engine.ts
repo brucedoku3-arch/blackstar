@@ -1264,7 +1264,7 @@ export class GameEngine {
     }
 
     const distance = Math.hypot(p.x - mission.spawn.x, p.z - mission.spawn.z);
-    this.storyPrompt = distance < 36 ? \`Approach the gold marker to start: \${mission.title}\` : null;
+    this.storyPrompt = distance < 36 ? `Approach the gold marker to start: ${mission.title}` : null;
     if (distance < 17) this.beginCurrentCampaignMission();
   }
 
@@ -1291,10 +1291,10 @@ export class GameEngine {
       mission.enemyHealth,
       mission.bossName
     );
-    this.waveBanner = \`MISSION \${String(mission.number).padStart(2, '0')} · \${mission.title.toUpperCase()}\`;
+    this.waveBanner = `MISSION ${String(mission.number).padStart(2, '0')} · ${mission.title.toUpperCase()}`;
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
-      { speaker: 'Bruce', text: \`We made it to \${mission.location}. Let’s finish this.\`, color: '#f6bd45', duration: 3.4 },
+      { speaker: 'Bruce', text: `We made it to ${mission.location}. Let’s finish this.`, color: '#f6bd45', duration: 3.4 },
       { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
       { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.1 },
     ], true);
@@ -1361,7 +1361,7 @@ export class GameEngine {
       case 'boss_raxen':
         return 'Defeat Commander Raxen';
       case 'campaign_travel':
-        return \`Travel to \${CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'the next story marker'} · Follow the gold beam\`;
+        return `Travel to ${CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'the next story marker'} · Follow the gold beam`;
       case 'campaign_combat':
         return CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.objective ?? 'Secure the district';
       case 'mission_complete':
@@ -1644,10 +1644,10 @@ export class GameEngine {
     this.activeDialogueOnComplete = undefined;
     this.dialogueTimer = 0;
     this.queueDialogue([
-      { speaker: 'Bruce', text: \`We have unfinished business in \${mission.location}. Let’s get there.\`, color: '#f6bd45', duration: 3.8 },
+      { speaker: 'Bruce', text: `We have unfinished business in ${mission.location}. Let’s get there.`, color: '#f6bd45', duration: 3.8 },
       { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
     ], true);
-    this.waveBanner = \`RESUMING · MISSION \${String(unlockedMission).padStart(2, '0')}\`;
+    this.waveBanner = `RESUMING · MISSION ${String(unlockedMission).padStart(2, '0')}`;
     this.waveBannerTimer = 3;
     this.phase = 'playing';
     this.lastTime = performance.now();
@@ -1701,10 +1701,10 @@ export class GameEngine {
     this.clockHours = 14;
     this.blackoutBlend = 0;
 
-    this.waveBanner = \`ACT \${mission.actNumber} · \${mission.actTitle.toUpperCase()} — \${mission.title.toUpperCase()}\`;
+    this.waveBanner = `ACT ${mission.actNumber} · ${mission.actTitle.toUpperCase()} — ${mission.title.toUpperCase()}`;
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
-      { speaker: 'Bruce', text: \`Next stop: \${mission.location}. Let’s move.\`, color: '#f6bd45', duration: 3.8 },
+      { speaker: 'Bruce', text: `Next stop: ${mission.location}. Let’s move.`, color: '#f6bd45', duration: 3.8 },
       { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.3 },
       { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 3.4 },
     ], true);
