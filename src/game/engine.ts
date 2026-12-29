@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit } from './worldSimulation';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
