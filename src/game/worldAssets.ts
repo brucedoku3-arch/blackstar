@@ -56,9 +56,9 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   sign_stop: '/models/realistic/city/stop-sign.glb',
   palm_1: '/models/realistic/city/palm-tree.glb',
   palm_2: '/models/realistic/city/palm-coconut.glb',
-  bush: '/models/props/bush.glb',
+  bush: '/models/realistic/city/bush.glb',
   trashcan: '/models/realistic/city/trashcan.glb',
-  gascan: '/models/props/gascan.glb',
+  gascan: '/models/realistic/city/gascan.glb',
   propane: '/models/realistic/city/propane.glb',
   cone: '/models/realistic/city/cone.glb',
   // High-detail CC0 human models with embedded PBR textures and walk/run clips.
