@@ -1,0 +1,56 @@
+name: Import realistic CC0 world assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-realistic-world-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-world-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and validate realistic CC0 GLBs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/models/realistic/vehicles public/models/realistic/city
+          download() {
+            local slug="$1"
+            local output="$2"
+            curl --fail --location --retry 3 --retry-all-errors "https://mint.gg/free-3d-models/download/${slug}.glb" --output "$output"
+            node -e "const b=require('fs').readFileSync(process.argv[1]); if(b.subarray(0,4).toString('ascii')!=='glTF') process.exit(2); const n=b.readUInt32LE(8); if(n!==b.length) process.exit(3); console.log(process.argv[1]+': '+(b.length/1048576).toFixed(2)+' MB GLB OK')" "$output"
+          }
+          download white-taxi-sedan public/models/realistic/vehicles/taxi.glb
+          download lagos-danfo-bus public/models/realistic/vehicles/trotro.glb
+          download black-suv public/models/realistic/vehicles/suv.glb
+          download red-sports-car public/models/realistic/vehicles/coupe.glb
+          download police-suv public/models/realistic/vehicles/police.glb
+          download delivery-van public/models/realistic/vehicles/delivery.glb
+          download police-helicopter public/models/realistic/vehicles/heli.glb
+          download realistic-city-building public/models/realistic/city/building-modern.glb
+          download small-apartment-building public/models/realistic/city/building-residential.glb
+          download apartment-building public/models/realistic/city/building-apartment.glb
+      - name: Commit assets safely to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/realistic/vehicles/*.glb public/models/realistic/city/*.glb
+          git diff --cached --quiet && exit 0
+          git commit -m "Import realistic CC0 vehicles and city buildings"
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 2
+          done
+          echo "Could not push asset commit after five retries" >&2
+          exit 1
