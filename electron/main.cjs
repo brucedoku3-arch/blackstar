@@ -7,6 +7,17 @@ let mainWindow = null;
 let server = null;
 let serverRoot = null;
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -137,3 +148,4 @@ app.on('activate', () => {
 app.on('before-quit', () => {
   if (server) server.close();
 });
+}
