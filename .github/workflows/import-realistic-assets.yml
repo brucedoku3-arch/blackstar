@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/import-realistic-assets.yml"
-  workflow_dispatch:
+  workflow_dispatch: # Allow a manual re-import from Actions
 
 permissions:
   contents: write
