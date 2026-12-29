@@ -2164,7 +2164,7 @@ export class GameEngine {
     this.timeOfDay = 'sunset';
     this.clockHours = 17.5;
     this.combat = createCombatState();
-    this.waveBanner = 'ACT I · HOME GROUND — HOMECOMING';
+    this.waveBanner = 'ACT I · THE RETURN';
     this.waveBannerTimer = 3.2;
     this.queueDialogue([
       { speaker: 'Kweku Storm', text: 'Ei. Bruce actually came back. I was beginning to think Accra had forgotten you.', color: '#ef4444', duration: 3.0 },
