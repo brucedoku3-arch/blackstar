@@ -77,14 +77,10 @@ function startLocalGameServer() {
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (!address || typeof address === 'string') {
-        reject(new Error('Could not start the local game server.'));
-        return;
-      }
-      resolve(address.port);
-    });
+    // A stable origin is essential: browser localStorage is scoped by port,
+    // so a random port would make campaign saves appear to vanish on each launch.
+    const GAME_PORT = 43127;
+    server.listen(GAME_PORT, '127.0.0.1', () => resolve(GAME_PORT));
   });
 }
 
