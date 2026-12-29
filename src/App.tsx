@@ -141,13 +141,14 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
     [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456], [-610, 432], [-722, 372], [-760, 292]],
     [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
   ];
-  const hubs = [
-    { name: 'ACCRA', x: 0, z: 0, kind: 'capital' },
-    { name: 'KUMASI', x: -520, z: -250, kind: 'city' },
-    { name: 'KOFORIDUA', x: 520, z: -250, kind: 'city' },
-    { name: 'CAPE COAST', x: -520, z: 460, kind: 'coast' },
-    { name: 'TAMALE', x: 160, z: 690, kind: 'city' },
-    { name: 'TAKORADI', x: -760, z: 292, kind: 'coast' },
+  const hubs: Array<{ name: string; x: number; z: number; kind: string; territory: string }> = [
+    { name: 'ACCRA', x: 0, z: 0, kind: 'capital', territory: 'Accra' },
+    { name: 'TEMA', x: 150, z: 76, kind: 'coast', territory: 'Tema Corridor' },
+    { name: 'KUMASI', x: -520, z: -250, kind: 'city', territory: 'Ashanti Region' },
+    { name: 'KOFORIDUA', x: 520, z: -250, kind: 'city', territory: 'Eastern Region' },
+    { name: 'CAPE COAST', x: -520, z: 460, kind: 'coast', territory: 'Central Coast' },
+    { name: 'TAMALE', x: 160, z: 690, kind: 'city', territory: 'Northern Region' },
+    { name: 'TAKORADI', x: -760, z: 292, kind: 'coast', territory: 'Western Coast' },
   ];
   const hasTarget = hud.campaignTargetX !== null && hud.campaignTargetZ !== null;
   const playerX = mapX(hud.playerX);
@@ -248,12 +249,12 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
               )}
             </section>
             <section className="border-t border-[rgba(255,255,255,0.1)] pt-4">
-              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45] mb-3">Regional hubs</div>
+              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45] mb-3">Crew control · {hud.reclaimedTerritories.length}/{hud.territoryTotal}</div>
               <div className="flex flex-col gap-2">
                 {hubs.map((hub) => (
                   <div key={hub.name} className="flex items-center justify-between text-xs">
                     <span className="text-[rgba(243,240,232,0.72)]">{hub.name}</span>
-                    <span className="text-[9px] uppercase tracking-wider text-[rgba(243,240,232,0.38)]">{hub.kind === 'capital' ? 'Capital' : hub.kind === 'coast' ? 'Coastal' : 'Regional'}</span>
+                    <span className={`text-[9px] uppercase tracking-wider ${hud.reclaimedTerritories.includes(hub.territory) ? 'text-[#86efac]' : 'text-[rgba(243,240,232,0.38)]'}`}>{hud.reclaimedTerritories.includes(hub.territory) ? 'Crew held' : hub.kind === 'capital' ? 'Capital' : hub.kind === 'coast' ? 'Coastal' : 'Regional'}</span>
                   </div>
                 ))}
               </div>
