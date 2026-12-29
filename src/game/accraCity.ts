@@ -861,6 +861,106 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
       }
     }
 
+    // Regional town signatures: recognizable Ghanaian civic/commercial landmarks
+    // keep the hubs visually distinct while sharing the same low-cost mesh materials.
+    const themeMetal = new THREE.MeshStandardMaterial({ color: 0x39434a, roughness: 0.72, metalness: 0.58 });
+    const themeConcrete = new THREE.MeshStandardMaterial({ color: 0xb6a58b, roughness: 0.94 });
+    const themeWhite = new THREE.MeshStandardMaterial({ color: 0xe8e1cf, roughness: 0.9 });
+    const themeRoof = new THREE.MeshStandardMaterial({
+      color: [0xb85e3b, 0x55746d, 0x8a7657, 0xa58a68, 0x4d6266, 0x9b7b54][hubIndex],
+      roughness: 0.84,
+    });
+
+    // Small covered market stalls occupy the open corners of each town square.
+    for (const [sx, sz] of [[-42, -42], [42, -42], [-42, 42], [42, 42]] as Array<[number, number]>) {
+      const stall = new THREE.Group();
+      stall.position.set(hub.x + sx, 0, hub.z + sz);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 5.2), themeRoof);
+      roof.position.y = 3.05;
+      stall.add(roof);
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.05, 1.15), themeConcrete);
+      counter.position.set(0, 0.55, 1.45);
+      stall.add(counter);
+      for (const px of [-3.1, 3.1]) {
+        for (const pz of [-2.1, 2.1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.9, 0.16), themeMetal);
+          post.position.set(px, 1.45, pz);
+          stall.add(post);
+        }
+      }
+      group.add(stall);
+    }
+
+    const addThemeBox = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(hub.x + x, y + h * 0.5, hub.z + z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+
+    if (hubIndex === 1 || hubIndex === 4) {
+      // Tema and Takoradi: container yards and high gantry cranes.
+      const containerMats = [0x9d493b, 0x365b68, 0x8c784b].map((color) =>
+        new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.22 })
+      );
+      for (let row = 0; row < 3; row += 1) {
+        addThemeBox(38 + row * 8, 0, -38, 7.2, 4.2, 15, containerMats[row]);
+        addThemeBox(38 + row * 8, 4.2, -38, 7.2, 4.2, 15, containerMats[(row + 1) % 3]);
+      }
+      const craneX = hub.x - 48;
+      for (const zOff of [-36, 32]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.8, 27, 1.8), themeMetal);
+        leg.position.set(craneX, 13.5, hub.z + zOff);
+        group.add(leg);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 72), themeMetal);
+      beam.position.set(craneX, 27.2, hub.z - 2);
+      group.add(beam);
+      const trolley = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 4), themeRoof);
+      trolley.position.set(craneX + 1, 25, hub.z + 5);
+      group.add(trolley);
+    } else if (hubIndex === 3) {
+      // Cape Coast: a low coastal fort with corner watchtowers.
+      addThemeBox(-48, 0, 38, 58, 8, 3.5, themeConcrete);
+      addThemeBox(-48, 0, 9, 58, 8, 3.5, themeConcrete);
+      for (const xOff of [-76, -20]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 14, 8), themeWhite);
+        tower.position.set(hub.x + xOff, 7, hub.z + 23.5);
+        group.add(tower);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 3.6, 4), themeRoof);
+        roof.position.set(hub.x + xOff, 15.4, hub.z + 23.5);
+        group.add(roof);
+      }
+    } else if (hubIndex === 5) {
+      // Tamale: a northern civic hall with three pale domes and a slim minaret.
+      addThemeBox(-28, 0, -42, 48, 8, 26, themeWhite);
+      for (const [xOff, zOff, radius] of [[-42, -42, 5], [-28, -42, 6], [-14, -42, 5]] as Array<[number, number, number]>) {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), themeRoof);
+        dome.position.set(hub.x + xOff, 8, hub.z + zOff);
+        group.add(dome);
+      }
+      const minaret = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.8, 17, 10), themeWhite);
+      minaret.position.set(hub.x + 6, 8.5, hub.z - 42);
+      group.add(minaret);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.2, 10), themeRoof);
+      cap.position.set(hub.x + 6, 18, hub.z - 42);
+      group.add(cap);
+    } else if (hubIndex === 2) {
+      // Koforidua: a named guest-lodge frontage with a courtyard.
+      addThemeBox(-43, 0, 40, 44, 10, 12, themeWhite);
+      addThemeBox(-43, 10, 40, 44, 1.2, 12, themeRoof);
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(48, 0.22, 3), themeMetal);
+      porch.position.set(hub.x - 43, 4.5, hub.z + 31);
+      group.add(porch);
+    } else {
+      // Kumasi: a larger market hall anchors the Kejetia trading district.
+      addThemeBox(-45, 0, 40, 46, 7, 13, themeConcrete);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(50, 0.5, 16), themeRoof);
+      roof.position.set(hub.x - 45, 7.2, hub.z + 40);
+      group.add(roof);
+    }
+
     const labelCanvas = document.createElement('canvas');
     labelCanvas.width = 512;
     labelCanvas.height = 112;
@@ -890,15 +990,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     group.add(label);
   };
 
-  regionalHubs.forEach((hub, index) => {
-    addRegionalHub(hub, index);
-    roadLoops.push([
-      [hub.x - 130, hub.z - 130],
-      [hub.x + 130, hub.z - 130],
-      [hub.x + 130, hub.z + 130],
-      [hub.x - 130, hub.z + 130],
-    ]);
-  });
+  regionalHubs.forEach((hub, index) => addRegionalHub(hub, index));
 
   const getDistrictName = (x: number, z: number): string => {
     if (Math.abs(x) <= 28 && Math.abs(z) <= 28) return 'Makola Market';
