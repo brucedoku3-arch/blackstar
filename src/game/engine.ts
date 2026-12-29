@@ -3090,7 +3090,7 @@ export class GameEngine {
       bailSpeed,
     };
     v.doorOpen = v.doorPivots.length > 0;
-    if (v.doorPivots.length > 0) this.audio.playCarDoor(false);
+    if (v.doorPivots.length > 0) this.audio.playCarDoor(true);
     this.setStatusNote('Exiting vehicle…', 0.9);
   }
 
@@ -3136,11 +3136,14 @@ export class GameEngine {
         ? createSkeletonDriver(this.heroRig.glbWrapper)
         : null;
       if (this.heroRig) this.heroRig.root.visible = isBike;
+      vehicle.doorOpen = false;
+      if (vehicle.doorPivots.length > 0) this.audio.playCarDoor(false);
       this.audio.setRadioStation(this.radioIndex, false);
       this.setStatusNote(`${vehicle.handling.isHeli || vehicle.handling.isPlane ? 'Piloting' : 'Driving'} ${vehicle.handling.name}`, 1.4);
     } else {
       this.activeVehicle = null;
       vehicle.doorOpen = false;
+      if (vehicle.doorPivots.length > 0) this.audio.playCarDoor(false);
       this.audio.setEngineLoop(false, 0);
       this.audio.setRadioStation(0, false);
       this.playerBody.setTranslation(
