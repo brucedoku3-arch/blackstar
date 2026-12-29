@@ -1754,6 +1754,7 @@ export class GameEngine {
 
   public continueSavedCampaign(): void {
     let unlockedMission = 1;
+    let hasSavedProfile = false;
     let savedCash = 2500;
     let savedRespect = 0;
     let savedTerritories: string[] = [];
@@ -1765,6 +1766,7 @@ export class GameEngine {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] };
+        hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
         }
@@ -1782,7 +1784,7 @@ export class GameEngine {
       unlockedMission = 1;
     }
 
-    if (unlockedMission === 1) {
+    if (unlockedMission === 1 && !hasSavedProfile) {
       this.startGame();
       return;
     }

@@ -302,8 +302,12 @@ export default function App() {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (!raw) return false;
-      const saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean };
-      return Boolean(saved.completed) || Number(saved.unlockedMission ?? 1) > 1;
+      const saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean; heroId?: string; cash?: number; respect?: number };
+      return Boolean(saved.completed) ||
+        Number(saved.unlockedMission ?? 1) > 1 ||
+        Boolean(saved.heroId) ||
+        Number(saved.cash ?? 2500) !== 2500 ||
+        Number(saved.respect ?? 0) > 0;
     } catch {
       return false;
     }
