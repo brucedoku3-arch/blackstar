@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldAssets, WorldAssetKey } from './worldAssets';
 import type { SurfaceZone } from './phase1Physics';
+import { buildRegionalRoadLoops } from './worldSimulation';
 
 export interface CityCollider {
   x: number;
@@ -706,6 +707,11 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     { id: 'TAKORADI', name: 'Takoradi', x: -760, z: 292, tint: 0x6f8a86 },
     { id: 'TAMALE', name: 'Tamale', x: 160, z: 690, tint: 0x9a865e },
   ] as const;
+
+  // Append one independent driving circuit per regional hub. Existing traffic
+  // specs already reserve loop indexes 3–8 for Kumasi, Tema, Koforidua,
+  // Cape Coast, Takoradi and Tamale respectively.
+  roadLoops.push(...buildRegionalRoadLoops(regionalHubs));
 
   const regionalGroundMat = new THREE.MeshStandardMaterial({
     color: 0x6f7955,

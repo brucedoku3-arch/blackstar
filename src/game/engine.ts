@@ -14,6 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
+import { choosePoliceSpawnPosition } from './worldSimulation';
 import {
   ATLANTIC_WATER,
   SURFACE_DEFS,
@@ -3673,6 +3674,13 @@ export class GameEngine {
       { kind: 'taxi', loopIdx: 7, wpIdx: 2, lerp: 0.36 },
       { kind: 'trotro', loopIdx: 8, wpIdx: 1, lerp: 0.48 },
       { kind: 'taxi', loopIdx: 8, wpIdx: 3, lerp: 0.72 },
+      // A second moving vehicle on every regional circuit keeps all six hubs alive.
+      { kind: 'coupe', loopIdx: 3, wpIdx: 2, lerp: 0.62 },
+      { kind: 'taxi', loopIdx: 4, wpIdx: 3, lerp: 0.58 },
+      { kind: 'trotro', loopIdx: 5, wpIdx: 2, lerp: 0.64 },
+      { kind: 'delivery', loopIdx: 6, wpIdx: 3, lerp: 0.56 },
+      { kind: 'suv', loopIdx: 7, wpIdx: 1, lerp: 0.62 },
+      { kind: 'coupe', loopIdx: 8, wpIdx: 2, lerp: 0.60 },
     ];
     for (const ts of trafficSpecs) {
       const loop = loops[ts.loopIdx % loops.length];
@@ -3743,6 +3751,22 @@ export class GameEngine {
       { key: 'woman_worker', name: 'Adwoa (Tema)', role: 'vendor', dialogueId: 'tema_dockworker', path: [[255, 206], [255, 184]], speed: 1.3 },
       { key: 'man_worker', name: 'Kobby (Takoradi)', role: 'vendor', dialogueId: 'takoradi_portworker', path: [[-800, 292], [-780, 292]], speed: 1.2 },
       { key: 'woman_casual', name: 'Eunice (Takoradi)', role: 'civilian', dialogueId: 'takoradi_portworker', path: [[-760, 330], [-760, 350]], speed: 1.28 },
+      { key: 'woman_worker', name: 'Maame Serwaa (Kumasi)', role: 'vendor', dialogueId: 'kumasi_market', path: [[-628, -238], [-412, -238]], speed: 1.24 },
+      { key: 'man_casual', name: 'Kwadwo (Kumasi)', role: 'civilian', dialogueId: 'kumasi_market', path: [[-508, -358], [-508, -142]], speed: 1.34 },
+      { key: 'woman_formal', name: 'Abla (Tema)', role: 'civilian', dialogueId: 'tema_dockworker', path: [[147, 88], [363, 88]], speed: 1.3 },
+      { key: 'man_worker', name: 'Nii Lante (Tema)', role: 'vendor', dialogueId: 'tema_dockworker', path: [[267, -32], [267, 184]], speed: 1.2 },
+      { key: 'woman_casual', name: 'Akos (Koforidua)', role: 'vendor', dialogueId: 'koforidua_local', path: [[412, -238], [628, -238]], speed: 1.26 },
+      { key: 'man_formal', name: 'Kwame Frimpong (Koforidua)', role: 'civilian', dialogueId: 'koforidua_local', path: [[532, -358], [532, -142]], speed: 1.32 },
+      { key: 'woman_worker', name: 'Esi (Cape Coast)', role: 'vendor', dialogueId: 'cape_coast_fisher', path: [[-628, 472], [-412, 472]], speed: 1.22 },
+      { key: 'man_casual', name: 'Kojo Mensah (Cape Coast)', role: 'civilian', dialogueId: 'cape_coast_fisher', path: [[-508, 352], [-508, 568]], speed: 1.3 },
+      { key: 'woman_formal', name: 'Akua (Takoradi)', role: 'civilian', dialogueId: 'takoradi_portworker', path: [[-868, 304], [-652, 304]], speed: 1.28 },
+      { key: 'man_worker', name: 'Yaw Poku (Takoradi)', role: 'vendor', dialogueId: 'takoradi_portworker', path: [[-748, 184], [-748, 400]], speed: 1.2 },
+      { key: 'woman_casual', name: 'Mariam (Tamale)', role: 'vendor', dialogueId: 'tamale_trader', path: [[52, 702], [268, 702]], speed: 1.18 },
+      { key: 'man_formal', name: 'Fuseini (Tamale)', role: 'civilian', dialogueId: 'tamale_trader', path: [[172, 582], [172, 798]], speed: 1.28 },
+      // Regional patrol officers make wanted encounters feel local outside Accra.
+      { key: 'police_officer', name: 'Officer Antwi (Kumasi)', role: 'cop', dialogueId: 'police_officer', path: [[-650, -380], [-390, -380]], speed: 1.14 },
+      { key: 'police_officer', name: 'Officer Tettey (Tema)', role: 'cop', dialogueId: 'police_officer', path: [[125, -54], [385, -54]], speed: 1.12 },
+      { key: 'police_officer', name: 'Officer Yakubu (Tamale)', role: 'cop', dialogueId: 'police_officer', path: [[30, 820], [290, 820]], speed: 1.16 },
     ];
 
     const skinTone = this.glbRegistry.getSkinTone();
@@ -4951,6 +4975,9 @@ export class GameEngine {
     const pPos = this.playerBody.translation();
     let nearest: VehicleEntity | null = null;
     let nearestDist = Infinity;
+    if (this.trafficPanicTimer > 0) {
+      this.trafficPanicTimer = Math.max(0, this.trafficPanicTimer - dt * 0.25);
+    }
 
     for (const v of this.vehicles) {
       if (v !== this.activeVehicle && !v.destroyed) {
@@ -4965,8 +4992,7 @@ export class GameEngine {
       if (v === this.activeVehicle) continue;
 
       if (v.isTraffic && !v.destroyed) {
-        // Ambient Accra ring-road cruising AI with obstacle yielding, horn & panic speed!
-        if (this.trafficPanicTimer > 0) this.trafficPanicTimer = Math.max(0, this.trafficPanicTimer - dt * 0.25);
+        // Ambient Ghana road traffic follows the circuit assigned to its city.
         const loop = this.accraCity.roadLoops[v.trafficLoopIdx % this.accraCity.roadLoops.length];
         const wp = loop[v.trafficWpIdx % loop.length];
         const dx = wp[0] - v.pos.x;
@@ -5126,10 +5152,8 @@ export class GameEngine {
     this.policeSpawnTimer -= dt;
     if (activeChasers.length < tier.maxChasers && this.policeSpawnTimer <= 0) {
       this.policeSpawnTimer = tier.spawnInterval;
-      const angle = Math.random() * Math.PI * 2;
-      const sx = THREE.MathUtils.clamp(pPos.x + Math.cos(angle) * 58, -96, 96);
-      const sz = THREE.MathUtils.clamp(pPos.z + Math.sin(angle) * 58, -96, 96);
-      const pCar = createVehicleEntity(this.nextVehicleId++, tier.vehicleKind, sx, 0, sz, 0, this.textures.contactShadow, this.worldAssets);
+      const spawn = choosePoliceSpawnPosition({ x: pPos.x, z: pPos.z }, this.accraCity.roadLoops);
+      const pCar = createVehicleEntity(this.nextVehicleId++, tier.vehicleKind, spawn.x, 0, spawn.z, spawn.yaw, this.textures.contactShadow, this.worldAssets);
       pCar.isPoliceChaser = true;
       pCar.sirenOn = true;
       this.scene.add(pCar.root);
