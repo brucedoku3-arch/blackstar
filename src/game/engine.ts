@@ -4654,6 +4654,7 @@ export class GameEngine {
   }
 
   private fireEnemyProjectile(e: EnemyEntity, start: THREE.Vector3, dir: THREE.Vector3): void {
+    this.alertNearbyNpcs(start.x, start.z, 34, 'panic');
     const mesh = new THREE.Mesh(this.sharedProjGeo, this.sharedProjMat);
     mesh.position.copy(start);
     this.scene.add(mesh);
