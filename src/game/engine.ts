@@ -1286,6 +1286,10 @@ export class GameEngine {
         this.campaignMarkerGroup.position.set(checkpoint.x, 0, checkpoint.z);
         this.campaignMarkerGroup.rotation.y += dt * 0.9;
       }
+      if (!this.activeVehicle) {
+        this.storyPrompt = 'Get into a vehicle · Drive through the next gold checkpoint';
+        return;
+      }
       const distance = Math.hypot(p.x - checkpoint.x, p.z - checkpoint.z);
       this.storyPrompt = distance < 42
         ? 'Checkpoint ' + (this.campaignCheckpointIndex + 1) + '/' + mission.route!.length + ' · Drive through the gold marker'
@@ -3159,6 +3163,7 @@ export class GameEngine {
           const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
           if (mission?.missionType === 'recovery') {
             this.missionStage = 'campaign_recover';
+            this.weaponsDrawn = false;
             this.flashDriveActive = true;
             this.flashDrivePos.set(mission.spawn.x + 4.5, 0.55, mission.spawn.z + 2.5);
             if (this.flashDriveGroup) {
@@ -6081,8 +6086,6 @@ export class GameEngine {
     } else if (this.missionStage === 'campaign_checkpoint') {
       const checkpoint = CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex];
       if (checkpoint) radarBlips.push({ x: checkpoint.x, z: checkpoint.z, kind: 'story' });
-    } else if (this.missionStage === 'campaign_recover') {
-      radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
     }
     for (const ally of this.storyAllies) {
       if (ally.root.visible) {
