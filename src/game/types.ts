@@ -422,6 +422,7 @@ export interface HudSnapshot {
   campaignLocation: string;
   campaignTargetX: number | null;
   campaignTargetZ: number | null;
+  mapOpen: boolean;
   blackoutActive: boolean;
   weaponsDrawn: boolean;
   storyPrompt: string | null;
