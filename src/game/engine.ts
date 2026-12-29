@@ -2406,7 +2406,7 @@ export class GameEngine {
     npc.hp -= dmg;
     const body = this.npcBodies.get(npc.id);
     if (body) body.applyImpulse({ x: shotDir.x * 1.7, y: 0.45, z: shotDir.z * 1.7 }, true);
-    this.spawnSparks(hitPoint, 7, 0x9f1239, 2.8);
+    this.spawnBlood(hitPoint, shotDir, 7);
     if (npc.hp > 0) {
       const shooter = this.playerBody.translation();
       const dx = npc.root.position.x - shooter.x;
@@ -2472,7 +2472,7 @@ export class GameEngine {
       this.shakeIntensity = Math.max(this.shakeIntensity, wasRollKill ? 0.3 : 0.22);
       this.audio.playHit(true, wasRollKill);
 
-      this.spawnSparks(hitPoint, 16, wasRollKill ? 0xfbbf24 : 0xff7b3b, 7.2);
+      this.spawnBlood(hitPoint, shotDir, wasRollKill ? 9 : 6);
 
       // Convert enemy into live multi-part Rapier ragdoll!
       this.ragdolls.spawnFromEnemy(enemy.rig, shotDir, 9.8, wasRollKill);
@@ -2571,6 +2571,36 @@ export class GameEngine {
     }
   }
  
+  private spawnBlood(pos: THREE.Vector3, direction: THREE.Vector3, count = 6): void {
+    const baseDir = direction.clone().normalize();
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length > 90) break;
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0x991b1b : 0x7f1d1d,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      });
+      const scale = 0.42 + Math.random() * 0.35;
+      const mesh = new THREE.Mesh(this.sharedDustGeo, mat);
+      mesh.position.copy(pos);
+      mesh.scale.setScalar(scale);
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        vel: new THREE.Vector3(
+          baseDir.x * (1.0 + Math.random() * 1.8) + (Math.random() - 0.5) * 1.2,
+          0.7 + Math.random() * 2.1,
+          baseDir.z * (1.0 + Math.random() * 1.8) + (Math.random() - 0.5) * 1.2
+        ),
+        age: 0,
+        maxAge: 0.35 + Math.random() * 0.22,
+        gravity: 12.5,
+        scale0: scale,
+      });
+    }
+  }
+
   private spawnDust(pos: THREE.Vector3, count: number, colorHex: number, speed: number): void {
     for (let i = 0; i < count; i++) {
       if (this.particles.length > 90) break;
@@ -3046,9 +3076,14 @@ export class GameEngine {
     } else {
       point.lerpVectors(interaction.start, interaction.finish, eased);
     }
+    const before = this.playerBody.translation();
+    const vx = (point.x - before.x) / Math.max(0.001, dt);
+    const vz = (point.z - before.z) / Math.max(0.001, dt);
     this.playerBody.setTranslation({ x: point.x, y: point.y, z: point.z }, true);
-    this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    this.playerVel = { x: 0, y: 0, z: 0 };
+    this.playerBody.setLinvel({ x: vx, y: 0, z: vz }, true);
+    this.playerVel = { x: vx, y: 0, z: vz };
+    this.actualSpeed = Math.min(2.4, Math.hypot(vx, vz));
+    this.grounded = true;
     this.heroYaw = vehicle.yaw + (interaction.side > 0 ? Math.PI / 2 : -Math.PI / 2);
     if (this.heroRig) this.heroRig.root.visible = mode === 'exit' || t < 0.98;
 
