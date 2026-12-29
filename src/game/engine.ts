@@ -286,6 +286,11 @@ export class GameEngine {
   private campaignMissionIndex = 0;
   private campaignCheckpointIndex = 0;
   private campaignTimerRemaining: number | null = null;
+  private taxiJobActive = false;
+  private taxiJobTarget = new THREE.Vector3();
+  private taxiJobTimer = 0;
+  private taxiJobReward = 0;
+  private taxiJobLabel = '';
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -1226,8 +1231,103 @@ export class GameEngine {
     this.updateCampaignTravelAndCrew(dt);
   }
 
+  private updateTaxiJob(dt: number): void {
+    if (!this.taxiJobActive || !this.playerBody) return;
+    if (!this.activeVehicle || this.activeVehicle.kind !== 'taxi') {
+      this.taxiJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Taxi fare cancelled · Passenger left when you left the taxi', 2.8);
+      this.emitHud();
+      return;
+    }
+    this.taxiJobTimer = Math.max(0, this.taxiJobTimer - dt);
+    const p = this.playerBody.translation();
+    const distance = Math.hypot(p.x - this.taxiJobTarget.x, p.z - this.taxiJobTarget.z);
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.copy(this.taxiJobTarget);
+      this.campaignMarkerGroup.rotation.y += dt * 0.9;
+    }
+    if (distance <= 18) {
+      this.taxiJobActive = false;
+      this.cash += this.taxiJobReward;
+      const previousRespect = this.respect;
+      this.respect += 1;
+      this.applyStreetRankUpgrade(previousRespect);
+      this.score += this.taxiJobReward;
+      this.setStatusNote(`Taxi fare completed · GH₵${this.taxiJobReward.toLocaleString()} earned · Respect +1`, 3.6);
+      this.waveBanner = 'FARE COMPLETE · PAYMENT RECEIVED';
+      this.waveBannerTimer = 3.2;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.audio.playWaveClear();
+      this.saveCampaignProfile();
+      this.emitHud();
+      return;
+    }
+    if (this.taxiJobTimer <= 0) {
+      this.taxiJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Taxi fare missed · The passenger did not reach the destination in time', 3.2);
+      this.waveBanner = 'FARE FAILED';
+      this.waveBannerTimer = 2.6;
+      this.emitHud();
+    }
+  }
+
+  private startTaxiJob(): void {
+    if (this.taxiJobActive) {
+      this.taxiJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Taxi fare cancelled', 1.8);
+      this.emitHud();
+      return;
+    }
+    if (!this.activeVehicle || this.activeVehicle.kind !== 'taxi') {
+      this.setStatusNote('Taxi fares are available when driving a yellow taxi · Press F near one', 2.8);
+      return;
+    }
+    if (this.missionStage === 'campaign_travel' || this.missionStage === 'campaign_checkpoint' || this.missionStage === 'campaign_recover' || this.missionStage === 'campaign_combat') {
+      this.setStatusNote('Finish the current story objective before accepting a taxi fare', 2.6);
+      return;
+    }
+    const destinations = [
+      { x: 68, z: 8, label: 'Osu Oxford Street' },
+      { x: -28, z: 103, label: 'Jamestown Lighthouse' },
+      { x: 255, z: 76, label: 'Tema Harbour' },
+      { x: 520, z: -250, label: 'Koforidua Station' },
+      { x: -520, z: -250, label: 'Kumasi Kejetia' },
+      { x: -520, z: 460, label: 'Cape Coast Castle Road' },
+      { x: -760, z: 292, label: 'Takoradi Harbour' },
+      { x: 160, z: 690, label: 'Tamale Market' },
+    ];
+    const p = this.playerBody?.translation();
+    if (!p) return;
+    const candidates = destinations
+      .map((destination) => ({ ...destination, distance: Math.hypot(p.x - destination.x, p.z - destination.z) }))
+      .filter((destination) => destination.distance > 90)
+      .sort((a, b) => a.distance - b.distance);
+    if (!candidates.length) {
+      this.setStatusNote('No passenger fares available from this stop', 2.0);
+      return;
+    }
+    const choice = candidates[Math.floor(Math.random() * Math.min(3, candidates.length))];
+    this.taxiJobTarget.set(choice.x, 0, choice.z);
+    this.taxiJobLabel = choice.label;
+    this.taxiJobReward = Math.round(250 + choice.distance * 1.15);
+    this.taxiJobTimer = Math.max(90, Math.min(210, choice.distance / 12 + 55));
+    this.taxiJobActive = true;
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.copy(this.taxiJobTarget);
+    }
+    this.setStatusNote(`Passenger aboard · Drive to ${choice.label} · Press T to cancel`, 3.2);
+    this.audio.playWaveClear();
+    this.emitHud();
+  }
+
   private updateCampaignTravelAndCrew(dt: number): void {
     if (this.phase !== 'playing' || !this.playerBody) return;
+    this.updateTaxiJob(dt);
     const travelling = this.missionStage === 'campaign_travel';
     const checkpointRun = this.missionStage === 'campaign_checkpoint';
     const recovering = this.missionStage === 'campaign_recover';
@@ -2214,6 +2314,10 @@ export class GameEngine {
     this.campaignMissionIndex = 0;
     this.campaignCheckpointIndex = 0;
     this.campaignTimerRemaining = null;
+    this.taxiJobActive = false;
+    this.taxiJobTimer = 0;
+    this.taxiJobReward = 0;
+    this.taxiJobLabel = '';
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
     this.mapOpen = false;
@@ -2371,6 +2475,11 @@ export class GameEngine {
         return;
       }
       // Horn / Police Siren toggle
+      if (code === 'KeyT') {
+        this.startTaxiJob();
+        this.held.add(code);
+        return;
+      }
       if (code === 'KeyH' || code === 'CapsLock') {
         if (this.activeVehicle) {
           this.audio.playHorn();
@@ -6202,6 +6311,7 @@ export class GameEngine {
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
     }
+    if (this.taxiJobActive) radarBlips.push({ x: this.taxiJobTarget.x, z: this.taxiJobTarget.z, kind: 'story' });
     if (this.missionStage === 'naa_dede_warning' && this.naaDedeActor) {
       radarBlips.push({ x: this.naaDedePos.x, z: this.naaDedePos.z, kind: 'story' });
     }
@@ -6251,19 +6361,20 @@ export class GameEngine {
       specialCooldownRatio:
         hero.specialCooldown > 0 ? Math.min(1, this.specialCooldownTimer / hero.specialCooldown) : 0,
       missionStage: this.missionStage,
-      missionObjective: this.getMissionObjective(),
+      missionObjective: this.taxiJobActive ? `Taxi fare · Take the passenger to ${this.taxiJobLabel}` : this.getMissionObjective(),
       campaignMissionNumber: this.campaignMissionIndex + 1,
       campaignTotalMissions: CAMPAIGN_MISSIONS.length,
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
-      campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
-      campaignTimerSeconds: this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
-      campaignTargetX: this.missionStage === 'campaign_travel'
+      campaignLocation: this.taxiJobActive ? this.taxiJobLabel : CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
+      campaignTimerSeconds: this.taxiJobActive ? Math.ceil(this.taxiJobTimer) : this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
+      taxiJobActive: this.taxiJobActive,
+      campaignTargetX: this.taxiJobActive ? this.taxiJobTarget.x : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.x ?? null)
           : this.missionStage === 'campaign_recover' ? this.flashDrivePos.x : null,
-      campaignTargetZ: this.missionStage === 'campaign_travel'
+      campaignTargetZ: this.taxiJobActive ? this.taxiJobTarget.z : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.z ?? null)

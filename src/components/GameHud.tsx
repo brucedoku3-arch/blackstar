@@ -175,7 +175,7 @@ export function GameHud({
   const stamPct = Math.max(0, Math.min(100, hud.stamina));
   const spread = 6 + hud.crosshairSpread;
   const hasCampaignWaypoint =
-    (hud.missionStage === 'campaign_travel' ||
+    (hud.taxiJobActive || hud.missionStage === 'campaign_travel' ||
       hud.missionStage === 'campaign_checkpoint' ||
       hud.missionStage === 'campaign_recover') &&
     hud.campaignTargetX !== null &&
@@ -243,7 +243,7 @@ export function GameHud({
           </span>
           <div className="flex flex-col">
             <span className="text-[9px] uppercase tracking-[0.2em] text-[rgba(243,240,232,0.56)]">
-              {hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
+              {hud.taxiJobActive ? 'GPS · TAXI FARE' : hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
             </span>
             <span className="text-xs font-bold text-[#f3f0e8]">{hud.campaignLocation}</span>
           </div>

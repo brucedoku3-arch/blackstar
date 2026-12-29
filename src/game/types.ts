@@ -423,6 +423,7 @@ export interface HudSnapshot {
   campaignActTitle: string;
   campaignLocation: string;
   campaignTimerSeconds: number | null;
+  taxiJobActive: boolean;
   campaignTargetX: number | null;
   campaignTargetZ: number | null;
   mapOpen: boolean;

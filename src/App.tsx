@@ -33,6 +33,7 @@ const INITIAL_HUD: HudSnapshot = {
   campaignActTitle: CAMPAIGN_MISSIONS[0].actTitle,
   campaignLocation: CAMPAIGN_MISSIONS[0].location,
   campaignTimerSeconds: null,
+  taxiJobActive: false,
   campaignTargetX: null,
   campaignTargetZ: null,
   mapOpen: false,
