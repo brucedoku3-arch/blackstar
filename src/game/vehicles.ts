@@ -224,6 +224,7 @@ export interface VehicleEntity {
   nitro: number; // 0..100
   sinking: boolean;
   hp: number;
+  tuningLevel: number;
   destroyed: boolean;
   poppedTires: number; // 0..4 localized ballistic tire punctures
   engineFire: boolean; // triggered by front engine block critical damage
@@ -694,6 +695,7 @@ export function createVehicleEntity(
     nitro: 100,
     sinking: false,
     hp: handling.maxHp,
+    tuningLevel: 0,
     destroyed: false,
     poppedTires: 0,
     engineFire: false,
