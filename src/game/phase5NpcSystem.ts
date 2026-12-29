@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { SkeletonDriver } from './models';
 
-export type NpcState = 'wander' | 'idleChat' | 'fleePanic' | 'fightBack' | 'cower' | 'defeated';
+export type NpcState = 'wander' | 'idleChat' | 'fleePanic' | 'fightBack' | 'cower' | 'falling' | 'defeated';
 export type NpcRole = 'civilian' | 'vendor' | 'gang' | 'cop';
 
 export interface PedestrianAgent {
