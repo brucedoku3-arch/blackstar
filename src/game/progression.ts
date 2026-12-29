@@ -1,3 +1,5 @@
+import type { WeaponSkillTier } from './types';
+
 export interface StreetRank {
   name: string;
   minimumRespect: number;
@@ -35,4 +37,28 @@ export function getStreetRank(respect: number): StreetRank {
     healthBonus: current.healthBonus,
     progress,
   };
+}
+
+export interface WeaponSkillModifiers {
+  damageMultiplier: number;
+  spreadMultiplier: number;
+}
+
+export function getWeaponSkillTier(experience: number): WeaponSkillTier {
+  const xp = Number.isFinite(experience) ? Math.max(0, experience) : 0;
+  return xp >= 300 ? 'Hitman' : xp >= 100 ? 'Gangster' : 'Poor';
+}
+
+export function getWeaponSkillProgress(experience: number): number {
+  const xp = Number.isFinite(experience) ? Math.max(0, experience) : 0;
+  if (xp >= 300) return 100;
+  if (xp >= 100) return Math.max(0, Math.min(100, ((xp - 100) / 200) * 100));
+  return Math.max(0, Math.min(100, (xp / 100) * 100));
+}
+
+export function getWeaponSkillModifiers(experience: number): WeaponSkillModifiers {
+  const tier = getWeaponSkillTier(experience);
+  if (tier === 'Hitman') return { damageMultiplier: 1.12, spreadMultiplier: 0.78 };
+  if (tier === 'Gangster') return { damageMultiplier: 1.06, spreadMultiplier: 0.9 };
+  return { damageMultiplier: 1, spreadMultiplier: 1 };
 }

@@ -279,6 +279,7 @@ export function GameHud({
                 </>
               )}
             </div>
+            <div className="h-0.5 w-28 bg-[rgba(255,255,255,0.12)] overflow-hidden"><div className="h-full bg-[#38bdf8]" style={{ width: `${hud.weaponSkillProgress}%` }} /></div>
             <div className="flex items-center gap-3 text-[10px] text-[rgba(243,240,232,0.62)] font-mono-num">
               <span className="text-[#f6bd45]">GH₵ {hud.cash.toLocaleString()}</span>
               <span>RESPECT {hud.respect.toLocaleString()}</span>
@@ -833,6 +834,7 @@ export function GameHud({
               <span className="font-semibold text-[#f59e0b]">{hud.weaponName}</span>
               <span aria-hidden="true">·</span>
               <span className="text-[10px] text-[#38bdf8]">{hud.weaponSkillTier}</span>
+              <span className="text-[9px] text-[rgba(243,240,232,0.45)]">{Math.round(hud.weaponSkillProgress)}% XP</span>
               <button
                 type="button"
                 onClick={() => onToggleWeaponWheel(!hud.weaponWheelOpen)}

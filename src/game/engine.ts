@@ -88,7 +88,7 @@ import {
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
-import { getStreetRank } from './progression';
+import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -330,6 +330,7 @@ export class GameEngine {
   private weaponIndex = 4; // Start with AK-47 Carbine
   private weaponAmmo: number[] = WEAPON_DEFS.map((w) => w.magSize);
   private weaponReserve: number[] = WEAPON_DEFS.map((w) => w.maxReserve);
+  private weaponSkillXp: number[] = WEAPON_DEFS.map(() => 0);
   private phase4Vfx!: Phase4VfxPool;
   private weaponPickups: WeaponPickup[] = [];
   private weaponWheelOpen = false;
@@ -2773,10 +2774,11 @@ export class GameEngine {
     }
 
     const hero = this.getActiveHero();
+    const weaponSkill = getWeaponSkillModifiers(this.weaponSkillXp[this.weaponIndex] ?? 0);
     const ghostActive = this.specialActiveTimer > 0 && hero.id === 'slimboy';
     const titanActive = this.specialActiveTimer > 0 && hero.id === 'kweku';
     const precisionActive = this.specialActiveTimer > 0 && hero.id === 'bruce';
-    const effDamage = wpn.damage * (titanActive ? 1.55 : precisionActive ? 1.28 : 1.0);
+    const effDamage = wpn.damage * weaponSkill.damageMultiplier * (titanActive ? 1.55 : precisionActive ? 1.28 : 1.0);
 
     // 1) Melee Weapon (Baseball Bat)
     if (wpn.ballisticKind === 'melee') {
@@ -2894,7 +2896,7 @@ export class GameEngine {
     if (this.isCrouching) spreadMult *= 0.72;
     if (ghostActive) spreadMult *= 0.55;
     if (precisionActive) spreadMult *= 0.58;
-    const effSpread = wpn.spread * spreadMult;
+    const effSpread = wpn.spread * spreadMult * weaponSkill.spreadMultiplier;
 
     for (let i = 0; i < wpn.pellets; i++) {
       const shotDir = new THREE.Vector3(
@@ -3161,6 +3163,11 @@ export class GameEngine {
   }
 
   private damageEnemy(enemy: EnemyEntity, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
+    const previousSkillTier = getWeaponSkillTier(this.weaponSkillXp[this.weaponIndex] ?? 0);
+    const wasLethal = enemy.hp <= dmg;
+    this.weaponSkillXp[this.weaponIndex] = Math.min(500, (this.weaponSkillXp[this.weaponIndex] ?? 0) + (wasLethal ? 14 : 3));
+    const nextSkillTier = getWeaponSkillTier(this.weaponSkillXp[this.weaponIndex]);
+    if (nextSkillTier !== previousSkillTier) this.setStatusNote(`${this.getActiveWeapon().shortName} skill improved · ${nextSkillTier}`, 2.4);
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.09;
     enemy.alerted = true;

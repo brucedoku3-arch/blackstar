@@ -451,6 +451,7 @@ export interface HudSnapshot {
   reserveAmmo: number;
   weaponCategory: WeaponCategory;
   weaponSkillTier: WeaponSkillTier;
+  weaponSkillProgress: number;
   weaponWheelOpen: boolean;
   weaponSlotAmmo: number[];
   weaponSlotReserve: number[];
