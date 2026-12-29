@@ -423,6 +423,8 @@ export interface HudSnapshot {
   campaignTargetX: number | null;
   campaignTargetZ: number | null;
   mapOpen: boolean;
+  reclaimedTerritories: string[];
+  territoryTotal: number;
   blackoutActive: boolean;
   weaponsDrawn: boolean;
   storyPrompt: string | null;
