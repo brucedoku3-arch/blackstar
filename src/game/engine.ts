@@ -1652,6 +1652,7 @@ export class GameEngine {
         weaponIndex: this.weaponIndex,
         weaponAmmo: [...this.weaponAmmo],
         weaponReserve: [...this.weaponReserve],
+        weaponSkillXp: [...this.weaponSkillXp],
         savedAt: Date.now(),
       }));
     } catch {
@@ -1763,10 +1764,11 @@ export class GameEngine {
     let savedWeaponIndex: number | null = null;
     let savedWeaponAmmo: number[] | null = null;
     let savedWeaponReserve: number[] | null = null;
+    let savedWeaponSkillXp: number[] | null = null;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[] };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -1780,6 +1782,7 @@ export class GameEngine {
         if (Number.isInteger(saved.weaponIndex)) savedWeaponIndex = Math.max(0, Math.min(WEAPON_DEFS.length - 1, saved.weaponIndex!));
         if (Array.isArray(saved.weaponAmmo)) savedWeaponAmmo = saved.weaponAmmo;
         if (Array.isArray(saved.weaponReserve)) savedWeaponReserve = saved.weaponReserve;
+        if (Array.isArray(saved.weaponSkillXp)) savedWeaponSkillXp = saved.weaponSkillXp;
       }
     } catch {
       unlockedMission = 1;
@@ -1801,6 +1804,7 @@ export class GameEngine {
     if (savedWeaponAmmo) this.weaponAmmo = WEAPON_DEFS.map((weapon, index) => Number.isFinite(savedWeaponAmmo?.[index]) ? Math.max(0, Math.min(weapon.magSize, Math.floor(savedWeaponAmmo![index]))) : weapon.magSize);
     if (savedWeaponReserve) this.weaponReserve = WEAPON_DEFS.map((weapon, index) => Number.isFinite(savedWeaponReserve?.[index]) ? Math.max(0, Math.min(weapon.maxReserve, Math.floor(savedWeaponReserve![index]))) : weapon.maxReserve);
     if (savedWeaponIndex !== null) this.weaponIndex = savedWeaponIndex;
+    if (savedWeaponSkillXp) this.weaponSkillXp = WEAPON_DEFS.map((_, index) => Number.isFinite(savedWeaponSkillXp?.[index]) ? Math.max(0, Math.min(500, savedWeaponSkillXp![index])) : 0);
     this.heroRig?.applyHeroLook(this.getActiveHero());
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
@@ -2083,6 +2087,7 @@ export class GameEngine {
         weaponIndex: this.weaponIndex,
         weaponAmmo: [...this.weaponAmmo],
         weaponReserve: [...this.weaponReserve],
+        weaponSkillXp: [...this.weaponSkillXp],
         savedAt: Date.now(),
       }));
     } catch {
@@ -3132,6 +3137,7 @@ export class GameEngine {
         weaponIndex: this.weaponIndex,
         weaponAmmo: [...this.weaponAmmo],
         weaponReserve: [...this.weaponReserve],
+        weaponSkillXp: [...this.weaponSkillXp],
         savedAt: Date.now(),
       }));
     } catch {
@@ -6289,7 +6295,8 @@ export class GameEngine {
       maxAmmo: wpn.magSize,
       reserveAmmo: this.weaponReserve[this.weaponIndex],
       weaponCategory: wpn.category,
-      weaponSkillTier: wpn.skillTier,
+      weaponSkillTier: getWeaponSkillTier(this.weaponSkillXp[this.weaponIndex] ?? 0),
+      weaponSkillProgress: getWeaponSkillProgress(this.weaponSkillXp[this.weaponIndex] ?? 0),
       weaponWheelOpen: this.weaponWheelOpen,
       weaponSlotAmmo: [...this.weaponAmmo],
       weaponSlotReserve: [...this.weaponReserve],
