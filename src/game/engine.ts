@@ -444,18 +444,34 @@ export class GameEngine {
   private async init(): Promise<void> {
     this.isSoftwareGl = detectSoftwareGl();
 
-    // 1. Setup Three.js Renderer
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    // 1. Setup Three.js Renderer (with safe fallback if Chromium throttled/blocked the previous context)
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: !this.isSoftwareGl,
+        powerPreference: 'high-performance',
+        failIfMajorPerformanceCaveat: false,
+      });
+    } catch {
+      try {
+        this.isSoftwareGl = true;
+        this.renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          powerPreference: 'default',
+          failIfMajorPerformanceCaveat: false,
+        });
+      } catch {
+        this.webglError = 'WebGL context was temporarily blocked after a previous GPU reset. Please refresh/reload this preview tab to restore 3D graphics.';
+        this.emitHud();
+        return;
+      }
+    }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     // Softer contact shadows help ground characters and vehicles in the world.
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
 
     const canvas = this.renderer.domElement;
@@ -497,7 +513,7 @@ export class GameEngine {
     this.sunLight.position.set(38, 28, -18);
     this.sunLight.castShadow = !this.isSoftwareGl;
     // Higher-resolution shadows on hardware that passed the software-GL check.
-    this.sunLight.shadow.mapSize.set(this.isSoftwareGl ? 512 : 2048, this.isSoftwareGl ? 512 : 2048);
+    this.sunLight.shadow.mapSize.set(this.isSoftwareGl ? 512 : 1024, this.isSoftwareGl ? 512 : 1024);
     const d = 46;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
@@ -672,9 +688,7 @@ export class GameEngine {
     // Attach DOM listeners
     this.attachEvents();
 
-    if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
-    }
+    // Let Three.js compile shaders lazily on first draw rather than in one burst after loading 20+ GLBs.
 
     this.phase = 'title';
     this.emitHud();

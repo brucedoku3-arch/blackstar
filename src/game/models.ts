@@ -348,15 +348,15 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
     });
     applyDelta(jaw, open * 0.38, 0, 0);
   };
-  const lUpperArm = find(['UpperArm.L', 'UpperArmL', 'UpperArm_L', 'LeftArm', 'L_UpperArm']);
-  const lLowerArm = find(['LowerArm.L', 'LowerArmL', 'LowerArm_L', 'LeftForeArm', 'L_LowerArm']);
-  const rUpperArm = find(['UpperArm.R', 'UpperArmR', 'UpperArm_R', 'RightArm', 'R_UpperArm']);
-  const rLowerArm = find(['LowerArm.R', 'LowerArmR', 'LowerArm_R', 'RightForeArm', 'R_LowerArm']);
-  const lUpperLeg = find(['UpperLeg.L', 'UpperLegL', 'UpperLeg_L', 'LeftUpLeg', 'L_UpperLeg']);
-  const lLowerLeg = find(['LowerLeg.L', 'LowerLegL', 'LowerLeg_L', 'LeftLeg', 'L_LowerLeg']);
+  const lUpperArm = find(['UpperArm.L', 'UpperArmL', 'UpperArm_L', 'LeftArm', 'LeftUpperArm', 'L_UpperArm']);
+  const lLowerArm = find(['LowerArm.L', 'LowerArmL', 'LowerArm_L', 'LeftForeArm', 'LeftLowerArm', 'L_LowerArm']);
+  const rUpperArm = find(['UpperArm.R', 'UpperArmR', 'UpperArm_R', 'RightArm', 'RightUpperArm', 'R_UpperArm']);
+  const rLowerArm = find(['LowerArm.R', 'LowerArmR', 'LowerArm_R', 'RightForeArm', 'RightLowerArm', 'R_LowerArm']);
+  const lUpperLeg = find(['UpperLeg.L', 'UpperLegL', 'UpperLeg_L', 'LeftUpLeg', 'LeftUpperLeg', 'L_UpperLeg']);
+  const lLowerLeg = find(['LowerLeg.L', 'LowerLegL', 'LowerLeg_L', 'LeftLeg', 'LeftLowerLeg', 'L_LowerLeg']);
   const lFoot = find(['Foot.L', 'FootL', 'Foot_L', 'LeftFoot', 'L_Foot']);
-  const rUpperLeg = find(['UpperLeg.R', 'UpperLegR', 'UpperLeg_R', 'RightUpLeg', 'R_UpperLeg']);
-  const rLowerLeg = find(['LowerLeg.R', 'LowerLegR', 'LowerLeg_R', 'RightLeg', 'R_LowerLeg']);
+  const rUpperLeg = find(['UpperLeg.R', 'UpperLegR', 'UpperLeg_R', 'RightUpLeg', 'RightUpperLeg', 'R_UpperLeg']);
+  const rLowerLeg = find(['LowerLeg.R', 'LowerLegR', 'LowerLeg_R', 'RightLeg', 'RightLowerLeg', 'R_LowerLeg']);
   const rFoot = find(['Foot.R', 'FootR', 'Foot_R', 'RightFoot', 'R_Foot']);
 
   if (!lUpperLeg || !rUpperLeg || !lUpperArm || !rUpperArm) return null;

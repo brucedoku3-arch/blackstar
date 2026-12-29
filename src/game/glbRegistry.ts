@@ -475,7 +475,8 @@ export class GlbAssetRegistry {
           const res = await fetch(item.url);
           if (!res.ok) throw new Error(`Bundled asset request failed: ${item.url} (${res.status})`);
           const buffer = await res.arrayBuffer();
-          return this.parseEntry(slot, item.fileName, buffer, null);
+          const urlExt = item.url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'glb';
+          return this.parseEntry(slot, item.fileName, buffer, null, urlExt);
         })();
         parsedByUrl.set(item.url, pending);
       }
@@ -511,7 +512,8 @@ export class GlbAssetRegistry {
         try {
           const res = await fetch(item.url);
           if (!res.ok) return;
-          const entry = await this.parseEntry(item.slot, item.fileName, await res.arrayBuffer(), null);
+          const urlExt = item.url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'glb';
+          const entry = await this.parseEntry(item.slot, item.fileName, await res.arrayBuffer(), null, urlExt);
           if (!this.entries.has(item.slot)) {
             this.entries.set(item.slot, entry);
             this.emit(item.slot);
@@ -538,7 +540,8 @@ export class GlbAssetRegistry {
           try {
             const res = await fetch(item.url);
             if (!res.ok) continue;
-            loadedEnemies.push(await this.parseEntry('enemy', item.fileName, await res.arrayBuffer(), null));
+            const urlExt = item.url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'glb';
+            loadedEnemies.push(await this.parseEntry('enemy', item.fileName, await res.arrayBuffer(), null, urlExt));
           } catch {
             // Ignore an individual missing fallback.
           }
@@ -738,9 +741,10 @@ export class GlbAssetRegistry {
     slot: GlbSlotKey,
     modelName: string,
     modelBuffer: ArrayBuffer,
-    mtlText: string | null
+    mtlText: string | null,
+    formatHint?: string
   ): Promise<LoadedGlbEntry> {
-    const ext = modelName.split('.').pop()?.toLowerCase() ?? '';
+    const ext = (formatHint ?? modelName.split('.').pop() ?? '').toLowerCase();
     let root: THREE.Group;
     let animations: THREE.AnimationClip[] = [];
 
@@ -788,6 +792,28 @@ export class GlbAssetRegistry {
 
     root.updateMatrixWorld(true);
 
+    const capTex = (tex: THREE.Texture | null | undefined, maxDim = 512): void => {
+      if (!tex || !tex.image || typeof document === 'undefined') return;
+      const img = tex.image as { width?: number; height?: number };
+      const w = img.width ?? 0;
+      const h = img.height ?? 0;
+      if (w <= maxDim && h <= maxDim) return;
+      try {
+        const s = maxDim / Math.max(w, h);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * s));
+        canvas.height = Math.max(1, Math.round(h * s));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(tex.image as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+        tex.image = canvas;
+        tex.anisotropy = 1;
+        tex.needsUpdate = true;
+      } catch {
+        // leave original texture if canvas draw fails
+      }
+    };
+
     // Enable shadows and tune PBR response nicely for uploaded models
     root.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
@@ -797,14 +823,21 @@ export class GlbAssetRegistry {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         mats.forEach((m) => {
           const matAny = m as THREE.MeshStandardMaterial;
+          capTex(matAny?.map, 512);
+          capTex(matAny?.normalMap, 512);
+          capTex(matAny?.roughnessMap, 512);
+          capTex(matAny?.metalnessMap, 512);
           if (matAny && 'envMapIntensity' in matAny) {
-            // Better outdoor response: reduce the toy-like plastic sheen while retaining authored PBR maps.
+            let recompile = false;
             matAny.envMapIntensity = 0.9;
-            matAny.flatShading = false;
+            if (matAny.flatShading) {
+              matAny.flatShading = false;
+              recompile = true;
+            }
             if (Number.isFinite(matAny.roughness)) {
               matAny.roughness = THREE.MathUtils.clamp(matAny.roughness, 0.42, 0.92);
             }
-            matAny.needsUpdate = true;
+            if (recompile) matAny.needsUpdate = true;
           }
           // Ensure base-colour maps render in sRGB; data maps keep their linear colour space.
           if (matAny?.map && matAny.map.colorSpace !== THREE.SRGBColorSpace) {

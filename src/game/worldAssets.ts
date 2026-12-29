@@ -61,15 +61,15 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   gascan: '/models/realistic/city/gascan.glb',
   propane: '/models/realistic/city/propane.glb',
   cone: '/models/realistic/city/cone.glb',
-  // High-detail CC0 human models with embedded PBR textures and walk/run clips.
-  // NPC movement is driven by the game's compatible humanoid skeleton controller.
-  woman_casual: '/models/realistic/woman_base_rigged.glb',
-  woman_formal: '/models/realistic/woman_base_rigged.glb',
-  woman_worker: '/models/realistic/woman_base_rigged.glb',
-  man_casual: '/models/realistic/man_base_rigged.glb',
-  man_formal: '/models/realistic/man_base_rigged.glb',
-  man_worker: '/models/realistic/man_base_rigged.glb',
-  police_officer: '/models/realistic/man_base_rigged.glb',
+  // Rigged NPC & patrol officer models pointing to existing GLB assets on disk
+  // (avoids 404s from missing woman_base_rigged.glb / man_base_rigged.glb files).
+  woman_casual: '/models/npcs/woman_casual.glb',
+  woman_formal: '/models/npcs/woman_formal.glb',
+  woman_worker: '/models/npcs/woman_worker.glb',
+  man_casual: '/models/enemy_punk.glb',
+  man_formal: '/models/enemy_suit.glb',
+  man_worker: '/models/enemy_worker.glb',
+  police_officer: '/models/realistic/characters/special-forces-soldier-animated.glb',
 };
 
 interface CachedEntry {
@@ -94,43 +94,86 @@ export class WorldAssets {
       aliases.push(key);
       keysByUrl.set(url, aliases);
     });
-    this.loadingPromise = Promise.all(
-      [...keysByUrl.entries()].map(async ([url, aliases]) => {
-        try {
-          const gltf = await this.loader.loadAsync(url);
-          const root = gltf.scene;
-          root.traverse((obj) => {
-            if ((obj as THREE.Mesh).isMesh) {
-              const m = obj as THREE.Mesh;
-              m.castShadow = true;
-              m.receiveShadow = true;
-              const materials = Array.isArray(m.material) ? m.material : [m.material];
-              materials.forEach((material) => {
-                const pbr = material as THREE.MeshStandardMaterial;
-                if ('envMapIntensity' in pbr) {
-                  pbr.flatShading = false;
-                  pbr.envMapIntensity = 0.85;
-                  if (Number.isFinite(pbr.roughness)) {
-                    pbr.roughness = THREE.MathUtils.clamp(pbr.roughness, 0.38, 0.94);
-                  }
-                  pbr.needsUpdate = true;
-                }
-                if (pbr.map && pbr.map.colorSpace !== THREE.SRGBColorSpace) {
-                  pbr.map.colorSpace = THREE.SRGBColorSpace;
-                  pbr.map.needsUpdate = true;
+    const entries = [...keysByUrl.entries()];
+    const BATCH_SIZE = 4;
+    const capTexture = (tex: THREE.Texture | null | undefined, maxDim = 512): void => {
+      if (!tex || !tex.image) return;
+      const img = tex.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+      const w = (img as { width?: number }).width ?? 0;
+      const h = (img as { height?: number }).height ?? 0;
+      if (w <= maxDim && h <= maxDim) return;
+      if (typeof document === 'undefined') return;
+      try {
+        const scale = maxDim / Math.max(w, h);
+        const cw = Math.max(1, Math.round(w * scale));
+        const ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img as CanvasImageSource, 0, 0, cw, ch);
+        tex.image = canvas;
+        tex.anisotropy = 1;
+        tex.needsUpdate = true;
+      } catch {
+        // Leave original image untouched if canvas draw is unavailable
+      }
+    };
+
+    this.loadingPromise = (async () => {
+      for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+        const batch = entries.slice(i, i + BATCH_SIZE);
+        await Promise.all(
+          batch.map(async ([url, aliases]) => {
+            try {
+              const gltf = await this.loader.loadAsync(url);
+              const root = gltf.scene;
+              const isHeroOrVeh = url.includes('/vehicles/') || url.includes('/characters/');
+              const maxTexDim = isHeroOrVeh ? 512 : 384;
+              root.traverse((obj) => {
+                if ((obj as THREE.Mesh).isMesh) {
+                  const m = obj as THREE.Mesh;
+                  m.castShadow = true;
+                  m.receiveShadow = true;
+                  const materials = Array.isArray(m.material) ? m.material : [m.material];
+                  materials.forEach((material) => {
+                    const pbr = material as THREE.MeshStandardMaterial;
+                    capTexture(pbr.map, maxTexDim);
+                    capTexture(pbr.normalMap, maxTexDim);
+                    capTexture(pbr.roughnessMap, maxTexDim);
+                    capTexture(pbr.metalnessMap, maxTexDim);
+                    capTexture(pbr.emissiveMap, maxTexDim);
+                    if ('envMapIntensity' in pbr) {
+                      let recompile = false;
+                      if (pbr.flatShading) {
+                        pbr.flatShading = false;
+                        recompile = true;
+                      }
+                      pbr.envMapIntensity = 0.85;
+                      if (Number.isFinite(pbr.roughness)) {
+                        pbr.roughness = THREE.MathUtils.clamp(pbr.roughness, 0.38, 0.94);
+                      }
+                      if (recompile) pbr.needsUpdate = true;
+                    }
+                    if (pbr.map && pbr.map.colorSpace !== THREE.SRGBColorSpace) {
+                      pbr.map.colorSpace = THREE.SRGBColorSpace;
+                      pbr.map.needsUpdate = true;
+                    }
+                  });
                 }
               });
+              root.updateMatrixWorld(true);
+              const box = new THREE.Box3().setFromObject(root);
+              const size = box.getSize(new THREE.Vector3());
+              aliases.forEach((key) => this.cache.set(key, { scene: root, size }));
+            } catch (err) {
+              console.warn(`WorldAsset failed to load: ${url} (NPC roles: ${aliases.join(', ')})`, err);
             }
-          });
-          root.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(root);
-          const size = box.getSize(new THREE.Vector3());
-          aliases.forEach((key) => this.cache.set(key, { scene: root, size }));
-        } catch (err) {
-          console.warn(`WorldAsset failed to load: ${url} (NPC roles: ${aliases.join(', ')})`, err);
-        }
-      })
-    ).then(() => {});
+          })
+        );
+      }
+    })();
     return this.loadingPromise;
   }
 
