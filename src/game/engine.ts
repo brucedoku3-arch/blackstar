@@ -1372,6 +1372,10 @@ export class GameEngine {
       this.emitHud();
       return;
     }
+    if (this.courierJobActive) {
+      this.setStatusNote('Finish or cancel the current cargo contract first', 2.4);
+      return;
+    }
     if (!this.activeVehicle || this.activeVehicle.kind !== 'taxi') {
       this.setStatusNote('Taxi fares are available when driving a yellow taxi · Press F near one', 2.8);
       return;
