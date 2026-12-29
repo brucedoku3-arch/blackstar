@@ -214,13 +214,9 @@ function speakWithFallback(
     if (synth.paused) {
       synth.resume();
     }
-    const voices = synth.getVoices?.() ?? [];
-    if (voices.length === 0 && fallback) {
-      // Many sandboxed browsers/iframes report zero voices; fire fallback immediately
-      fireFallback();
-      return;
-    }
-
+    // getVoices() is often empty on the first call while Chrome loads its OS voices.
+    // Do not replace real dialogue with the synthetic tone fallback just because the
+    // voice list has not populated yet: browsers can still speak with their default voice.
     const utter = new SpeechSynthesisUtterance(text);
     const chosen = pickEnglishVoice();
     if (chosen) utter.voice = chosen;
@@ -234,7 +230,7 @@ function speakWithFallback(
       if (!started) {
         fireFallback();
       }
-    }, 240);
+    }, 1800);
 
     utter.onstart = () => {
       started = true;
