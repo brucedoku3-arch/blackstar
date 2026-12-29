@@ -657,7 +657,7 @@ export function createVehicleEntity(
       );
       windowPanel.position.set(side * 0.035, 0.27, 0.56);
       hinge.add(windowPanel);
-      root.add(hinge);
+      bodyPivot.add(hinge);
       doorPivots.push(hinge);
     }
   }
