@@ -14,6 +14,7 @@ export interface CampaignMissionDef {
   spawn: { x: number; z: number };
   enemyCount: number;
   enemyHealth: number;
+  bossName?: string;
   timeOfDay: TimeOfDayMode;
   reward: number;
 }
@@ -143,7 +144,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'We have a route out of the city and a name: the port contractor behind the shipments.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: -68, z: -10 }, enemyCount: 6, enemyHealth: 4, timeOfDay: 'sunset', reward: 1050,
+    spawn: { x: -68, z: -10 }, enemyCount: 6, enemyHealth: 4, bossName: 'Inspector Badu', timeOfDay: 'sunset', reward: 1050,
   },
   {
     number: 6, actNumber: 2, actTitle: 'Coastline Business',
@@ -153,7 +154,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'The papers show that the blackouts were timed around private security operations.',
     debriefSpeaker: 'Agovi',
-    spawn: { x: 78, z: 88 }, enemyCount: 6, enemyHealth: 4, timeOfDay: 'sunset', reward: 1100,
+    spawn: { x: 68, z: 67 }, enemyCount: 6, enemyHealth: 4, timeOfDay: 'sunset', reward: 1100,
   },
   {
     number: 7, actNumber: 2, actTitle: 'Coastline Business',
@@ -163,7 +164,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'A shipment number connects the contractor to Kade’s private security fund.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: 132, z: 52 }, enemyCount: 7, enemyHealth: 4, timeOfDay: 'night', reward: 1200,
+    spawn: { x: 96, z: 0 }, enemyCount: 7, enemyHealth: 4, timeOfDay: 'night', reward: 1200,
   },
   {
     number: 8, actNumber: 2, actTitle: 'Coastline Business',
@@ -173,7 +174,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'The signatures are real. Someone inside government is coordinating the operation.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: 0, z: -108 }, enemyCount: 7, enemyHealth: 5, timeOfDay: 'afternoon', reward: 1250,
+    spawn: { x: -68, z: -68 }, enemyCount: 7, enemyHealth: 5, timeOfDay: 'afternoon', reward: 1250,
   },
   {
     number: 9, actNumber: 2, actTitle: 'Coastline Business',
@@ -183,7 +184,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Kweku Storm',
     debrief: 'The relay was being used to hide a second operation: forced removals inland.',
     debriefSpeaker: 'Kweku Storm',
-    spawn: { x: 92, z: 74 }, enemyCount: 7, enemyHealth: 5, timeOfDay: 'night', reward: 1300,
+    spawn: { x: 68, z: 67 }, enemyCount: 7, enemyHealth: 5, timeOfDay: 'night', reward: 1300,
   },
   {
     number: 10, actNumber: 2, actTitle: 'Coastline Business',
@@ -193,7 +194,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'A private account paid every crew involved. The account holder is hidden behind a nominee.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: -112, z: -104 }, enemyCount: 7, enemyHealth: 5, timeOfDay: 'sunset', reward: 1350,
+    spawn: { x: 0, z: 38 }, enemyCount: 7, enemyHealth: 5, bossName: 'Port Captain Lartey', timeOfDay: 'sunset', reward: 1350,
   },
   {
     number: 11, actNumber: 3, actTitle: 'The Long Road',
@@ -203,7 +204,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Kweku Storm',
     debrief: 'The hand-off list contains the names of people who helped make Bruce’s return dangerous.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: -8, z: -138 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'night', reward: 1400,
+    spawn: { x: 0, z: -96 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'night', reward: 1400,
   },
   {
     number: 12, actNumber: 3, actTitle: 'The Long Road',
@@ -213,7 +214,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'Our contact is safe. His records connect the city operation to a national network.',
     debriefSpeaker: 'Agovi',
-    spawn: { x: 118, z: -92 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'afternoon', reward: 1450,
+    spawn: { x: 68, z: -68 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'afternoon', reward: 1450,
   },
   {
     number: 13, actNumber: 3, actTitle: 'The Long Road',
@@ -223,7 +224,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'The middlemen are protected by a senior police officer. We need proof, not rumours.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: 112, z: -12 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'sunset', reward: 1500,
+    spawn: { x: 0, z: 67 }, enemyCount: 7, enemyHealth: 6, timeOfDay: 'sunset', reward: 1500,
   },
   {
     number: 14, actNumber: 3, actTitle: 'The Long Road',
@@ -243,7 +244,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'The account is controlled by Kade himself. The betrayal was arranged long before the first blackout.',
     debriefSpeaker: 'Agovi',
-    spawn: { x: 102, z: -78 }, enemyCount: 7, enemyHealth: 7, timeOfDay: 'night', reward: 1600,
+    spawn: { x: 96, z: -38 }, enemyCount: 7, enemyHealth: 7, bossName: 'Deputy Commissioner Agyeman', timeOfDay: 'night', reward: 1600,
   },
   {
     number: 16, actNumber: 4, actTitle: 'Black Star Rising',
@@ -253,7 +254,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'The emergency order is exposed. Kade has abandoned the quiet approach.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: -8, z: -116 }, enemyCount: 7, enemyHealth: 7, timeOfDay: 'afternoon', reward: 1700,
+    spawn: { x: 0, z: -96 }, enemyCount: 7, enemyHealth: 7, timeOfDay: 'afternoon', reward: 1700,
   },
   {
     number: 17, actNumber: 4, actTitle: 'Black Star Rising',
@@ -263,7 +264,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Kweku Storm',
     debrief: 'The power corridor is secure. Black Crown can no longer hide behind the outages.',
     debriefSpeaker: 'Kweku Storm',
-    spawn: { x: -94, z: 24 }, enemyCount: 7, enemyHealth: 8, timeOfDay: 'night', reward: 1750,
+    spawn: { x: -96, z: 0 }, enemyCount: 7, enemyHealth: 8, timeOfDay: 'night', reward: 1750,
   },
   {
     number: 18, actNumber: 4, actTitle: 'Black Star Rising',
@@ -273,7 +274,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'The route is open. Slimboy has one more thing to tell you about the night you left.',
     debriefSpeaker: 'Slimboy',
-    spawn: { x: 72, z: 14 }, enemyCount: 7, enemyHealth: 8, timeOfDay: 'sunset', reward: 1800,
+    spawn: { x: 96, z: 0 }, enemyCount: 7, enemyHealth: 8, timeOfDay: 'sunset', reward: 1800,
   },
   {
     number: 19, actNumber: 4, actTitle: 'Black Star Rising',
@@ -283,7 +284,7 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Agovi',
     debrief: 'The strongpoint is down. The final move is at the place where this started.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: -26, z: -18 }, enemyCount: 7, enemyHealth: 9, timeOfDay: 'night', reward: 1900,
+    spawn: { x: -38, z: 0 }, enemyCount: 7, enemyHealth: 9, timeOfDay: 'night', reward: 1900,
   },
   {
     number: 20, actNumber: 4, actTitle: 'Black Star Rising',
@@ -293,6 +294,6 @@ export const CAMPAIGN_MISSIONS: CampaignMissionDef[] = [
     briefingSpeaker: 'Slimboy',
     debrief: 'Accra belongs to the people who live here. Bruce and Slimboy stand together as the city begins again.',
     debriefSpeaker: 'Bruce',
-    spawn: { x: 0, z: 18 }, enemyCount: 7, enemyHealth: 10, timeOfDay: 'sunset', reward: 3000,
+    spawn: { x: 0, z: 18 }, enemyCount: 7, enemyHealth: 10, bossName: 'Vortan Kade', timeOfDay: 'sunset', reward: 3000,
   },
 ];

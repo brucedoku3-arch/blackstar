@@ -132,6 +132,7 @@ interface EnemyEntity {
   alive: boolean;
   bodyRemoved: boolean;
   isBoss?: boolean;
+  bossName?: string;
   aimDir: THREE.Vector3;
 }
 
@@ -1394,7 +1395,7 @@ export class GameEngine {
       ally.root.visible = this.getActiveHero().id !== ally.id;
     });
 
-    this.spawnWave(nextIndex + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth);
+    this.spawnWave(nextIndex + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth, mission.bossName);
     this.waveBanner = `ACT ${mission.actNumber} · ${mission.actTitle.toUpperCase()} — ${mission.title.toUpperCase()}`;
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
@@ -1459,7 +1460,8 @@ export class GameEngine {
     silent = false,
     anchor?: { x: number; z: number },
     spawnCount?: number,
-    healthOverride?: number
+    healthOverride?: number,
+    bossName?: string
   ): void {
     this.clearEnemies();
     this.wave = waveNum;
@@ -1476,23 +1478,27 @@ export class GameEngine {
             patrol: baseSpawn.patrol.map(([x, z]) => [anchor.x + x * 0.72, anchor.z + z * 0.72] as [number, number]),
           }
         : baseSpawn;
+      const isBoss = Boolean(bossName) && i === 0;
+      const halfH = isBoss ? ENEMY_HALF_H * 1.1 : ENEMY_HALF_H;
+      const radius = isBoss ? ENEMY_RADIUS * 1.12 : ENEMY_RADIUS;
       const bodyDesc = R.RigidBodyDesc.dynamic()
         .setTranslation(sp.x, sp.y, sp.z)
         .lockRotations()
         .setLinearDamping(1.5);
       const body = this.world.createRigidBody(bodyDesc);
-      const colDesc = R.ColliderDesc.capsule(ENEMY_HALF_H, ENEMY_RADIUS)
+      const colDesc = R.ColliderDesc.capsule(halfH, radius)
         .setFriction(0.6)
         .setRestitution(0)
         .setCollisionGroups(ENEMY_GROUPS);
       const collider = this.world.createCollider(colDesc, body);
 
-      const rig = createEnemyVisualRig(this.glbRegistry, this.textures, i);
-      rig.root.position.set(sp.x, sp.y - (ENEMY_HALF_H + ENEMY_RADIUS), sp.z);
+      const rig = createEnemyVisualRig(this.glbRegistry, this.textures, i, isBoss);
+      rig.root.position.set(sp.x, sp.y - (halfH + radius), sp.z);
       this.scene.add(rig.root);
       this.scene.add(rig.telegraphLine);
 
-      const maxHp = healthOverride ?? (3 + Math.floor((waveNum - 1) / 2));
+      const normalHp = healthOverride ?? (3 + Math.floor((waveNum - 1) / 2));
+      const maxHp = isBoss ? Math.max(18, normalHp * 4) : normalHp;
       const entity: EnemyEntity = {
         id: sp.id,
         spawn: sp,
@@ -1502,14 +1508,16 @@ export class GameEngine {
         hp: maxHp,
         maxHp,
         patrolIdx: 0,
-        fireCooldown: 1.2 + Math.random() * 1.4,
+        fireCooldown: isBoss ? 0.88 : 1.2 + Math.random() * 1.4,
         windupTimer: 0,
-        windupDuration: 0.62,
+        windupDuration: isBoss ? 0.48 : 0.62,
         recoil: 0,
         hitFlashTimer: 0,
         alerted: false,
         alive: true,
         bodyRemoved: false,
+        isBoss,
+        bossName: isBoss ? bossName : undefined,
         aimDir: new THREE.Vector3(0, 0, 1),
       };
       this.enemies.push(entity);
@@ -5490,7 +5498,7 @@ export class GameEngine {
       for (const e of this.enemies) {
         if (!e.alive) continue;
         if (e.isBoss) {
-          bossName = 'Commander Raxen';
+          bossName = e.bossName ?? 'Commander Raxen';
           bossHpRatio = Math.max(0, e.hp / e.maxHp);
         }
         const revealAll = this.overrideJamTimer > 0;
