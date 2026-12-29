@@ -187,6 +187,17 @@ function detectSoftwareGl(): boolean {
   }
 }
 
+function detectLowEndGraphics(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const cores = nav.hardwareConcurrency || 8;
+  const memory = nav.deviceMemory;
+  // Older integrated GPUs and low-memory PCs benefit from a lighter render path.
+  // Unknown memory is not treated as low-end unless the device exposes two cores or fewer.
+  return detectSoftwareGl() || (memory !== undefined
+    ? memory <= 4 || (memory <= 8 && cores <= 4)
+    : cores <= 2);
+}
+
 export class GameEngine {
   private container: HTMLElement;
   private onHudUpdate: (snap: HudSnapshot) => void;
@@ -455,7 +466,7 @@ export class GameEngine {
   }
 
   private async init(): Promise<void> {
-    this.isSoftwareGl = detectSoftwareGl();
+    this.isSoftwareGl = detectLowEndGraphics();
 
     // 1. Setup Three.js Renderer (with safe fallback if Chromium throttled/blocked the previous context)
     try {
