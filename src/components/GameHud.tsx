@@ -249,6 +249,10 @@ export function GameHud({
                 </>
               )}
             </div>
+            <div className="flex items-center gap-3 text-[10px] text-[rgba(243,240,232,0.62)] font-mono-num">
+              <span className="text-[#f6bd45]">GH₵ {hud.cash.toLocaleString()}</span>
+              <span>RESPECT {hud.respect.toLocaleString()}</span>
+            </div>
           </>
         ) : (
           <div className="font-display text-2xl font-bold leading-none tracking-wide text-[#f3f0e8]">

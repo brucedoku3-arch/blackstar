@@ -451,6 +451,8 @@ export interface HudSnapshot {
   reloading: boolean;
   reloadProgress: number;
   score: number;
+  cash: number;
+  respect: number;
   bestScore: number;
   wave: number;
   enemiesAlive: number;

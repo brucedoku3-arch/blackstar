@@ -320,6 +320,8 @@ export class GameEngine {
   private reloading = false;
   private reloadTimer = 0;
   private score = 0;
+  private cash = 2500;
+  private respect = 0;
   private bestScore = 0;
   private wave = 1;
   private kills = 0;
@@ -1347,13 +1349,17 @@ export class GameEngine {
 
   public continueSavedCampaign(): void {
     let unlockedMission = 1;
+    let savedCash = 2500;
+    let savedRespect = 0;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number };
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
         }
+        if (Number.isFinite(saved.cash)) savedCash = Math.max(0, Math.floor(saved.cash!));
+        if (Number.isFinite(saved.respect)) savedRespect = Math.max(0, Math.floor(saved.respect!));
       }
     } catch {
       unlockedMission = 1;
@@ -1367,6 +1373,8 @@ export class GameEngine {
     this.audio.unlock();
     this.audio.setPaused(false);
     this.resetRunState();
+    this.cash = savedCash;
+    this.respect = savedRespect;
     this.campaignMissionIndex = unlockedMission - 1;
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
     if (!mission || !this.playerBody) {
@@ -1715,6 +1723,8 @@ export class GameEngine {
     this.heroYaw = Math.PI;
     this.heroTurnRate = 0;
     this.score = 0;
+    this.cash = 2500;
+    this.respect = 0;
     this.kills = 0;
     this.rollKills = 0;
     this.combo = 0;
@@ -2692,10 +2702,14 @@ export class GameEngine {
           ]);
         } else if (this.missionStage === 'boss_raxen') {
           this.missionStage = 'mission_complete';
+          this.cash += 800;
+          this.respect += 3;
           try {
             localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
               unlockedMission: Math.min(CAMPAIGN_MISSIONS.length, 2),
               completed: false,
+              cash: this.cash,
+              respect: this.respect,
               savedAt: Date.now(),
             }));
           } catch {
@@ -2719,6 +2733,9 @@ export class GameEngine {
           const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
           this.missionStage = 'mission_complete';
           this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
+          const missionReward = mission?.reward ?? 650;
+          this.cash += missionReward;
+          this.respect += mission ? 4 + mission.actNumber * 2 : 5;
           try {
             const unlockedMission = this.campaignFinished
               ? CAMPAIGN_MISSIONS.length
@@ -2726,12 +2743,14 @@ export class GameEngine {
             localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
               unlockedMission,
               completed: this.campaignFinished,
+              cash: this.cash,
+              respect: this.respect,
               savedAt: Date.now(),
             }));
           } catch {
             // Campaign progress still works for the current session if storage is unavailable.
           }
-          this.score += mission?.reward ?? 650;
+          this.score += missionReward;
           if (this.score > this.bestScore) {
             this.bestScore = this.score;
             try {
@@ -3083,7 +3102,8 @@ export class GameEngine {
         this.setStatusNote('Stamina restored!', 1.3);
       } else {
         this.score += 100;
-        this.setStatusNote('Street intel (+100)', 1.3);
+        this.respect += 1;
+        this.setStatusNote('Street intel (+100) · Respect +1', 1.3);
       }
     } else {
       this.voiceBank.speakText(tree.negativeReply, 0.9, 1.08, true);
@@ -5712,6 +5732,8 @@ export class GameEngine {
       reloading: this.reloading,
       reloadProgress: this.reloading ? Math.min(1, this.reloadTimer / wpn.reloadTime) : 0,
       score: this.score,
+      cash: this.cash,
+      respect: this.respect,
       bestScore: this.bestScore,
       wave: this.wave,
       enemiesAlive: alive,

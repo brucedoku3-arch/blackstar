@@ -64,6 +64,8 @@ const INITIAL_HUD: HudSnapshot = {
   reloading: false,
   reloadProgress: 0,
   score: 0,
+  cash: 2500,
+  respect: 0,
   bestScore: 0,
   wave: 1,
   enemiesAlive: 5,
