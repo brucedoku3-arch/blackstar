@@ -6429,7 +6429,9 @@ export class GameEngine {
       !vActive && this.nearestVehicle
         ? this.nearestVehicle.kind === 'delivery'
           ? `[F] Drive ${this.nearestVehicle.handling.name} · [O] Cargo delivery`
-          : `[F] ${this.nearestVehicle.handling.isHeli || this.nearestVehicle.handling.isPlane ? 'Fly' : 'Drive'} ${this.nearestVehicle.handling.name}`
+          : this.nearestVehicle.kind === 'taxi'
+            ? `[F] Drive ${this.nearestVehicle.handling.name} · [T] Taxi fare`
+            : `[F] ${this.nearestVehicle.handling.isHeli || this.nearestVehicle.handling.isPlane ? 'Fly' : 'Drive'} ${this.nearestVehicle.handling.name}`
         : null;
 
     this.onHudUpdate({
