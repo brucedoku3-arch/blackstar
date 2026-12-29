@@ -4053,7 +4053,7 @@ export class GameEngine {
           }
         } else {
           n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(pursuitDx, pursuitDz), 10, dt);
-          n.driver?.poseStory(this.simTime + n.seed, 'alert');
+          n.driver?.poseStory(this.simTime + n.seed, 'panicked');
         }
       } else if (n.state === 'fleePanic') {
         n.stateTimer -= dt;
