@@ -220,7 +220,9 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
                   <line x1={playerX} y1={playerY} x2={targetX} y2={targetY} stroke="#f6bd45" strokeWidth="2.3" strokeDasharray="8 8" opacity="0.85" />
                   <circle cx={targetX} cy={targetY} r="17" fill="none" stroke="#f6bd45" strokeWidth="2" />
                   <path d={`M ${targetX} ${targetY - 9} L ${targetX + 8} ${targetY} L ${targetX} ${targetY + 9} L ${targetX - 8} ${targetY} Z`} fill="#f6bd45" />
-                  <text x={targetX + 14} y={targetY + 24} fill="#f6bd45" fontSize="10" fontWeight="700">NEXT MISSION</text>
+                  <text x={targetX + 14} y={targetY + 24} fill="#f6bd45" fontSize="10" fontWeight="700">
+                    {hud.missionStage === 'campaign_checkpoint' ? 'NEXT CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'EVIDENCE CASE' : 'NEXT MISSION'}
+                  </text>
                 </g>
               )}
               <g>
