@@ -420,6 +420,8 @@ export interface HudSnapshot {
   campaignMissionTitle: string;
   campaignActTitle: string;
   campaignLocation: string;
+  campaignTargetX: number | null;
+  campaignTargetZ: number | null;
   blackoutActive: boolean;
   weaponsDrawn: boolean;
   storyPrompt: string | null;
