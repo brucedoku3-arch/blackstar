@@ -175,7 +175,7 @@ export function GameHud({
   const stamPct = Math.max(0, Math.min(100, hud.stamina));
   const spread = 6 + hud.crosshairSpread;
   const hasCampaignWaypoint =
-    (hud.taxiJobActive || hud.missionStage === 'campaign_travel' ||
+    (hud.taxiJobActive || hud.courierJobActive || hud.missionStage === 'campaign_travel' ||
       hud.missionStage === 'campaign_checkpoint' ||
       hud.missionStage === 'campaign_recover') &&
     hud.campaignTargetX !== null &&
