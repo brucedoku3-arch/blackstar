@@ -386,6 +386,7 @@ export class GameEngine {
     bailVelocity: THREE.Vector3;
     bailSpeed: number;
   } | null = null;
+  private heroRideDriver: SkeletonDriver | null = null;
   private nextVehicleId = 100;
   private radioIndex = 0;
   private wantedLevel = 0;
@@ -3019,6 +3020,7 @@ export class GameEngine {
   private exitVehicle(): void {
     const v = this.activeVehicle;
     if (!v || this.vehicleInteraction) return;
+    this.heroRideDriver = null;
 
     // Pick a clear side before starting the exit animation.
     const sideDist = v.handling.halfW + 1.25;
@@ -3095,7 +3097,11 @@ export class GameEngine {
         { x: interaction.finish.x, y: interaction.finish.y, z: interaction.finish.z },
         true
       );
-      if (this.heroRig) this.heroRig.root.visible = false;
+      const isBike = vehicle.kind === 'bike' || vehicle.kind === 'bmx';
+      this.heroRideDriver = isBike && this.heroRig?.glbWrapper
+        ? createSkeletonDriver(this.heroRig.glbWrapper)
+        : null;
+      if (this.heroRig) this.heroRig.root.visible = isBike;
       this.audio.setRadioStation(this.radioIndex, false);
       this.setStatusNote(`${vehicle.handling.isHeli || vehicle.handling.isPlane ? 'Piloting' : 'Driving'} ${vehicle.handling.name}`, 1.4);
     } else {
@@ -5092,8 +5098,24 @@ export class GameEngine {
     // Sync hero rig & animations using actual velocity + GTA SA heading + distance-locked stride
     if (this.heroRig && this.playerBody) {
       const pPos = this.playerBody.translation();
-      this.heroRig.root.position.set(pPos.x, pPos.y - PLAYER_FOOT_OFFSET, pPos.z);
-      const targetRigYaw = this.phase === 'title' ? 0 : this.heroYaw;
+      const ridingBike = Boolean(
+        this.activeVehicle &&
+        !this.vehicleInteraction &&
+        (this.activeVehicle.kind === 'bike' || this.activeVehicle.kind === 'bmx')
+      );
+      if (ridingBike && this.activeVehicle) {
+        this.heroRig.root.position.set(
+          this.activeVehicle.pos.x,
+          this.activeVehicle.pos.y + 0.42,
+          this.activeVehicle.pos.z - 0.08
+        );
+        this.heroRig.root.rotation.y = this.activeVehicle.yaw;
+        this.heroRig.root.visible = true;
+      } else {
+        this.heroRig.root.position.set(pPos.x, pPos.y - PLAYER_FOOT_OFFSET, pPos.z);
+        const targetRigYaw = this.phase === 'title' ? 0 : this.heroYaw;
+        this.heroRig.root.rotation.y = dampAngle(this.heroRig.root.rotation.y, targetRigYaw, 22, rawDt);
+      }
       this.heroRig.root.rotation.y = dampAngle(this.heroRig.root.rotation.y, targetRigYaw, 22, rawDt);
 
       const hSpeed = this.phase === 'playing' ? this.actualSpeed : 0;
@@ -5155,6 +5177,7 @@ export class GameEngine {
         aiming: this.weaponsDrawn && !this.combat.activeMove && !this.combat.isBlocking && !this.combat.isSwimming && (this.isAiming || this.pointerDown || this.fireKeyHeld || this.aimingTimer > 0),
         unarmed: !this.weaponsDrawn || Boolean(this.combat.activeMove) || this.combat.isBlocking || this.combat.isSwimming || this.combat.dodgeTimer > 0,
       });
+      if (ridingBike) this.heroRideDriver?.poseRiding(this.simTime);
     }
 
     // Animate glowing Jump Pad rings
