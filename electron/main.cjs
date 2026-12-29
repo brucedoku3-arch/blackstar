@@ -6,6 +6,7 @@ const path = require('node:path');
 let mainWindow = null;
 let server = null;
 let serverRoot = null;
+const smokeTestMode = process.argv.includes('--smoke-test');
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
@@ -39,6 +40,53 @@ const MIME = {
   '.woff': 'font/woff',
   '.ico': 'image/x-icon',
 };
+
+function countFilesWithExtension(directory, extension) {
+  if (!fs.existsSync(directory)) return 0;
+  let count = 0;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) count += countFilesWithExtension(fullPath, extension);
+    else if (entry.isFile() && path.extname(entry.name).toLowerCase() === extension) count += 1;
+  }
+  return count;
+}
+
+function requestLocalAsset(port, pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ hostname: '127.0.0.1', port, path: pathname }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({
+        statusCode: response.statusCode || 0,
+        body: Buffer.concat(chunks),
+      }));
+    });
+    request.setTimeout(12000, () => request.destroy(new Error('Packaged game server timed out.')));
+    request.on('error', reject);
+  });
+}
+
+async function verifyPackagedGame(port) {
+  const index = await requestLocalAsset(port, '/');
+  if (index.statusCode !== 200) throw new Error('Packaged game did not serve its start page.');
+  const html = index.body.toString('utf8');
+  if (!html.includes('id="root"')) throw new Error('Packaged start page is missing the React game root.');
+  const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g)]
+    .map((match) => new URL(match[1], 'http://127.0.0.1:' + port).pathname);
+  const scripts = assetPaths.filter((asset) => asset.toLowerCase().endsWith('.js'));
+  if (scripts.length === 0) throw new Error('Packaged game page has no JavaScript application bundle.');
+  for (const assetPath of assetPaths) {
+    const asset = await requestLocalAsset(port, assetPath);
+    if (asset.statusCode !== 200 || asset.body.length < 256) {
+      throw new Error('Packaged game asset failed to load: ' + assetPath);
+    }
+  }
+  const modelCount = countFilesWithExtension(serverRoot, '.glb');
+  if (modelCount < 10) throw new Error('Packaged game is missing its 3D model library.');
+  console.log('[BLACKSTAR SMOKE TEST] Start page, ' + scripts.length + ' script bundle(s), ' +
+    assetPaths.length + ' web asset(s), and ' + modelCount + ' GLB model(s) verified.');
+}
 
 function startLocalGameServer() {
   serverRoot = path.join(__dirname, '..', 'dist');
@@ -124,8 +172,19 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   try {
+    if (smokeTestMode) {
+      const port = await startLocalGameServer();
+      await verifyPackagedGame(port);
+      app.quit();
+      return;
+    }
     await createWindow();
   } catch (error) {
+    if (smokeTestMode) {
+      console.error('[BLACKSTAR SMOKE TEST FAILED]', error);
+      app.exit(1);
+      return;
+    }
     dialog.showErrorBox(
       'BLACKSTAR could not start',
       error instanceof Error ? error.message : 'An unexpected startup error occurred.'

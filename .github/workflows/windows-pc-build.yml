@@ -46,6 +46,18 @@ jobs:
       - name: Package Windows installer and portable executable
         run: npm run desktop:win
 
+      - name: Smoke-test packaged Windows desktop runtime
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "release\win-unpacked\BLACKSTAR - THE LONG WAY HOME.exe"
+          if (!(Test-Path $exe)) {
+            throw "The unpacked desktop executable was not produced."
+          }
+          $process = Start-Process -FilePath $exe -ArgumentList @("--smoke-test") -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0) {
+            throw "Packaged game smoke test failed with exit code $($process.ExitCode)."
+          }
+
       - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
         with:
