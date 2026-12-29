@@ -2872,6 +2872,8 @@ export class GameEngine {
     const pPos = this.playerBody ? this.playerBody.translation() : { x: 0, y: 0, z: 0 };
     let closest: PedestrianAgent | null = null;
     let closestDist = 4.0;
+    const npcPointBlocked = (x: number, z: number): boolean =>
+      this.cityBoxes.some((box) => Math.abs(x - box.x) < box.hw + 0.42 && Math.abs(z - box.z) < box.hd + 0.42);
 
     if (this.activeNpcReplyTimer > 0) {
       this.activeNpcReplyTimer -= dt;
@@ -2951,6 +2953,26 @@ export class GameEngine {
         if (distPlayer < 5.5 && n.barkCooldown <= 0 && this.phase === 'playing') {
           n.barkCooldown = 9 + Math.random() * 8;
           this.setStatusNote(`${n.name}: "${this.voiceBank.speak('greet', 0.96 + (n.id % 4) * 0.08, 1.06)}"`, 2.0);
+        }
+      }
+
+      // Steer around building footprints instead of repeatedly pushing into a blocked waypoint.
+      const desiredSpeed = Math.hypot(moveX, moveZ);
+      if (desiredSpeed > 0.1 && npcPointBlocked(bodyPos.x + moveX * 0.42, bodyPos.z + moveZ * 0.42)) {
+        const leftX = -moveZ / desiredSpeed;
+        const leftZ = moveX / desiredSpeed;
+        const rightX = moveZ / desiredSpeed;
+        const rightZ = -moveX / desiredSpeed;
+        const leftFree = !npcPointBlocked(bodyPos.x + leftX * 1.1, bodyPos.z + leftZ * 1.1);
+        const rightFree = !npcPointBlocked(bodyPos.x + rightX * 1.1, bodyPos.z + rightZ * 1.1);
+        if (leftFree || rightFree) {
+          const chooseLeft = leftFree && (!rightFree || n.id % 2 === 0);
+          moveX = (chooseLeft ? leftX : rightX) * desiredSpeed;
+          moveZ = (chooseLeft ? leftZ : rightZ) * desiredSpeed;
+          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(moveX, moveZ), 7.5, dt);
+        } else {
+          moveX = 0;
+          moveZ = 0;
         }
       }
 
