@@ -455,7 +455,7 @@ export default function App() {
                 </text>
               </svg>
               <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
-                HOMECOMING
+                THE LONG WAY HOME
               </div>
               <div className="text-[10px] tracking-[0.32em] uppercase text-[rgba(243,240,232,0.64)] pl-1">
                 A Ghana open-world crime saga
