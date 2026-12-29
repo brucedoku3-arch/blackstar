@@ -1578,6 +1578,18 @@ export class GameEngine {
     return marker;
   }
 
+  private applyStreetRankUpgrade(previousRespect: number): void {
+    const previousRank = getStreetRank(previousRespect);
+    const currentRank = getStreetRank(this.respect);
+    if (currentRank.name === previousRank.name) return;
+    const healthGain = currentRank.healthBonus - previousRank.healthBonus;
+    this.maxHealth += healthGain;
+    this.health = Math.min(this.maxHealth, this.health + healthGain);
+    this.waveBanner = `RANK UP · ${currentRank.name.toUpperCase()}`;
+    this.waveBannerTimer = 4.0;
+    this.setStatusNote(`Street reputation increased · ${currentRank.name} · Health capacity +${healthGain}`, 4.0);
+  }
+
   private tryUseSafehouse(): boolean {
     if (!this.playerBody || this.activeVehicle) return false;
     const p = this.playerBody.translation();
@@ -1595,7 +1607,9 @@ export class GameEngine {
     this.weaponReserve = WEAPON_DEFS.map((weapon) => weapon.maxReserve);
     this.reloading = false;
     this.reloadTimer = 0;
+    const previousRespect = this.respect;
     this.respect += 2;
+    this.applyStreetRankUpgrade(previousRespect);
 
     try {
       let saved: { unlockedMission?: number; completed?: boolean; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] } = {};
@@ -3162,7 +3176,9 @@ export class GameEngine {
           this.missionStage = 'mission_complete';
           this.reclaimedTerritories.add('Accra');
           this.cash += 800;
+          const previousRespect = this.respect;
           this.respect += 3;
+          this.applyStreetRankUpgrade(previousRespect);
           try {
             localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
               unlockedMission: Math.min(CAMPAIGN_MISSIONS.length, 2),
@@ -3575,7 +3591,9 @@ export class GameEngine {
         this.setStatusNote('Stamina restored!', 1.3);
       } else {
         this.score += 100;
+        const previousRespect = this.respect;
         this.respect += 1;
+        this.applyStreetRankUpgrade(previousRespect);
         this.setStatusNote('Street intel (+100) · Respect +1', 1.3);
       }
     } else {
