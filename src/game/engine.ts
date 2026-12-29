@@ -3289,16 +3289,16 @@ export class GameEngine {
       { key: 'man_worker', name: 'Kofi', role: 'civilian', dialogueId: 'jamestown_local', path: [[-34, 106], [-10, 106]], speed: 1.24 },
       { key: 'man_formal', name: 'Nii', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[52, -26], [52, -8]], speed: 1.3 },
       // Regional residents make the new towns feel lived in when Bruce reaches them.
-      { key: 'man_worker', name: 'Kwesi (Kumasi)', role: 'vendor', dialogueId: 'makola_vendor', path: [[-650, -262], [-650, -238]], speed: 1.18 },
-      { key: 'woman_casual', name: 'Akua (Kumasi)', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[-540, -250], [-500, -250]], speed: 1.34 },
-      { key: 'man_formal', name: 'Nana Kofi (Koforidua)', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[650, -262], [650, -238]], speed: 1.22 },
-      { key: 'woman_worker', name: 'Efe (Koforidua)', role: 'vendor', dialogueId: 'makola_vendor', path: [[520, -290], [520, -270]], speed: 1.3 },
-      { key: 'man_casual', name: 'Ekow (Cape Coast)', role: 'vendor', dialogueId: 'jamestown_local', path: [[-540, 590], [-500, 590]], speed: 1.2 },
-      { key: 'woman_formal', name: 'Mansa (Cape Coast)', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[-650, 448], [-650, 472]], speed: 1.28 },
-      { key: 'man_worker', name: 'Yakubu (Tamale)', role: 'vendor', dialogueId: 'makola_vendor', path: [[140, 820], [180, 820]], speed: 1.16 },
-      { key: 'woman_casual', name: 'Zainab (Tamale)', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[30, 690], [55, 690]], speed: 1.32 },
-      { key: 'man_formal', name: 'Nii Armah (Tema)', role: 'civilian', dialogueId: 'ringroad_commuter', path: [[385, 76], [405, 76]], speed: 1.22 },
-      { key: 'woman_worker', name: 'Adwoa (Tema)', role: 'vendor', dialogueId: 'makola_vendor', path: [[255, 206], [255, 184]], speed: 1.3 },
+      { key: 'man_worker', name: 'Kwesi (Kumasi)', role: 'vendor', dialogueId: 'kumasi_market', path: [[-650, -262], [-650, -238]], speed: 1.18 },
+      { key: 'woman_casual', name: 'Akua (Kumasi)', role: 'civilian', dialogueId: 'kumasi_market', path: [[-540, -250], [-500, -250]], speed: 1.34 },
+      { key: 'man_formal', name: 'Nana Kofi (Koforidua)', role: 'civilian', dialogueId: 'koforidua_local', path: [[650, -262], [650, -238]], speed: 1.22 },
+      { key: 'woman_worker', name: 'Efe (Koforidua)', role: 'vendor', dialogueId: 'koforidua_local', path: [[520, -290], [520, -270]], speed: 1.3 },
+      { key: 'man_casual', name: 'Ekow (Cape Coast)', role: 'vendor', dialogueId: 'cape_coast_fisher', path: [[-540, 590], [-500, 590]], speed: 1.2 },
+      { key: 'woman_formal', name: 'Mansa (Cape Coast)', role: 'civilian', dialogueId: 'cape_coast_fisher', path: [[-650, 448], [-650, 472]], speed: 1.28 },
+      { key: 'man_worker', name: 'Yakubu (Tamale)', role: 'vendor', dialogueId: 'tamale_trader', path: [[140, 820], [180, 820]], speed: 1.16 },
+      { key: 'woman_casual', name: 'Zainab (Tamale)', role: 'civilian', dialogueId: 'tamale_trader', path: [[30, 690], [55, 690]], speed: 1.32 },
+      { key: 'man_formal', name: 'Nii Armah (Tema)', role: 'civilian', dialogueId: 'tema_dockworker', path: [[385, 76], [405, 76]], speed: 1.22 },
+      { key: 'woman_worker', name: 'Adwoa (Tema)', role: 'vendor', dialogueId: 'tema_dockworker', path: [[255, 206], [255, 184]], speed: 1.3 },
     ];
 
     const skinTone = this.glbRegistry.getSkinTone();
