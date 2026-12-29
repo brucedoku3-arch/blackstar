@@ -3410,26 +3410,7 @@ export class GameEngine {
       this.waveBannerTimer = 4.0;
       this.setStatusNote(`Street reputation increased · ${currentRank.name} · Health capacity +${currentRank.healthBonus - previousRank.healthBonus}`, 4.0);
     }
-    try {
-      const unlockedMission = this.campaignFinished
-        ? CAMPAIGN_MISSIONS.length
-        : Math.min(CAMPAIGN_MISSIONS.length, this.campaignMissionIndex + 2);
-      localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
-        unlockedMission,
-        completed: this.campaignFinished,
-        cash: this.cash,
-        respect: this.respect,
-        territories: Array.from(this.reclaimedTerritories),
-        heroId: this.getActiveHero().id,
-        weaponIndex: this.weaponIndex,
-        weaponAmmo: [...this.weaponAmmo],
-        weaponReserve: [...this.weaponReserve],
-        weaponSkillXp: [...this.weaponSkillXp],
-        savedAt: Date.now(),
-      }));
-    } catch {
-      // Campaign progress still works for the current session if storage is unavailable.
-    }
+    this.saveCampaignProfile();
     this.score += missionReward;
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
@@ -3534,23 +3515,7 @@ export class GameEngine {
           const previousRespect = this.respect;
           this.respect += 3;
           this.applyStreetRankUpgrade(previousRespect);
-          try {
-            localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
-              unlockedMission: Math.min(CAMPAIGN_MISSIONS.length, 2),
-              completed: false,
-              cash: this.cash,
-              respect: this.respect,
-              territories: Array.from(this.reclaimedTerritories),
-              heroId: this.getActiveHero().id,
-              weaponIndex: this.weaponIndex,
-              weaponAmmo: [...this.weaponAmmo],
-              weaponReserve: [...this.weaponReserve],
-              weaponSkillXp: [...this.weaponSkillXp],
-              savedAt: Date.now(),
-            }));
-          } catch {
-            // Keep the current session playable if browser storage is unavailable.
-          }
+          this.saveCampaignProfile();
           this.score += 1000;
           if (this.score > this.bestScore) {
             this.bestScore = this.score;
