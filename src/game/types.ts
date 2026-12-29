@@ -380,6 +380,7 @@ export type MissionStage =
   | 'blackout_ambush'
   | 'recover_drive'
   | 'boss_raxen'
+  | 'campaign_travel'
   | 'campaign_combat'
   | 'mission_complete'
   | 'endless';
