@@ -290,7 +290,7 @@ export class GameEngine {
   private driveNearby = false;
   private storyBeaconGroup: THREE.Group | null = null;
   private storyAllies: Array<{
-    id: 'agovi' | 'kweku';
+    id: 'slimboy' | 'agovi' | 'kweku';
     root: THREE.Group;
     driver: SkeletonDriver | null;
     homeX: number;
