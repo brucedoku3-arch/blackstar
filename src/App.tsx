@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, Play, RotateCcw } from 'lucide-react';
-import { GameEngine } from './game/engine';
+import type { GameEngine } from './game/engine';
 import {
   DEFAULT_MOVEMENT_CONFIG,
   type GlbSlotKey,
@@ -312,21 +312,39 @@ export default function App() {
     const mount = mountRef.current;
     if (!mount) return;
 
-    const engine = new GameEngine(mount, (snap) => {
-      setHud(snap);
-    });
-    engineRef.current = engine;
-    setSlots(engine.glbRegistry.getStatuses());
-    setSkinTone(engine.glbRegistry.getSkinTone());
+    let cancelled = false;
+    let engine: GameEngine | null = null;
+    let unsubscribeAssets: (() => void) | null = null;
 
-    const unsub = engine.glbRegistry.subscribe(() => {
-      setSlots(engine.glbRegistry.getStatuses());
-    });
+    // Keep the React shell responsive while the large 3D runtime is fetched as
+    // its own chunk. The engine still owns the renderer and simulation lifecycle.
+    void import('./game/engine')
+      .then(({ GameEngine: Engine }) => {
+        if (cancelled) return;
+        engine = new Engine(mount, (snap) => {
+          setHud(snap);
+        });
+        engineRef.current = engine;
+        setSlots(engine.glbRegistry.getStatuses());
+        setSkinTone(engine.glbRegistry.getSkinTone());
+        unsubscribeAssets = engine.glbRegistry.subscribe(() => {
+          setSlots(engine?.glbRegistry.getStatuses() ?? []);
+        });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setHud((previous) => ({
+          ...previous,
+          phase: 'title',
+          webglError: error instanceof Error ? error.message : 'The 3D game runtime could not be loaded.',
+        }));
+      });
 
     return () => {
-      unsub();
-      engine.dispose();
-      engineRef.current = null;
+      cancelled = true;
+      unsubscribeAssets?.();
+      engine?.dispose();
+      if (engineRef.current === engine) engineRef.current = null;
     };
   }, []);
 
