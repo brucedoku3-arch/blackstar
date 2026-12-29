@@ -6427,7 +6427,9 @@ export class GameEngine {
     const vActive = this.activeVehicle;
     const vehiclePrompt =
       !vActive && this.nearestVehicle
-        ? `[F] ${this.nearestVehicle.handling.isHeli || this.nearestVehicle.handling.isPlane ? 'Fly' : 'Drive'} ${this.nearestVehicle.handling.name}`
+        ? this.nearestVehicle.kind === 'delivery'
+          ? `[F] Drive ${this.nearestVehicle.handling.name} · [O] Cargo delivery`
+          : `[F] ${this.nearestVehicle.handling.isHeli || this.nearestVehicle.handling.isPlane ? 'Fly' : 'Drive'} ${this.nearestVehicle.handling.name}`
         : null;
 
     this.onHudUpdate({
