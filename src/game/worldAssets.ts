@@ -35,21 +35,21 @@ export type WorldAssetKey =
   | 'police_officer';
 
 const ASSET_URLS: Record<WorldAssetKey, string> = {
-  // Kenney Car Kit (CC0) + Sketchbook heli (MIT)
-  taxi: '/models/vehicles/taxi.glb',
-  trotro: '/models/vehicles/trotro.glb',
-  suv: '/models/vehicles/suv.glb',
-  coupe: '/models/vehicles/coupe.glb',
-  police: '/models/vehicles/police.glb',
-  delivery: '/models/vehicles/delivery.glb',
-  heli: '/models/vehicles/heli.glb',
-  // Quaternius Buildings Pack 3 (CC0)
-  bldg_balcony: '/models/city/bldg_balcony.glb',
-  bldg_wide: '/models/city/bldg_wide.glb',
-  bldg_shop: '/models/city/bldg_shop.glb',
-  bldg_3story: '/models/city/bldg_3story.glb',
-  bldg_4story: '/models/city/bldg_4story.glb',
-  bldg_6story: '/models/city/bldg_6story.glb',
+  // Realistic CC0 Mint vehicles with embedded PBR textures.
+  taxi: '/models/realistic/vehicles/taxi.glb',
+  trotro: '/models/realistic/vehicles/trotro.glb',
+  suv: '/models/realistic/vehicles/suv.glb',
+  coupe: '/models/realistic/vehicles/coupe.glb',
+  police: '/models/realistic/vehicles/police.glb',
+  delivery: '/models/realistic/vehicles/delivery.glb',
+  heli: '/models/realistic/vehicles/heli.glb',
+  // Realistic CC0 urban architecture; varied residential and commercial silhouettes.
+  bldg_balcony: '/models/realistic/city/building-residential.glb',
+  bldg_wide: '/models/realistic/city/building-modern.glb',
+  bldg_shop: '/models/realistic/city/building-apartment.glb',
+  bldg_3story: '/models/realistic/city/building-residential.glb',
+  bldg_4story: '/models/realistic/city/building-apartment.glb',
+  bldg_6story: '/models/realistic/city/building-modern.glb',
   // Quaternius Street & Nature Packs (CC0) + Kenney cone (CC0)
   streetlamp: '/models/city/streetlamp.glb',
   trafficlight: '/models/city/trafficlight.glb',
