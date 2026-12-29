@@ -2252,11 +2252,6 @@ export class GameEngine {
       this.toggleWorldMap();
       return;
     }
-    if (code === 'KeyU') {
-      this.toggleMute();
-      return;
-    }
-
     if (this.phase !== 'playing') return;
     if (this.vehicleInteraction) return;
 
