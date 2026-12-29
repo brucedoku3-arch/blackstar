@@ -456,54 +456,98 @@ export class GlbAssetRegistry {
    * the user hasn't already overridden with their own uploaded file.
    */
   public async loadBundledDefaults(): Promise<void> {
+    const realisticCharacterUrl = '/models/realistic/characters/special-forces-soldier-animated.glb';
     const defaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
-      { slot: 'hero', url: '/models/slimboy.glb', fileName: 'Slimboy (built-in)' },
-      { slot: 'agovi', url: '/models/agovi.glb', fileName: 'Agovi (built-in)' },
-      { slot: 'kweku', url: '/models/kweku.glb', fileName: 'Kweku Storm (built-in)' },
-      { slot: 'boss', url: '/models/raxen.glb', fileName: 'Commander Raxen (built-in)' },
+      { slot: 'hero', url: realisticCharacterUrl, fileName: 'Blackstar Tactical Operative (CC0)' },
+      { slot: 'agovi', url: realisticCharacterUrl, fileName: 'Agovi Tactical Operative (CC0)' },
+      { slot: 'kweku', url: realisticCharacterUrl, fileName: 'Kweku Tactical Operative (CC0)' },
+      { slot: 'boss', url: realisticCharacterUrl, fileName: 'Commander Raxen (CC0 tactical rig)' },
       { slot: 'weapon', url: '/models/weapons/carbine.glb', fileName: 'AR-1 Carbine (built-in)' },
     ];
 
+    // Reuse one parsed skeleton/animation set for all default squad roles. Each spawned
+    // character still receives its own SkeletonUtils clone and cloned materials.
+    const parsedByUrl = new Map<string, Promise<LoadedGlbEntry>>();
+    const loadEntry = (slot: GlbSlotKey, item: { url: string; fileName: string }) => {
+      let pending = parsedByUrl.get(item.url);
+      if (!pending) {
+        pending = (async () => {
+          const res = await fetch(item.url);
+          if (!res.ok) throw new Error(`Bundled asset request failed: ${item.url} (${res.status})`);
+          const buffer = await res.arrayBuffer();
+          return this.parseEntry(slot, item.fileName, buffer, null);
+        })();
+        parsedByUrl.set(item.url, pending);
+      }
+      return pending;
+    };
+
+    let realisticSquadEntry: LoadedGlbEntry | null = null;
     await Promise.all(
       defaults.map(async (item) => {
         if (this.entries.has(item.slot)) return;
         try {
-          const res = await fetch(item.url);
-          if (!res.ok) return;
-          const buffer = await res.arrayBuffer();
-          const entry = await this.parseEntry(item.slot, item.fileName, buffer, null);
+          const entry = await loadEntry(item.slot, item);
+          if (item.url === realisticCharacterUrl) realisticSquadEntry = entry;
           if (!this.entries.has(item.slot)) {
             this.entries.set(item.slot, entry);
             this.emit(item.slot);
           }
         } catch {
-          // Graceful fallback to built-in procedural rig if offline
+          // Legacy character defaults are loaded below if the realistic asset is unavailable.
         }
       })
     );
 
-    if (this.enemyEntries.length === 0) {
-      const enemyDefaults = [
-        { url: '/models/enemy_punk.glb', fileName: 'Street Enforcer (built-in)' },
-        { url: '/models/enemy_suit.glb', fileName: 'Black Crown Agent (built-in)' },
-        { url: '/models/enemy_worker.glb', fileName: 'Syndicate Heavy (built-in)' },
+    if (!realisticSquadEntry && ['hero', 'agovi', 'kweku', 'boss'].some((slot) => !this.entries.has(slot as GlbSlotKey))) {
+      const legacyDefaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
+        { slot: 'hero', url: '/models/slimboy.glb', fileName: 'Slimboy (built-in fallback)' },
+        { slot: 'agovi', url: '/models/agovi.glb', fileName: 'Agovi (built-in fallback)' },
+        { slot: 'kweku', url: '/models/kweku.glb', fileName: 'Kweku Storm (built-in fallback)' },
+        { slot: 'boss', url: '/models/raxen.glb', fileName: 'Commander Raxen (built-in fallback)' },
       ];
-      const loadedEnemies: LoadedGlbEntry[] = [];
-      for (const item of enemyDefaults) {
+      await Promise.all(legacyDefaults.map(async (item) => {
+        if (this.entries.has(item.slot)) return;
         try {
           const res = await fetch(item.url);
-          if (!res.ok) continue;
-          const buffer = await res.arrayBuffer();
-          const entry = await this.parseEntry('enemy', item.fileName, buffer, null);
-          loadedEnemies.push(entry);
+          if (!res.ok) return;
+          const entry = await this.parseEntry(item.slot, item.fileName, await res.arrayBuffer(), null);
+          if (!this.entries.has(item.slot)) {
+            this.entries.set(item.slot, entry);
+            this.emit(item.slot);
+          }
         } catch {
-          // Ignore individual fetch failure
+          // Preserve procedural fallback if the legacy model cannot load.
         }
-      }
-      if (loadedEnemies.length > 0 && this.enemyEntries.length === 0) {
-        this.enemyEntries = loadedEnemies;
-        this.entries.set('enemy', loadedEnemies[0]);
+      }));
+    }
+
+    if (this.enemyEntries.length === 0) {
+      if (realisticSquadEntry) {
+        this.enemyEntries = [realisticSquadEntry];
+        this.entries.set('enemy', realisticSquadEntry);
         this.emit('enemy');
+      } else {
+        const enemyDefaults = [
+          { url: '/models/enemy_punk.glb', fileName: 'Street Enforcer (built-in fallback)' },
+          { url: '/models/enemy_suit.glb', fileName: 'Black Crown Agent (built-in fallback)' },
+          { url: '/models/enemy_worker.glb', fileName: 'Syndicate Heavy (built-in fallback)' },
+        ];
+        const loadedEnemies: LoadedGlbEntry[] = [];
+        for (const item of enemyDefaults) {
+          try {
+            const res = await fetch(item.url);
+            if (!res.ok) continue;
+            loadedEnemies.push(await this.parseEntry('enemy', item.fileName, await res.arrayBuffer(), null));
+          } catch {
+            // Ignore an individual missing fallback.
+          }
+        }
+        if (loadedEnemies.length > 0 && this.enemyEntries.length === 0) {
+          this.enemyEntries = loadedEnemies;
+          this.entries.set('enemy', loadedEnemies[0]);
+          this.emit('enemy');
+        }
       }
     }
   }
