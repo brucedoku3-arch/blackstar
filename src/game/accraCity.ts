@@ -703,6 +703,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     { id: 'TEMA', name: 'Tema', x: 255, z: 76, tint: 0x8a8662 },
     { id: 'KOFORIDUA', name: 'Koforidua', x: 520, z: -250, tint: 0x7b8b60 },
     { id: 'CAPE_COAST', name: 'Cape Coast', x: -520, z: 460, tint: 0x9a8962 },
+    { id: 'TAKORADI', name: 'Takoradi', x: -760, z: 292, tint: 0x6f8a86 },
     { id: 'TAMALE', name: 'Tamale', x: 160, z: 690, tint: 0x9a865e },
   ] as const;
 
@@ -763,7 +764,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456]],
     [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
     [[-486, -246], [-590, -210], [-690, -156], [-760, -88]],
-    [[-486, 456], [-610, 432], [-722, 372], [-812, 292]],
+    [[-486, 456], [-610, 432], [-722, 372], [-760, 292]],
   ];
   highways.forEach((route) => {
     for (let i = 0; i < route.length - 1; i += 1) addHighwaySegment(route[i], route[i + 1]);
@@ -905,6 +906,7 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     for (const hub of regionalHubs) {
       if (Math.hypot(x - hub.x, z - hub.z) <= 155) return hub.name;
     }
+    if (Math.hypot(x + 760, z - 292) <= 155) return 'Takoradi';
     if (x < -640 && z > 180) return 'Western Coastal Road';
     if (x < -300 && z < -100) return 'Kumasi Highway';
     if (x > 300 && z < -100) return 'Eastern Corridor';
