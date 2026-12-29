@@ -6078,6 +6078,11 @@ export class GameEngine {
     if (this.missionStage === 'campaign_travel') {
       const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
       if (mission) radarBlips.push({ x: mission.spawn.x, z: mission.spawn.z, kind: 'story' });
+    } else if (this.missionStage === 'campaign_checkpoint') {
+      const checkpoint = CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex];
+      if (checkpoint) radarBlips.push({ x: checkpoint.x, z: checkpoint.z, kind: 'story' });
+    } else if (this.missionStage === 'campaign_recover') {
+      radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
     }
     for (const ally of this.storyAllies) {
       if (ally.root.visible) {
