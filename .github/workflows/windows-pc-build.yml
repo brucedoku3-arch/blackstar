@@ -40,7 +40,7 @@ jobs:
         run: bun run build
 
       - name: Install Windows packaging tools
-        run: npm install --no-save --no-package-lock electron@39.2.7 electron-builder@26.0.12
+        run: npm install --no-save --no-package-lock --legacy-peer-deps electron@39.2.7 electron-builder@26.0.12
 
       - name: Package Windows portable executable
         run: npm run desktop:win
