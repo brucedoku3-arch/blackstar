@@ -14,7 +14,8 @@ function makeMat(
     color,
     roughness,
     metalness,
-    flatShading: true,
+    // Use smooth PBR normals by default; flat shading made rounded character parts look toy-like.
+    flatShading: false,
     ...extras,
   });
 }

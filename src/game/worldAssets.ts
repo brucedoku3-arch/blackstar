@@ -86,6 +86,22 @@ export class WorldAssets {
               const m = obj as THREE.Mesh;
               m.castShadow = true;
               m.receiveShadow = true;
+              const materials = Array.isArray(m.material) ? m.material : [m.material];
+              materials.forEach((material) => {
+                const pbr = material as THREE.MeshStandardMaterial;
+                if ('envMapIntensity' in pbr) {
+                  pbr.flatShading = false;
+                  pbr.envMapIntensity = 0.85;
+                  if (Number.isFinite(pbr.roughness)) {
+                    pbr.roughness = THREE.MathUtils.clamp(pbr.roughness, 0.38, 0.94);
+                  }
+                  pbr.needsUpdate = true;
+                }
+                if (pbr.map && pbr.map.colorSpace !== THREE.SRGBColorSpace) {
+                  pbr.map.colorSpace = THREE.SRGBColorSpace;
+                  pbr.map.needsUpdate = true;
+                }
+              });
             }
           });
           root.updateMatrixWorld(true);

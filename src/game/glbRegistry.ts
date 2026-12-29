@@ -752,11 +752,17 @@ export class GlbAssetRegistry {
         mesh.receiveShadow = true;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         mats.forEach((m) => {
-          if (m && 'envMapIntensity' in m) {
-            (m as THREE.MeshStandardMaterial).envMapIntensity = 0.7;
-          }
-          // Ensure color maps render in SRGB for accurate clothing tones.
           const matAny = m as THREE.MeshStandardMaterial;
+          if (matAny && 'envMapIntensity' in matAny) {
+            // Better outdoor response: reduce the toy-like plastic sheen while retaining authored PBR maps.
+            matAny.envMapIntensity = 0.9;
+            matAny.flatShading = false;
+            if (Number.isFinite(matAny.roughness)) {
+              matAny.roughness = THREE.MathUtils.clamp(matAny.roughness, 0.42, 0.92);
+            }
+            matAny.needsUpdate = true;
+          }
+          // Ensure base-colour maps render in sRGB; data maps keep their linear colour space.
           if (matAny?.map && matAny.map.colorSpace !== THREE.SRGBColorSpace) {
             matAny.map.colorSpace = THREE.SRGBColorSpace;
             matAny.map.needsUpdate = true;
