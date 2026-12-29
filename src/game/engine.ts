@@ -2392,6 +2392,7 @@ export class GameEngine {
     this.heroRig?.applyHeroLook(this.getActiveHero());
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
+    for (const site of GHANA_TERRITORY_WAR_SITES) this.updateTerritoryWarMarker(site.territory);
     this.ownedBusinesses = new Set(savedBusinesses);
     this.businessLevels = new Map(savedBusinessLevels);
     this.businessWorldHours = savedBusinessWorldHours;
@@ -2823,6 +2824,11 @@ export class GameEngine {
     this.taxiJobLabel = '';
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
+    this.territoryWarActive = false;
+    this.territoryWarSite = null;
+    this.territoryWarWave = 0;
+    this.territoryWarTimer = 0;
+    for (const site of GHANA_TERRITORY_WAR_SITES) this.updateTerritoryWarMarker(site.territory);
     this.ownedBusinesses.clear();
     this.businessLevels.clear();
     this.businessWorldHours = 0;
@@ -3738,7 +3744,10 @@ export class GameEngine {
     if (!mission || this.missionStage === 'mission_complete') return;
 
     const reclaimedTerritory = this.resolveTerritory(mission.location);
-    if (reclaimedTerritory) this.reclaimedTerritories.add(reclaimedTerritory);
+    if (reclaimedTerritory) {
+      this.reclaimedTerritories.add(reclaimedTerritory);
+      this.updateTerritoryWarMarker(reclaimedTerritory);
+    }
     this.missionStage = 'mission_complete';
     this.campaignTimerRemaining = null;
     this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
@@ -3860,6 +3869,7 @@ export class GameEngine {
         } else if (this.missionStage === 'boss_raxen') {
           this.missionStage = 'mission_complete';
           this.reclaimedTerritories.add('Accra');
+          this.updateTerritoryWarMarker('Accra');
           this.cash += 800;
           const previousRespect = this.respect;
           this.respect += 3;
