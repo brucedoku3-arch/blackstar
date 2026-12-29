@@ -3312,6 +3312,33 @@ export class GameEngine {
           this.audio.playCrateBreak();
         }
 
+        // Pedestrians can be struck by melee attacks too: they react, flee or fall when health is exhausted.
+        for (const npc of this.npcs) {
+          const hitId = 30000 + npc.id;
+          if (npc.state === 'defeated' || this.combat.hitIdsThisSwing.has(hitId)) continue;
+          const dx = npc.root.position.x - pPos.x;
+          const dz = npc.root.position.z - pPos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > move.range || dist < 0.01) continue;
+          const dot = (dx * fwdX + dz * fwdZ) / dist;
+          if (dot < move.arcCos) continue;
+
+          this.combat.hitIdsThisSwing.add(hitId);
+          const dir = new THREE.Vector3(dx, 0.3, dz).normalize();
+          const npcBody = this.npcBodies.get(npc.id);
+          if (npcBody) {
+            npcBody.applyImpulse({
+              x: dir.x * move.knockback * 0.65,
+              y: move.triggersHeavyKnockdown ? 3.0 : 1.0,
+              z: dir.z * move.knockback * 0.65,
+            }, true);
+          }
+          this.damageNpc(npc, effDmg, dir, new THREE.Vector3(npc.root.position.x, 1.0, npc.root.position.z));
+          this.combat.hitStopTimer = Math.max(this.combat.hitStopTimer, move.hitStop * 0.65);
+          this.combat.meleeHitCount += 1;
+          this.spawnSparks(new THREE.Vector3(npc.root.position.x, 0.85, npc.root.position.z), 5, move.sparkColor, 3.2);
+        }
+
         // Melee strikes can also smash wooden crates & street props!
         for (let cIdx = 0; cIdx < this.destructibleCrates.length; cIdx++) {
           const c = this.destructibleCrates[cIdx];
