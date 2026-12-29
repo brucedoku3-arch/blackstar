@@ -628,10 +628,11 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
     poseCivilian: (time, speed) => {
       beginPose();
       setMouthOpen(0);
+      const runFactor = THREE.MathUtils.clamp((speed - 2.0) / 2.8, 0, 1);
       const walkFactor = THREE.MathUtils.clamp(speed / 1.6, 0, 1);
-      const stride = time * (5.2 + walkFactor * 1.4);
-      const swing = Math.sin(stride) * 0.48 * walkFactor;
-      const bob = Math.abs(Math.sin(stride)) * 0.032 * walkFactor;
+      const stride = time * (5.2 + walkFactor * 1.4 + runFactor * 3.2);
+      const swing = Math.sin(stride) * (0.48 + runFactor * 0.22) * walkFactor;
+      const bob = Math.abs(Math.sin(stride)) * (0.032 + runFactor * 0.035) * walkFactor;
       const breath = Math.sin(time * 2.0) * 0.014;
 
       // Subtle hip sway & natural counter-twist while walking down the street
@@ -642,8 +643,9 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
       applyDelta(head, -0.02 * walkFactor - breath * 0.5, Math.sin(time * 0.65) * 0.09, 0);
 
       // Left leg forward (-swing) while right leg pushes back (+swing)
-      const lKnee = Math.max(0.04, Math.sin(stride + 0.55)) * 0.62 * walkFactor + 0.03;
-      const rKnee = Math.max(0.04, -Math.sin(stride + 0.55)) * 0.62 * walkFactor + 0.03;
+      const kneeDrive = 0.62 + runFactor * 0.55;
+      const lKnee = Math.max(0.04, Math.sin(stride + 0.55)) * kneeDrive * walkFactor + 0.03;
+      const rKnee = Math.max(0.04, -Math.sin(stride + 0.55)) * kneeDrive * walkFactor + 0.03;
       applyDelta(lUpperLeg, -swing, 0, 0);
       applyDelta(lLowerLeg, -swing + lKnee, 0, 0);
       applyDelta(lFoot, -Math.sin(stride) * 0.16 * walkFactor, 0, 0);
@@ -652,9 +654,10 @@ export function createSkeletonDriver(wrapper: THREE.Group): SkeletonDriver | nul
       applyDelta(rFoot, Math.sin(stride) * 0.16 * walkFactor, 0, 0);
 
       // Relaxed arms hanging naturally at sides with opposite swing & gentle elbow bend
-      const lArmSwing = swing * 0.62 + breath * 1.2;
-      const rArmSwing = -swing * 0.62 - breath * 1.2;
-      const elbow = 0.16 + 0.1 * walkFactor;
+      const armDrive = 0.62 + runFactor * 0.65;
+      const lArmSwing = swing * armDrive + breath * 1.2;
+      const rArmSwing = -swing * armDrive - breath * 1.2;
+      const elbow = 0.16 + 0.1 * walkFactor + runFactor * 0.22;
       applyDelta(lUpperArm, lArmSwing, 0, -armDropZ);
       applyDelta(lLowerArm, lArmSwing - elbow - Math.max(0, -lArmSwing) * 0.25, 0, -armDropZ);
       applyDelta(rUpperArm, rArmSwing, 0, armDropZ);
