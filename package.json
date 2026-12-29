@@ -1,14 +1,16 @@
 {
-  "name": "react-example",
+  "name": "blackstar-the-long-way-home",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "desktop:win": "electron-builder --win portable --x64 --publish never"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -34,5 +36,34 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
+  },
+  "build": {
+    "appId": "com.blackstar.game",
+    "productName": "BLACKSTAR - THE LONG WAY HOME",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/main.cjs",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "BLACKSTAR-Setup-${version}-Windows-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "BLACKSTAR-Portable-${version}-Windows-${arch}.${ext}"
+    },
+    "publish": null
   }
 }

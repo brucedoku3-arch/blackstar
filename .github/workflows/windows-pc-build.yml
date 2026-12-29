@@ -1,0 +1,54 @@
+name: Blackstar Windows PC build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'electron/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/windows-pc-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-portable:
+    name: Build installable Windows game
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked game dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type-check
+        run: bun run lint
+
+      - name: Build game assets
+        run: bun run build
+
+      - name: Install Windows packaging tools
+        run: npm install --no-save --no-package-lock electron@39.2.7 electron-builder@26.0.12
+
+      - name: Package Windows portable executable
+        run: npm run desktop:win
+
+      - name: Upload playable Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLACKSTAR-Windows-PC
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
