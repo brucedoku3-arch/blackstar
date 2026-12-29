@@ -35,6 +35,8 @@ const INITIAL_HUD: HudSnapshot = {
   campaignTargetX: null,
   campaignTargetZ: null,
   mapOpen: false,
+  reclaimedTerritories: [],
+  territoryTotal: 7,
   blackoutActive: false,
   driveNearby: false,
   weaponsDrawn: false,
