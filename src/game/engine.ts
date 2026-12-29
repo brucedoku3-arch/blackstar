@@ -3390,6 +3390,8 @@ export class GameEngine {
       { kind: 'delivery', loopIdx: 5, wpIdx: 2, lerp: 0.4 },
       { kind: 'suv', loopIdx: 6, wpIdx: 0, lerp: 0.62 },
       { kind: 'taxi', loopIdx: 7, wpIdx: 2, lerp: 0.36 },
+      { kind: 'trotro', loopIdx: 8, wpIdx: 1, lerp: 0.48 },
+      { kind: 'taxi', loopIdx: 8, wpIdx: 3, lerp: 0.72 },
     ];
     for (const ts of trafficSpecs) {
       const loop = loops[ts.loopIdx % loops.length];
