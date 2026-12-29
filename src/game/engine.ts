@@ -265,6 +265,7 @@ export class GameEngine {
 
   // Combat & game state
   private phase: GamePhase = 'loading';
+  private mapOpen = false;
   private heroIndex = 0;
   private specialActiveTimer = 0;
   private specialCooldownTimer = 0;
@@ -1872,6 +1873,7 @@ export class GameEngine {
 
   public resumeGame(): void {
     if (this.phase === 'paused') {
+      this.mapOpen = false;
       this.audio.unlock();
       this.audio.setPaused(false);
       this.lastTime = performance.now();
@@ -1883,6 +1885,19 @@ export class GameEngine {
 
   public unlockPointer(): void {
     this.exitPointerLockSafe();
+  }
+
+  public toggleWorldMap(): void {
+    if (this.phase === 'title' || this.phase === 'loading' || this.phase === 'gameover') return;
+    if (this.mapOpen) {
+      this.mapOpen = false;
+      if (this.phase === 'paused') this.resumeGame();
+      else this.emitHud();
+      return;
+    }
+    this.mapOpen = true;
+    if (this.phase === 'playing') this.pauseGame();
+    else this.emitHud();
   }
 
   public pauseGame(): void {
@@ -2002,6 +2017,7 @@ export class GameEngine {
     this.overrideJamTimer = 0;
     this.campaignMissionIndex = 0;
     this.campaignFinished = false;
+    this.mapOpen = false;
     this.missionStage = 'intro_hangout';
     this.weaponsDrawn = false;
     this.blackoutDropTimer = 0;
@@ -2128,6 +2144,10 @@ export class GameEngine {
     }
 
     if (code === 'KeyM') {
+      this.toggleWorldMap();
+      return;
+    }
+    if (code === 'KeyU') {
       this.toggleMute();
       return;
     }
@@ -5945,6 +5965,7 @@ export class GameEngine {
       campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
       campaignTargetX: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null) : null,
       campaignTargetZ: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null) : null,
+      mapOpen: this.mapOpen,
       blackoutActive: this.blackoutBlend > 0.35,
       weaponsDrawn: this.weaponsDrawn,
       storyPrompt: this.storyPrompt,
