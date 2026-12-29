@@ -344,6 +344,7 @@ export class GameEngine {
   private particles: Particle[] = [];
   private sharedTracerGeo!: THREE.CylinderGeometry;
   private sharedParticleGeo!: THREE.OctahedronGeometry;
+  private sharedDustGeo = new THREE.SphereGeometry(0.11, 7, 5);
   private sharedProjGeo!: THREE.SphereGeometry;
   private sharedProjMat!: THREE.MeshBasicMaterial;
   private sunLight!: THREE.DirectionalLight;
@@ -2568,6 +2569,37 @@ export class GameEngine {
       });
     }
   }
+ 
+  private spawnDust(pos: THREE.Vector3, count: number, colorHex: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length > 90) break;
+      const sc = 0.75 + Math.random() * 1.2;
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.2 + Math.random() * 0.08,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.sharedDustGeo, mat);
+      mesh.position.copy(pos);
+      mesh.position.x += (Math.random() - 0.5) * 0.45;
+      mesh.position.z += (Math.random() - 0.5) * 0.45;
+      mesh.scale.setScalar(sc);
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * speed * 0.65,
+          0.35 + Math.random() * 0.65,
+          (Math.random() - 0.5) * speed * 0.65
+        ),
+        age: 0,
+        maxAge: 0.8 + Math.random() * 0.45,
+        gravity: 0.75,
+        scale0: sc,
+      });
+    }
+  }
 
   private spawnAccraVehicles(): void {
     // Clear any existing vehicles first
@@ -3571,11 +3603,11 @@ export class GameEngine {
         if (this.tireSoundTimer <= 0) {
           this.tireSoundTimer = 0.14;
           if (surface.type === 'asphalt' || surface.type === 'concrete') this.audio.playTireScreech();
-          this.spawnSparks(
+          this.spawnDust(
             new THREE.Vector3(v.pos.x - nFwdX * h.halfL * 0.6, 0.18, v.pos.z - nFwdZ * h.halfL * 0.6),
-            2,
+            4,
             surface.dustColor,
-            2.4
+            2.0
           );
         }
       }
@@ -4231,7 +4263,7 @@ export class GameEngine {
       if (inLen < 0.08 && this.grounded && curHSpeed > 7.4 && this.stopTimer <= 0) {
         this.stopTimer = 0.22;
         this.audio.playSkid();
-        this.spawnSparks(new THREE.Vector3(pPos.x, pPos.y - PLAYER_FOOT_OFFSET + 0.06, pPos.z), 5, footSurface.dustColor, 2.5);
+        this.spawnDust(new THREE.Vector3(pPos.x, pPos.y - PLAYER_FOOT_OFFSET + 0.06, pPos.z), 5, footSurface.dustColor, 2.5);
       }
 
       const accel = this.grounded
@@ -5066,13 +5098,18 @@ export class GameEngine {
       pt.age += pdt;
       if (pt.age >= pt.maxAge) {
         this.scene.remove(pt.mesh);
+        const particleMat = pt.mesh.material as THREE.Material;
+        if (particleMat.transparent) particleMat.dispose();
         this.particles.splice(i, 1);
       } else {
         pt.vel.y -= pt.gravity * pdt;
         pt.mesh.position.addScaledVector(pt.vel, pdt);
-        pt.mesh.rotation.x += pdt * 7;
-        pt.mesh.rotation.y += pdt * 5;
-        pt.mesh.scale.setScalar(pt.scale0 * (1 - pt.age / pt.maxAge));
+        pt.mesh.rotation.x += pdt * 2.2;
+        pt.mesh.rotation.y += pdt * 1.7;
+        const life = 1 - pt.age / pt.maxAge;
+        pt.mesh.scale.setScalar(pt.scale0 * life);
+        const particleMat = pt.mesh.material as THREE.Material;
+        if (particleMat.transparent) (particleMat as THREE.MeshBasicMaterial).opacity = 0.28 * life;
       }
     }
 
