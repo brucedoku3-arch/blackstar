@@ -37,6 +37,7 @@ const INITIAL_HUD: HudSnapshot = {
   courierJobActive: false,
   streetRaceActive: false,
   streetRacePrompt: null,
+  garagePrompt: null,
   campaignTargetX: null,
   campaignTargetZ: null,
   mapOpen: false,

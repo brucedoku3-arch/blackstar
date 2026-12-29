@@ -15,6 +15,7 @@ import {
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit } from './worldSimulation';
+import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
@@ -87,7 +88,7 @@ import {
   type VehicleKind,
   type WeaponDef,
 } from './types';
-import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
+import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity, type VehicleKind } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
@@ -305,6 +306,7 @@ export class GameEngine {
   private streetRaceCheckpointIndex = 0;
   private streetRaceTimer = 0;
   private streetRaceRecords: Record<string, number> = {};
+  private garageTuning: Partial<Record<VehicleKind, number>> = {};
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -650,6 +652,7 @@ export class GameEngine {
     this.scene.add(this.safehouseGroup);
     this.buildBusinessMarkers();
     this.buildStreetRaceMarkers();
+    this.buildGarageMarkers();
     this.campaignMarkerGroup = this.buildCampaignMarker();
     this.campaignMarkerGroup.visible = false;
     this.scene.add(this.campaignMarkerGroup);
@@ -1419,6 +1422,63 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private buildGarageMarkers(): void {
+    for (const garage of GHANA_GARAGES) {
+      const root = new THREE.Group();
+      const dark = new THREE.MeshStandardMaterial({ color: 0x17212b, roughness: 0.78, metalness: 0.22 });
+      const blue = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0xd4dbe2, metalness: 0.72, roughness: 0.34 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.85, 0.18, 24), dark);
+      base.position.y = 0.09; root.add(base);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 8, 32), blue);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.21; root.add(ring);
+      const wrench = new THREE.Group();
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.25, 8), metal);
+      handle.rotation.z = -0.48; wrench.add(handle);
+      const head = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.12, 8, 18, Math.PI * 1.35), metal);
+      head.position.set(-0.37, 0.53, 0); head.rotation.z = -0.7; wrench.add(head);
+      wrench.position.y = 1.45; root.add(wrench);
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(10,16,23,0.92)'; ctx.fillRect(0,0,512,128);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5; ctx.strokeRect(3,3,506,122);
+        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(garage.city.toUpperCase() + ' GARAGE',256,38);
+        ctx.fillStyle = '#f3f0e8'; ctx.font = 'bold 30px sans-serif'; ctx.fillText(garage.name.toUpperCase(),256,86);
+      }
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(7.5,1.9),
+        new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+      label.position.y = 3.35; root.add(label);
+      root.position.set(garage.x,0.03,garage.z); this.scene.add(root);
+    }
+  }
+
+  private tryUseGarage(): boolean {
+    const vehicle=this.activeVehicle;
+    if(!vehicle||vehicle.destroyed||!TUNABLE_VEHICLE_KINDS.includes(vehicle.kind))return false;
+    const garage=findNearbyGarage(vehicle.pos,24);
+    if(!garage){this.setStatusNote('Drive to a blue garage marker before tuning or repairing this vehicle',2.6);return true;}
+    const level=this.garageTuning[vehicle.kind]??0;
+    const upgradeCost=getGarageUpgradeCost(level);
+    if(upgradeCost!==null){
+      if(this.cash<upgradeCost){this.setStatusNote(`${garage.name} · Level ${level+1} tuning costs GH₵${upgradeCost.toLocaleString()}`,2.8);return true;}
+      this.cash-=upgradeCost;this.garageTuning[vehicle.kind]=level+1;vehicle.tuningLevel=level+1;
+      const stats=getGarageTuningStats(vehicle.tuningLevel);
+      vehicle.hp=vehicle.handling.maxHp*stats.armourMultiplier;vehicle.poppedTires=0;vehicle.engineFire=false;vehicle.destroyed=false;vehicle.smokeTimer=0;
+      this.saveCampaignProfile();this.audio.playWaveClear();this.waveBanner='GARAGE UPGRADE INSTALLED';this.waveBannerTimer=3.2;
+      this.setStatusNote(`${garage.name} · ${vehicle.handling.name} Level ${vehicle.tuningLevel} installed · Power +${Math.round((stats.powerMultiplier-1)*100)}% · Grip +${Math.round(stats.gripBonus*100)}%`,3.8);
+      this.emitHud();return true;
+    }
+    const maxHp=vehicle.handling.maxHp*getGarageTuningStats(level).armourMultiplier;
+    const repairCost=getGarageRepairCost(vehicle.hp,maxHp);
+    if(repairCost===0){this.setStatusNote(`${garage.name} · ${vehicle.handling.name} is fully tuned and undamaged`,2.6);return true;}
+    if(this.cash<repairCost){this.setStatusNote(`Repair costs GH₵${repairCost.toLocaleString()} · You need GH₵${(repairCost-this.cash).toLocaleString()} more`,2.8);return true;}
+    this.cash-=repairCost;vehicle.hp=maxHp;vehicle.poppedTires=0;vehicle.engineFire=false;vehicle.destroyed=false;vehicle.smokeTimer=0;
+    this.saveCampaignProfile();this.audio.playWaveClear();this.waveBanner='VEHICLE REPAIRED';this.waveBannerTimer=2.8;
+    this.setStatusNote(`${garage.name} · Vehicle fully repaired · GH₵${repairCost.toLocaleString()} paid`,3.2);this.emitHud();return true;
+  }
+
   private buildStreetRaceMarkers(): void {
     for (const route of GHANA_STREET_RACES) {
       const root = new THREE.Group();
@@ -2165,10 +2225,11 @@ export class GameEngine {
     let savedBusinessWorldHours = 0;
     let savedBusinessPaidThroughDay = 0;
     let savedStreetRaceRecords: Record<string, number> = {};
+    let savedGarageTuning: Partial<Record<VehicleKind, number>> = {};
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown; vehicleGarageTuning?: unknown };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -2188,6 +2249,7 @@ export class GameEngine {
         if (Number.isFinite(saved.businessWorldHours)) savedBusinessWorldHours = Math.max(0, saved.businessWorldHours!);
         if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
         savedStreetRaceRecords = sanitizeStreetRaceRecords(saved.streetRaceRecords);
+        savedGarageTuning = sanitizeGarageTuning(saved.vehicleGarageTuning);
       }
     } catch {
       unlockedMission = 1;
@@ -2218,6 +2280,7 @@ export class GameEngine {
     this.businessWorldHours = savedBusinessWorldHours;
     this.businessPaidThroughDay = Math.min(savedBusinessPaidThroughDay, Math.floor(savedBusinessWorldHours / 24));
     this.streetRaceRecords = { ...savedStreetRaceRecords };
+    this.garageTuning = { ...savedGarageTuning };
     for (const business of GHANA_BUSINESSES) this.updateBusinessMarker(business.id);
     this.campaignMissionIndex = unlockedMission - 1;
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
@@ -2504,6 +2567,7 @@ export class GameEngine {
         businessWorldHours: this.businessWorldHours,
         businessPaidThroughDay: this.businessPaidThroughDay,
         streetRaceRecords: this.streetRaceRecords,
+        vehicleGarageTuning: this.garageTuning,
         savedAt: Date.now(),
       }));
     } catch {
@@ -2889,6 +2953,10 @@ export class GameEngine {
         }
       }
       if (code === 'KeyG') {
+        if (this.activeVehicle && !this.activeVehicle.handling.isPlane && this.tryUseGarage()) {
+          this.held.add(code);
+          return;
+        }
         if (this.activeVehicle?.handling.isPlane) {
           this.activeVehicle.gearDown = !this.activeVehicle.gearDown;
           if (this.activeVehicle.gearGroup) this.activeVehicle.gearGroup.visible = this.activeVehicle.gearDown;
@@ -4273,6 +4341,8 @@ export class GameEngine {
   private enterNearestVehicle(): boolean {
     if (!this.nearestVehicle || this.nearestVehicle.destroyed || this.vehicleInteraction) return false;
     const v = this.nearestVehicle;
+    v.tuningLevel = this.garageTuning[v.kind] ?? 0;
+    v.hp = Math.min(v.hp, v.handling.maxHp * getGarageTuningStats(v.tuningLevel).armourMultiplier);
     this.isRolling = false;
     this.isVaulting = false;
     this.isCrouching = false;
@@ -4895,8 +4965,9 @@ export class GameEngine {
       const offBonus = surface.type !== 'asphalt' && surface.type !== 'concrete' && surface.type !== 'water'
         ? (h.offRoadBonus ?? 0)
         : 0;
-      const effGrip = Math.min(1.0, surface.grip + offBonus);
-      const effLatGrip = Math.min(1.0, surface.lateralGrip + offBonus);
+      const tune = getGarageTuningStats(v.tuningLevel);
+      const effGrip = Math.min(1.0, surface.grip + offBonus + tune.gripBonus);
+      const effLatGrip = Math.min(1.0, surface.lateralGrip + offBonus + tune.gripBonus);
 
       // Phase 3 Nitrous Boost (cars/motorbikes) OR BMX Bunnyhop!
       let boosting = false;
@@ -4911,8 +4982,8 @@ export class GameEngine {
       }
 
       const tirePenalty = Math.max(0.45, 1 - v.poppedTires * 0.14);
-      const maxSpd = (boosting ? h.maxSpeed * 1.32 : h.maxSpeed * Math.max(0.76, surface.speedMult + offBonus * 0.16)) * tirePenalty;
-      const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty;
+      const maxSpd = (boosting ? h.maxSpeed * 1.32 : h.maxSpeed * Math.max(0.76, surface.speedMult + offBonus * 0.16)) * tirePenalty * tune.powerMultiplier;
+      const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty * tune.powerMultiplier;
 
       if (handbrake) {
         vFwd = moveToward(vFwd, 0, h.brakeForce * 0.65 * effGrip * dt);
@@ -5056,7 +5127,7 @@ export class GameEngine {
         if (isPlayerVehicle && impactSpd > 6.5) {
           this.audio.playCarCrash(Math.min(1, impactSpd / 28));
           this.shakeIntensity = Math.max(this.shakeIntensity, Math.min(0.42, impactSpd * 0.014));
-          v.hp = Math.max(0, v.hp - impactSpd * 0.9);
+          v.hp = Math.max(0, v.hp - (impactSpd * 0.9) / getGarageTuningStats(v.tuningLevel).armourMultiplier);
           this.spawnSparks(new THREE.Vector3(v.pos.x, v.pos.y + 0.9, v.pos.z), 8, 0xfbbf24, 6.0);
         }
       }
@@ -5092,7 +5163,7 @@ export class GameEngine {
           if (Math.abs(rel) > 6 && (isPlayerVehicle || other === this.activeVehicle)) {
             this.audio.playCarCrash(Math.min(1, Math.abs(rel) / 24));
             this.shakeIntensity = Math.max(this.shakeIntensity, 0.25);
-            v.hp = Math.max(0, v.hp - Math.abs(rel) * 0.6);
+            v.hp = Math.max(0, v.hp - (Math.abs(rel) * 0.6) / getGarageTuningStats(v.tuningLevel).armourMultiplier);
             other.hp = Math.max(0, other.hp - Math.abs(rel) * 0.6);
             this.addWantedHeat(other.kind === 'police' ? 0.9 : 0.35);
           }
@@ -5369,7 +5440,7 @@ export class GameEngine {
       // Engine damage smoke & active engine fire ticking down to explosion!
       if ((v.hp < v.handling.maxHp * 0.45 || v.engineFire) && !v.destroyed) {
         if (v.engineFire) {
-          v.hp = Math.max(0, v.hp - dt * 11.5);
+          v.hp = Math.max(0, v.hp - (dt * 11.5) / getGarageTuningStats(v.tuningLevel).armourMultiplier);
           if (v.hp <= 0) this.triggerVehicleExplosion(v);
         }
         v.smokeTimer -= dt;
@@ -6672,6 +6743,7 @@ export class GameEngine {
       { x: this.safehousePos.x, z: this.safehousePos.z, kind: 'landmark' }, // Makola crew hideout
       ...GHANA_BUSINESSES.map((business) => ({ x: business.x, z: business.z, kind: 'property' as const })),
       ...GHANA_STREET_RACES.map((route) => ({ x: route.start.x, z: route.start.z, kind: 'race' as const })),
+      ...GHANA_GARAGES.map((garage) => ({ x: garage.x, z: garage.z, kind: 'garage' as const })),
     ];
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
@@ -6858,6 +6930,16 @@ export class GameEngine {
         if (!nearby) return null;
         const best = this.streetRaceRecords[nearby.route.id];
         return `[I] Enter ${nearby.route.name} · GH₵${nearby.route.entryFee.toLocaleString()} entry · GH₵${nearby.route.reward.toLocaleString()} prize${best ? ' · BEST ' + formatStreetRaceTime(best) : ' · NO RECORD'}`;
+      })(),
+      garagePrompt: (() => {
+        if (!vActive || !TUNABLE_VEHICLE_KINDS.includes(vActive.kind)) return null;
+        const garage=findNearbyGarage(vActive.pos,24);
+        if (!garage) return null;
+        const level=this.garageTuning[vActive.kind]??0;
+        const cost=getGarageUpgradeCost(level);
+        if(cost!==null)return `[G] ${garage.name} · Tune ${vActive.handling.name} to Level ${level+1} · GH₵${cost.toLocaleString()}`;
+        const repair=getGarageRepairCost(vActive.hp,vActive.handling.maxHp*getGarageTuningStats(level).armourMultiplier);
+        return repair>0?`[G] Repair ${vActive.handling.name} · GH₵${repair.toLocaleString()}`:`${garage.name} · ${vActive.handling.name} MAX TUNED`;
       })(),
       propertyPrompt: (() => {
         if (vActive) return null;
