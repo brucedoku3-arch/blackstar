@@ -174,6 +174,14 @@ export function GameHud({
   const hpPct = Math.max(0, Math.min(100, (hud.health / hud.maxHealth) * 100));
   const stamPct = Math.max(0, Math.min(100, hud.stamina));
   const spread = 6 + hud.crosshairSpread;
+  const hasCampaignWaypoint =
+    hud.missionStage === 'campaign_travel' &&
+    hud.campaignTargetX !== null &&
+    hud.campaignTargetZ !== null;
+  const waypointDx = hasCampaignWaypoint ? hud.campaignTargetX! - hud.playerX : 0;
+  const waypointDz = hasCampaignWaypoint ? hud.campaignTargetZ! - hud.playerZ : 0;
+  const waypointDistance = Math.round(Math.hypot(waypointDx, waypointDz));
+  const waypointBearing = Math.atan2(waypointDx, waypointDz) - hud.playerYaw;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -221,6 +229,23 @@ export function GameHud({
           </div>
         </div>
       ))}
+
+      {hasCampaignWaypoint && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(245,158,11,0.48)] shadow-lg">
+          <span
+            className="text-[#f6bd45] text-2xl leading-none transition-transform"
+            style={{ transform: `rotate(${waypointBearing}rad)` }}
+            aria-label="Waypoint direction"
+          >
+            ▲
+          </span>
+          <div className="flex flex-col">
+            <span className="text-[9px] uppercase tracking-[0.2em] text-[rgba(243,240,232,0.56)]">GPS · NEXT STORY</span>
+            <span className="text-xs font-bold text-[#f3f0e8]">{hud.campaignLocation}</span>
+          </div>
+          <span className="font-mono-num text-sm font-bold text-[#f6bd45]">{waypointDistance.toLocaleString()} m</span>
+        </div>
+      )}
 
       {/* Top-left compact score & wave readout (unboxed typographic cluster) */}
       <div className="fixed top-5 left-5 flex flex-col gap-1 px-3.5 py-2.5 bg-[rgba(14,20,27,0.72)] border border-[rgba(255,255,255,0.12)]">
