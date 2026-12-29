@@ -1685,7 +1685,6 @@ export class GameEngine {
     this.dialogueTimer = 0;
     this.queueDialogue([
       { speaker: 'Bruce', text: `We have unfinished business in ${mission.location}. Let’s get there.`, color: '#f6bd45', duration: 3.8 },
-      { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
     ], true);
     this.waveBanner = `RESUMING · MISSION ${String(unlockedMission).padStart(2, '0')}`;
     this.waveBannerTimer = 3;
@@ -1745,8 +1744,6 @@ export class GameEngine {
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
       { speaker: 'Bruce', text: `Next stop: ${mission.location}. Let’s move.`, color: '#f6bd45', duration: 3.8 },
-      { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.3 },
-      { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 3.4 },
     ], true);
     this.phase = 'playing';
     this.lastTime = performance.now();
