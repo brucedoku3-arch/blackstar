@@ -393,6 +393,7 @@ export class GameEngine {
   private npcs: PedestrianAgent[] = [];
   // Dynamic locked-rotation bodies give pedestrians real world/player collision instead of visual-only movement.
   private npcBodies = new Map<number, RAPIER.RigidBody>();
+  private npcMapByCollider = new Map<number, PedestrianAgent>();
   private nearestNpc: PedestrianAgent | null = null;
   private activeNpcTree: DialogueChoiceTree | null = null;
   private activeNpcReplyText: string | null = null;
@@ -1776,8 +1777,10 @@ export class GameEngine {
         if (this.npcAwaitingChoice) {
           this.respondToNpcDialogue(true);
         } else {
-          this.voiceBank.speak('positive', 1.0, 1.08);
-          this.setStatusNote('Positive', 0.9);
+          this.voiceBank.speak('protagonistTaunt', 0.92, 1.12, true);
+          const pp = this.playerBody.translation();
+          this.alertNearbyNpcs(pp.x, pp.z, 26, 'panic');
+          this.setStatusNote('You shout — nearby pedestrians react', 1.2);
         }
       }
       if (!this.activeVehicle) {
@@ -2233,6 +2236,7 @@ export class GameEngine {
 
       const hitPoint = _v3.copy(camPos).addScaledVector(shotDir, wpn.range);
       let hitEnemy: EnemyEntity | null = null;
+      let hitNpc: PedestrianAgent | null = null;
       let hitCrate: DestructibleCrate | null = null;
       let hitVehicle: VehicleEntity | null = null;
       let hitDist = wpn.range;
@@ -2256,8 +2260,12 @@ export class GameEngine {
         const foundEnemy = this.enemyMapByCollider.get(hit.collider.handle);
         if (foundEnemy && foundEnemy.alive) hitEnemy = foundEnemy;
         else {
-          const foundCrate = this.crateMapByCollider.get(hit.collider.handle);
-          if (foundCrate && !foundCrate.broken) hitCrate = foundCrate;
+          const foundNpc = this.npcMapByCollider.get(hit.collider.handle);
+          if (foundNpc && foundNpc.state !== 'defeated') hitNpc = foundNpc;
+          else {
+            const foundCrate = this.crateMapByCollider.get(hit.collider.handle);
+            if (foundCrate && !foundCrate.broken) hitCrate = foundCrate;
+          }
         }
       }
 
@@ -2279,6 +2287,7 @@ export class GameEngine {
           vehHitPos = new THREE.Vector3(cx, cy, cz);
           hitPoint.copy(vehHitPos);
           hitEnemy = null;
+          hitNpc = null;
           hitCrate = null;
           break;
         }
@@ -2313,6 +2322,9 @@ export class GameEngine {
         if (hitVehicle.hp <= 0) this.triggerVehicleExplosion(hitVehicle);
       } else if (hitEnemy) {
         this.damageEnemy(hitEnemy, effDamage, shotDir, hitPoint);
+        this.phase4Vfx.spawnDecal(hitPoint, shotDir.clone().negate(), 'flesh');
+      } else if (hitNpc) {
+        this.damageNpc(hitNpc, effDamage, shotDir, hitPoint);
         this.phase4Vfx.spawnDecal(hitPoint, shotDir.clone().negate(), 'flesh');
       } else if (hitCrate) {
         this.damageCrate(hitCrate, effDamage, hitPoint);
@@ -2373,6 +2385,38 @@ export class GameEngine {
         }
       }
     }
+  }
+
+  private damageNpc(npc: PedestrianAgent, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
+    if (npc.state === 'defeated') return;
+    npc.hp -= dmg;
+    const body = this.npcBodies.get(npc.id);
+    if (body) body.applyImpulse({ x: shotDir.x * 1.7, y: 0.45, z: shotDir.z * 1.7 }, true);
+    this.spawnSparks(hitPoint, 7, 0x9f1239, 2.8);
+    if (npc.hp > 0) {
+      const shooter = this.playerBody.translation();
+      const dx = npc.root.position.x - shooter.x;
+      const dz = npc.root.position.z - shooter.z;
+      const len = Math.max(0.01, Math.hypot(dx, dz));
+      npc.fleeDirX = dx / len;
+      npc.fleeDirZ = dz / len;
+      npc.state = 'fleePanic';
+      npc.stateTimer = 7.5;
+      return;
+    }
+
+    // Leave a visible, grounded casualty instead of letting a hit NPC keep walking.
+    npc.state = 'defeated';
+    npc.stateTimer = 999;
+    npc.root.position.y = 0.22;
+    npc.root.rotation.z = Math.PI * 0.5;
+    npc.driver = null;
+    if (body && this.world.bodies.contains(body.handle)) {
+      for (const collider of body.colliders()) this.npcMapByCollider.delete(collider.handle);
+      this.world.removeRigidBody(body);
+    }
+    this.npcBodies.delete(npc.id);
+    this.setStatusNote(`${npc.name} is down`, 1.4);
   }
 
   private damageEnemy(enemy: EnemyEntity, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
@@ -2578,6 +2622,7 @@ export class GameEngine {
       if (this.world.bodies.contains(body.handle)) this.world.removeRigidBody(body);
     }
     this.npcBodies.clear();
+    this.npcMapByCollider.clear();
     this.npcs = [];
     this.nearestNpc = null;
 
@@ -2641,9 +2686,10 @@ export class GameEngine {
         .setFriction(0.72)
         .setRestitution(0)
         .setCollisionGroups(WORLD_GROUPS);
-      this.world.createCollider(npcCollider, npcBody);
+      const npcColliderBody = this.world.createCollider(npcCollider, npcBody);
       this.npcBodies.set(npcId, npcBody);
-      this.npcs.push({
+      const npc = {
+        id: npcId,
         id: npcId,
         name: cfg.name,
         role: cfg.role,
@@ -2660,7 +2706,9 @@ export class GameEngine {
         barkCooldown: 4 + (idx % 5),
         dialogueId: cfg.dialogueId,
         hp: 30,
-      });
+      };
+      this.npcs.push(npc);
+      this.npcMapByCollider.set(npcColliderBody.handle, npc);
     });
   }
 
