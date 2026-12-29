@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRegionalRoadLoops, choosePoliceSpawnPosition } from './worldSimulation';
+import { buildRegionalRoadLoops, choosePoliceSpawnPosition, getPoliceFootPursuit } from './worldSimulation';
 
 test('regional road loops follow each hub perimeter in stable hub order', () => {
   const loops = buildRegionalRoadLoops([
@@ -58,4 +58,28 @@ test('Ghana ambient time bands follow the full 24-hour game clock', () => {
   assert.equal(getAmbientTimeBand(24), 'night');
   assert.equal(getAmbientTimeBand(30), 'night');
   assert.equal(getAmbientTimeBand(Number.NaN), 'sunset');
+});
+
+
+test('foot patrol pursuit closes toward the live target and scales with wanted level', () => {
+  const low = getPoliceFootPursuit({ x: 0, z: 0 }, { x: 30, z: 40 }, 1);
+  const high = getPoliceFootPursuit({ x: 0, z: 0 }, { x: 30, z: 40 }, 6);
+  assert.ok(low);
+  assert.ok(high);
+  assert.equal(low.distance, 50);
+  assert.equal(low.speed, 5.8 + 0.38);
+  assert.equal(high.speed, 8);
+  assert.ok(low.velocityX > 0 && low.velocityZ > 0);
+  assert.ok(Math.abs(Math.hypot(low.velocityX, low.velocityZ) - low.speed) < 1e-9);
+});
+
+test('foot patrols do not pursue without wanted heat or outside their response radius', () => {
+  assert.equal(getPoliceFootPursuit({ x: 0, z: 0 }, { x: 10, z: 0 }, 0), null);
+  assert.equal(getPoliceFootPursuit({ x: 0, z: 0 }, { x: 105, z: 0 }, 2), null);
+  assert.equal(getPoliceFootPursuit({ x: 0, z: 0 }, { x: 2, z: 0 }, 2), null);
+});
+
+test('invalid pursuit coordinates and wanted levels cannot create NaN movement', () => {
+  assert.equal(getPoliceFootPursuit({ x: Number.NaN, z: 0 }, { x: 5, z: 5 }, 2), null);
+  assert.equal(getPoliceFootPursuit({ x: 0, z: 0 }, { x: 5, z: 5 }, Number.NaN), null);
 });
