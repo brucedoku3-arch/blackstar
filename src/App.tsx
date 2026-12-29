@@ -11,7 +11,7 @@ import {
 } from './game/types';
 import { GameHud } from './components/GameHud';
 import { AssetTuningDock } from './components/AssetTuningDock';
-import { CAMPAIGN_ACTS, CAMPAIGN_CAST, CAMPAIGN_MISSIONS, CAMPAIGN_TAGLINE, CAMPAIGN_TITLE } from './game/storyCampaign';
+import { CAMPAIGN_ACTS, CAMPAIGN_CAST, CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TAGLINE, CAMPAIGN_TITLE } from './game/storyCampaign';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'loading',
@@ -133,6 +133,16 @@ export default function App() {
   const [distributeStatus, setDistributeStatus] = useState<string | null>(null);
   const [skinTone, setSkinTone] = useState<SkinTonePreset>('rich_dark');
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [hasSavedCampaign, setHasSavedCampaign] = useState(() => {
+    try {
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw) as { unlockedMission?: number };
+      return Number(saved.unlockedMission ?? 1) > 1;
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -304,7 +314,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="pointer-events-auto flex items-center gap-3">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => engineRef.current?.startGame()}
@@ -320,6 +330,15 @@ export default function App() {
               >
                 Story & Chapters
               </button>
+              {hasSavedCampaign && (
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.continueSavedCampaign()}
+                  className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f6bd45] text-sm font-semibold border border-[rgba(245,158,11,0.48)] hover:border-[#fbbf24] transition-colors cursor-pointer"
+                >
+                  Continue Saved Story
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setDockOpen((p) => !p)}

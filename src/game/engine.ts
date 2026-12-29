@@ -87,7 +87,7 @@ import {
 } from './types';
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
-import { CAMPAIGN_MISSIONS } from './storyCampaign';
+import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY } from './storyCampaign';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -1345,6 +1345,74 @@ export class GameEngine {
     });
   }
 
+  public continueSavedCampaign(): void {
+    let unlockedMission = 1;
+    try {
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { unlockedMission?: number };
+        if (Number.isFinite(saved.unlockedMission)) {
+          unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
+        }
+      }
+    } catch {
+      unlockedMission = 1;
+    }
+
+    if (unlockedMission === 1) {
+      this.startGame();
+      return;
+    }
+
+    this.audio.unlock();
+    this.audio.setPaused(false);
+    this.resetRunState();
+    this.campaignMissionIndex = unlockedMission - 1;
+    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+    if (!mission || !this.playerBody) {
+      this.campaignMissionIndex = 0;
+      this.startGame();
+      return;
+    }
+
+    this.missionStage = 'campaign_combat';
+    this.weaponsDrawn = true;
+    this.naaDedeFleeDone = true;
+    if (this.naaDedeActor) this.naaDedeActor.root.visible = false;
+    this.playerBody.setTranslation({ x: mission.spawn.x, y: 1.8, z: mission.spawn.z }, true);
+    this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.playerVel = { x: 0, y: 0, z: 0 };
+    this.health = this.maxHealth;
+    this.wantedLevel = 0;
+    this.wantedHeat = 0;
+    this.wantedCooling = false;
+    this.timeOfDay = mission.timeOfDay;
+    this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
+    this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
+    this.storyAllies.forEach((ally, i) => {
+      const side = i === 0 ? -2.8 : i === 1 ? 2.8 : 0;
+      ally.root.position.set(mission.spawn.x + side, 0.44, mission.spawn.z + (i === 2 ? 4.0 : 2.2));
+      ally.root.rotation.y = Math.PI;
+      ally.root.visible = this.getActiveHero().id !== ally.id;
+    });
+    this.spawnWave(unlockedMission + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth, mission.bossName);
+    this.dialogueQueue = [];
+    this.activeDialogue = null;
+    this.activeDialogueOnComplete = undefined;
+    this.dialogueTimer = 0;
+    this.queueDialogue([
+      { speaker: 'Bruce', text: `We’re back on the job. ${mission.title}. Let’s finish what we started.`, color: '#f6bd45', duration: 3.6 },
+      { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
+      { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.2 },
+    ], true);
+    this.waveBanner = `RESUMING · MISSION ${String(unlockedMission).padStart(2, '0')}`;
+    this.waveBannerTimer = 3;
+    this.phase = 'playing';
+    this.lastTime = performance.now();
+    this.requestLockSafe();
+    this.emitHud();
+  }
+
   public advanceCampaign(): void {
     if (this.missionStage !== 'mission_complete' || this.campaignFinished) return;
     const nextIndex = this.campaignMissionIndex + 1;
@@ -1400,7 +1468,7 @@ export class GameEngine {
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
       { speaker: 'Bruce', text: mission.briefing, color: '#f6bd45', duration: 4.3 },
-      { speaker: mission.briefingSpeaker, text: 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 2.8 },
+      { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 3.4 },
     ], true);
     this.phase = 'playing';
     this.lastTime = performance.now();
@@ -2642,6 +2710,18 @@ export class GameEngine {
           const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
           this.missionStage = 'mission_complete';
           this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
+          try {
+            const unlockedMission = this.campaignFinished
+              ? CAMPAIGN_MISSIONS.length
+              : Math.min(CAMPAIGN_MISSIONS.length, this.campaignMissionIndex + 2);
+            localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+              unlockedMission,
+              completed: this.campaignFinished,
+              savedAt: Date.now(),
+            }));
+          } catch {
+            // Campaign progress still works for the current session if storage is unavailable.
+          }
           this.score += mission?.reward ?? 650;
           if (this.score > this.bestScore) {
             this.bestScore = this.score;
