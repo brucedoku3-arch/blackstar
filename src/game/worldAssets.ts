@@ -28,7 +28,8 @@ export type WorldAssetKey =
   | 'cone'
   | 'woman_casual'
   | 'woman_formal'
-  | 'woman_worker';
+  | 'woman_worker'
+  | 'police_officer';
 
 const ASSET_URLS: Record<WorldAssetKey, string> = {
   // Kenney Car Kit (CC0) + Sketchbook heli (MIT)
@@ -61,6 +62,8 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   woman_casual: '/models/npcs/woman_casual.glb',
   woman_formal: '/models/npcs/woman_formal.glb',
   woman_worker: '/models/npcs/woman_worker.glb',
+  // Reuse the bundled rigged suit character as the base for a visible patrol officer.
+  police_officer: '/models/enemy_suit.glb',
 };
 
 interface CachedEntry {
@@ -213,6 +216,38 @@ export class WorldAssets {
 
     const wrapper = new THREE.Group();
     wrapper.add(cloned);
+
+    if (key === 'police_officer') {
+      // Give the patrol model a clear Ghanaian-police-inspired navy uniform treatment.
+      cloned.traverse((obj) => {
+        if (!(obj as THREE.Mesh).isMesh) return;
+        const mesh = obj as THREE.Mesh;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach((material) => {
+          const mat = material as THREE.MeshStandardMaterial;
+          const name = (mat.name || '').toLowerCase();
+          if (/skin|flesh|face|hair|beard|eye/.test(name)) return;
+          mat.color.set(name.includes('metal') ? 0xb69a52 : 0x172d48);
+          mat.roughness = 0.78;
+          mat.metalness = 0.04;
+          mat.needsUpdate = true;
+        });
+      });
+
+      const capMaterial = new THREE.MeshStandardMaterial({ color: 0x142840, roughness: 0.82 });
+      const badgeMaterial = new THREE.MeshStandardMaterial({ color: 0xc6a34b, metalness: 0.55, roughness: 0.38 });
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.075, 16), capMaterial);
+      cap.position.set(0, targetHeight * 0.965, 0);
+      cap.castShadow = true;
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.13), capMaterial);
+      brim.position.set(0, targetHeight * 0.947, 0.105);
+      brim.castShadow = true;
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.018), badgeMaterial);
+      badge.position.set(0.13, targetHeight * 0.735, 0.12);
+      badge.castShadow = true;
+      wrapper.add(cap, brim, badge);
+    }
+
     return wrapper;
   }
 }
