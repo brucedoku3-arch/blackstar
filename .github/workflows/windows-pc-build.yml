@@ -13,6 +13,10 @@ on:
       - 'bun.lock'
       - '.github/workflows/windows-pc-build.yml'
 
+concurrency:
+  group: blackstar-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
