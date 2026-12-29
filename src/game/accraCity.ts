@@ -906,7 +906,10 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     });
 
     // Small covered market stalls occupy the open corners of each town square.
-    for (const [sx, sz] of [[-42, -42], [42, -42], [-42, 42], [42, 42]] as Array<[number, number]>) {
+    const stallOffsets: Array<[number, number]> = [[-42, -42], [42, -42], [-42, 42], [42, 42]];
+    const landmarkStallIndex = [2, 1, 2, 2, 1, 0][hubIndex];
+    stallOffsets.forEach(([sx, sz], stallIndex) => {
+      if (stallIndex === landmarkStallIndex) return;
       const stall = new THREE.Group();
       stall.position.set(hub.x + sx, 0, hub.z + sz);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 5.2), themeRoof);
@@ -923,9 +926,10 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
         }
       }
       group.add(stall);
-    }
+    });
 
     const addThemeBox = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
+      colliders.push({ x: hub.x + x, y: y + h * 0.5, z: hub.z + z, w, h, d });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       mesh.position.set(hub.x + x, y + h * 0.5, hub.z + z);
       mesh.castShadow = true;
