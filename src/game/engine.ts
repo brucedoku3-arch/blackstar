@@ -1598,15 +1598,19 @@ export class GameEngine {
     this.respect += 2;
 
     try {
-      let saved: { unlockedMission?: number; completed?: boolean; territories?: string[] } = {};
+      let saved: { unlockedMission?: number; completed?: boolean; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] } = {};
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
-      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean; territories?: string[] };
+      if (raw) saved = JSON.parse(raw) as { unlockedMission?: number; completed?: boolean; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] };
       localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
         unlockedMission: Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, saved.unlockedMission ?? this.campaignMissionIndex + 1)),
         completed: Boolean(saved.completed || this.campaignFinished),
         cash: this.cash,
         respect: this.respect,
         territories: Array.from(this.reclaimedTerritories),
+        heroId: this.getActiveHero().id,
+        weaponIndex: this.weaponIndex,
+        weaponAmmo: [...this.weaponAmmo],
+        weaponReserve: [...this.weaponReserve],
         savedAt: Date.now(),
       }));
     } catch {
@@ -1713,10 +1717,14 @@ export class GameEngine {
     let savedCash = 2500;
     let savedRespect = 0;
     let savedTerritories: string[] = [];
+    let savedHeroId: HeroId | null = null;
+    let savedWeaponIndex: number | null = null;
+    let savedWeaponAmmo: number[] | null = null;
+    let savedWeaponReserve: number[] | null = null;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[] };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[] };
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
         }
@@ -1725,6 +1733,10 @@ export class GameEngine {
         if (Array.isArray(saved.territories)) {
           savedTerritories = saved.territories.filter((value) => CAMPAIGN_TERRITORIES.some((territory) => territory === value));
         }
+        if (HERO_DEFS.some((hero) => hero.id === saved.heroId)) savedHeroId = saved.heroId as HeroId;
+        if (Number.isInteger(saved.weaponIndex)) savedWeaponIndex = Math.max(0, Math.min(WEAPON_DEFS.length - 1, saved.weaponIndex!));
+        if (Array.isArray(saved.weaponAmmo)) savedWeaponAmmo = saved.weaponAmmo;
+        if (Array.isArray(saved.weaponReserve)) savedWeaponReserve = saved.weaponReserve;
       }
     } catch {
       unlockedMission = 1;
@@ -1738,10 +1750,15 @@ export class GameEngine {
     this.audio.unlock();
     this.audio.setPaused(false);
     this.resetRunState();
+    if (savedHeroId) this.heroIndex = HERO_DEFS.findIndex((hero) => hero.id === savedHeroId);
     this.cash = savedCash;
     this.respect = savedRespect;
     this.maxHealth = this.getActiveHero().maxHealth + getStreetRank(this.respect).healthBonus;
     this.health = this.maxHealth;
+    if (savedWeaponAmmo) this.weaponAmmo = WEAPON_DEFS.map((weapon, index) => Number.isFinite(savedWeaponAmmo?.[index]) ? Math.max(0, Math.min(weapon.magSize, Math.floor(savedWeaponAmmo![index]))) : weapon.magSize);
+    if (savedWeaponReserve) this.weaponReserve = WEAPON_DEFS.map((weapon, index) => Number.isFinite(savedWeaponReserve?.[index]) ? Math.max(0, Math.min(weapon.maxReserve, Math.floor(savedWeaponReserve![index]))) : weapon.maxReserve);
+    if (savedWeaponIndex !== null) this.weaponIndex = savedWeaponIndex;
+    this.heroRig?.applyHeroLook(this.getActiveHero());
     this.reclaimedTerritories.clear();
     savedTerritories.forEach((territory) => this.reclaimedTerritories.add(territory));
     this.campaignMissionIndex = unlockedMission - 1;
@@ -3040,6 +3057,10 @@ export class GameEngine {
         cash: this.cash,
         respect: this.respect,
         territories: Array.from(this.reclaimedTerritories),
+        heroId: this.getActiveHero().id,
+        weaponIndex: this.weaponIndex,
+        weaponAmmo: [...this.weaponAmmo],
+        weaponReserve: [...this.weaponReserve],
         savedAt: Date.now(),
       }));
     } catch {
@@ -3057,8 +3078,10 @@ export class GameEngine {
     this.health = Math.min(this.maxHealth, this.health + 25);
     this.audio.playWaveClear();
     this.exitPointerLockSafe();
-    this.waveBanner = this.campaignFinished ? 'BLACK STAR RISING · CAMPAIGN COMPLETE' : 'MISSION ' + (this.campaignMissionIndex + 1) + ' COMPLETE';
-    this.waveBannerTimer = 3.0;
+    this.waveBanner = currentRank.name !== previousRank.name
+      ? `RANK UP · ${currentRank.name.toUpperCase()}`
+      : this.campaignFinished ? 'BLACK STAR RISING · CAMPAIGN COMPLETE' : 'MISSION ' + (this.campaignMissionIndex + 1) + ' COMPLETE';
+    this.waveBannerTimer = currentRank.name !== previousRank.name ? 4.0 : 3.0;
     this.queueDialogue([{
       speaker: mission.debriefSpeaker,
       text: mission.debrief,
@@ -3147,6 +3170,10 @@ export class GameEngine {
               cash: this.cash,
               respect: this.respect,
               territories: Array.from(this.reclaimedTerritories),
+              heroId: this.getActiveHero().id,
+              weaponIndex: this.weaponIndex,
+              weaponAmmo: [...this.weaponAmmo],
+              weaponReserve: [...this.weaponReserve],
               savedAt: Date.now(),
             }));
           } catch {
