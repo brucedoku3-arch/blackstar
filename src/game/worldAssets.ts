@@ -50,7 +50,7 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   bldg_3story: '/models/realistic/city/building-residential.glb',
   bldg_4story: '/models/realistic/city/building-apartment.glb',
   bldg_6story: '/models/realistic/city/building-modern.glb',
-  // Quaternius Street & Nature Packs (CC0) + Kenney cone (CC0)
+  // Realistic CC0 street furniture, tropical foliage and roadside props.
   streetlamp: '/models/realistic/city/streetlight.glb',
   trafficlight: '/models/realistic/city/trafficlight.glb',
   sign_stop: '/models/realistic/city/stop-sign.glb',
