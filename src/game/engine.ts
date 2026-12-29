@@ -1440,8 +1440,8 @@ export class GameEngine {
     if (value.includes('tema')) return 'Tema Corridor';
     if (value.includes('koforidua') || value.includes('eastern corridor')) return 'Eastern Region';
     if (value.includes('kumasi') || value.includes('ashanti') || value.includes('manhyia')) return 'Ashanti Region';
-    if (value.includes('cape coast') || value.includes('elmina')) return 'Central Coast';
     if (value.includes('takoradi') || value.includes('western')) return 'Western Coast';
+    if (value.includes('cape coast') || value.includes('elmina')) return 'Central Coast';
     if (value.includes('tamale') || value.includes('northern')) return 'Northern Region';
     if (value.includes('accra') || value.includes('makola') || value.includes('jamestown') || value.includes('osu') || value.includes('adabraka') || value.includes('ridge')) {
       return 'Accra';
