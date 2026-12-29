@@ -35,7 +35,8 @@ export function chooseTaxiFareDestination(
   if (candidates.length === 0) return null;
 
   const poolSize = Math.min(3, candidates.length);
-  const roll = Number.isFinite(random()) ? Math.max(0, Math.min(0.999999, random())) : 0;
+  const sampledRoll = random();
+  const roll = Number.isFinite(sampledRoll) ? Math.max(0, Math.min(0.999999, sampledRoll)) : 0;
   return candidates[Math.floor(roll * poolSize)];
 }
 
