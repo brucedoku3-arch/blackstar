@@ -2635,7 +2635,6 @@ export class GameEngine {
     this.streetRaceRoute = null;
     this.streetRaceCheckpointIndex = 0;
     this.streetRaceTimer = 0;
-    this.streetRaceRecords = {};
     this.taxiJobTimer = 0;
     this.courierJobActive = false;
     this.courierJobTimer = 0;
