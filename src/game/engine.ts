@@ -272,6 +272,7 @@ export class GameEngine {
   private overrideJamTimer = 0;
   private missionStage: MissionStage = 'intro_hangout';
   private campaignMissionIndex = 0;
+  private campaignCheckpointIndex = 0;
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -1214,7 +1215,9 @@ export class GameEngine {
   private updateCampaignTravelAndCrew(dt: number): void {
     if (this.phase !== 'playing' || !this.playerBody) return;
     const travelling = this.missionStage === 'campaign_travel';
-    const inCampaign = travelling || this.missionStage === 'campaign_combat';
+    const checkpointRun = this.missionStage === 'campaign_checkpoint';
+    const recovering = this.missionStage === 'campaign_recover';
+    const inCampaign = travelling || checkpointRun || recovering || this.missionStage === 'campaign_combat';
     if (!inCampaign) return;
 
     const p = this.playerBody.translation();
@@ -1269,13 +1272,56 @@ export class GameEngine {
       ally.root.position.y = 0.44;
     });
 
+    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+    if (!mission) return;
+
+    if (checkpointRun) {
+      const checkpoint = mission.route?.[this.campaignCheckpointIndex];
+      if (!checkpoint) {
+        this.completeCampaignMission();
+        return;
+      }
+      if (this.campaignMarkerGroup) {
+        this.campaignMarkerGroup.visible = true;
+        this.campaignMarkerGroup.position.set(checkpoint.x, 0, checkpoint.z);
+        this.campaignMarkerGroup.rotation.y += dt * 0.9;
+      }
+      const distance = Math.hypot(p.x - checkpoint.x, p.z - checkpoint.z);
+      this.storyPrompt = distance < 42
+        ? 'Checkpoint ' + (this.campaignCheckpointIndex + 1) + '/' + mission.route!.length + ' · Drive through the gold marker'
+        : null;
+      if (distance < 16) {
+        this.campaignCheckpointIndex += 1;
+        this.audio.playWaveClear();
+        if (this.campaignCheckpointIndex >= mission.route!.length) {
+          this.completeCampaignMission();
+        } else {
+          const next = mission.route![this.campaignCheckpointIndex];
+          if (this.campaignMarkerGroup) this.campaignMarkerGroup.position.set(next.x, 0, next.z);
+          this.waveBanner = 'CHECKPOINT ' + this.campaignCheckpointIndex + '/' + mission.route!.length;
+          this.waveBannerTimer = 1.6;
+          this.emitHud();
+        }
+      }
+      return;
+    }
+
+    if (recovering) {
+      if (this.campaignMarkerGroup) {
+        this.campaignMarkerGroup.visible = true;
+        this.campaignMarkerGroup.position.set(this.flashDrivePos.x, 0, this.flashDrivePos.z);
+        this.campaignMarkerGroup.rotation.y += dt * 0.7;
+      }
+      const distance = Math.hypot(p.x - this.flashDrivePos.x, p.z - this.flashDrivePos.z);
+      this.storyPrompt = distance < 34 ? 'Press [Tab] to recover the evidence case' : null;
+      return;
+    }
+
     if (!travelling) {
       if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
       return;
     }
 
-    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
-    if (!mission) return;
     if (this.campaignMarkerGroup) {
       this.campaignMarkerGroup.visible = true;
       this.campaignMarkerGroup.position.set(mission.spawn.x, 0, mission.spawn.z);
@@ -1283,7 +1329,7 @@ export class GameEngine {
     }
 
     const distance = Math.hypot(p.x - mission.spawn.x, p.z - mission.spawn.z);
-    this.storyPrompt = distance < 36 ? `Approach the gold marker to start: ${mission.title}` : null;
+    this.storyPrompt = distance < 36 ? 'Approach the gold marker to start: ' + mission.title : null;
     if (distance < 17) this.beginCurrentCampaignMission();
   }
 
@@ -1292,16 +1338,38 @@ export class GameEngine {
     const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
     if (!mission) return;
 
-    this.missionStage = 'campaign_combat';
-    this.weaponsDrawn = true;
     this.storyPrompt = null;
-    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
     this.wantedLevel = 0;
     this.wantedHeat = 0;
     this.wantedCooling = false;
     this.timeOfDay = mission.timeOfDay;
     this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
     this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
+    this.campaignCheckpointIndex = 0;
+    this.waveBanner = 'MISSION ' + String(mission.number).padStart(2, '0') + ' · ' + mission.title.toUpperCase();
+    this.waveBannerTimer = 3.5;
+
+    if (mission.missionType === 'checkpoint_run') {
+      this.missionStage = 'campaign_checkpoint';
+      this.weaponsDrawn = false;
+      const firstCheckpoint = mission.route?.[0];
+      if (firstCheckpoint && this.campaignMarkerGroup) {
+        this.campaignMarkerGroup.visible = true;
+        this.campaignMarkerGroup.position.set(firstCheckpoint.x, 0, firstCheckpoint.z);
+      }
+      this.queueDialogue([
+        { speaker: 'Bruce', text: 'We made it to ' + mission.location + '. Keep the vehicle moving.', color: '#f6bd45', duration: 3.4 },
+        { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
+        { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.1 },
+      ], true);
+      this.requestLockSafe();
+      this.emitHud();
+      return;
+    }
+
+    this.missionStage = 'campaign_combat';
+    this.weaponsDrawn = true;
+    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
     this.spawnWave(
       this.campaignMissionIndex + 1,
       true,
@@ -1310,10 +1378,8 @@ export class GameEngine {
       mission.enemyHealth,
       mission.bossName
     );
-    this.waveBanner = `MISSION ${String(mission.number).padStart(2, '0')} · ${mission.title.toUpperCase()}`;
-    this.waveBannerTimer = 3.5;
     this.queueDialogue([
-      { speaker: 'Bruce', text: `We made it to ${mission.location}. Let’s finish this.`, color: '#f6bd45', duration: 3.4 },
+      { speaker: 'Bruce', text: 'We made it to ' + mission.location + '. Let’s finish this.', color: '#f6bd45', duration: 3.4 },
       { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
       { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.1 },
     ], true);
@@ -1395,6 +1461,10 @@ export class GameEngine {
         return 'Defeat Commander Raxen';
       case 'campaign_travel':
         return `Travel to ${CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'the next story marker'} · Follow the gold beam`;
+      case 'campaign_checkpoint':
+        return 'Road run · Reach checkpoint ' + (this.campaignCheckpointIndex + 1);
+      case 'campaign_recover':
+        return 'Recover the evidence case [Tab]';
       case 'campaign_combat':
         return CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.objective ?? 'Secure the district';
       case 'mission_complete':
@@ -1546,13 +1616,22 @@ export class GameEngine {
   }
 
   private tryPickupFlashDrive(): boolean {
-    if (!this.flashDriveActive || this.missionStage !== 'recover_drive' || !this.playerBody) return false;
+    const openingDrive = this.missionStage === 'recover_drive';
+    const campaignRecovery = this.missionStage === 'campaign_recover';
+    if (!this.flashDriveActive || (!openingDrive && !campaignRecovery) || !this.playerBody) return false;
     const p = this.playerBody.translation();
     const dist = Math.hypot(p.x - this.flashDrivePos.x, p.z - this.flashDrivePos.z);
     if (dist > 3.2) return false;
 
     this.flashDriveActive = false;
     if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
+    if (campaignRecovery) {
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.score += 500;
+      this.audio.playWaveClear();
+      this.completeCampaignMission();
+      return true;
+    }
     this.missionStage = 'boss_raxen';
     this.health = Math.min(this.maxHealth, this.health + 35);
     this.score += 400;
@@ -1701,6 +1780,7 @@ export class GameEngine {
     if (!mission || !this.playerBody) return;
 
     this.campaignMissionIndex = nextIndex;
+    this.campaignCheckpointIndex = 0;
     this.missionStage = 'campaign_travel';
     this.weaponsDrawn = false;
     this.storyPrompt = null;
@@ -2035,6 +2115,7 @@ export class GameEngine {
     this.specialCooldownTimer = 0;
     this.overrideJamTimer = 0;
     this.campaignMissionIndex = 0;
+    this.campaignCheckpointIndex = 0;
     this.campaignFinished = false;
     this.reclaimedTerritories.clear();
     this.mapOpen = false;
@@ -2922,6 +3003,60 @@ export class GameEngine {
     this.setStatusNote(`${npc.name} is down`, 1.4);
   }
 
+  private completeCampaignMission(): void {
+    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+    if (!mission || this.missionStage === 'mission_complete') return;
+
+    const reclaimedTerritory = this.resolveTerritory(mission.location);
+    if (reclaimedTerritory) this.reclaimedTerritories.add(reclaimedTerritory);
+    this.missionStage = 'mission_complete';
+    this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
+    this.flashDriveActive = false;
+    this.storyPrompt = null;
+    if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
+    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+
+    const missionReward = mission.reward;
+    this.cash += missionReward;
+    this.respect += 4 + mission.actNumber * 2;
+    try {
+      const unlockedMission = this.campaignFinished
+        ? CAMPAIGN_MISSIONS.length
+        : Math.min(CAMPAIGN_MISSIONS.length, this.campaignMissionIndex + 2);
+      localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
+        unlockedMission,
+        completed: this.campaignFinished,
+        cash: this.cash,
+        respect: this.respect,
+        territories: Array.from(this.reclaimedTerritories),
+        savedAt: Date.now(),
+      }));
+    } catch {
+      // Campaign progress still works for the current session if storage is unavailable.
+    }
+    this.score += missionReward;
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      try {
+        localStorage.setItem('kestrel_best_score', String(this.bestScore));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    this.health = Math.min(this.maxHealth, this.health + 25);
+    this.audio.playWaveClear();
+    this.exitPointerLockSafe();
+    this.waveBanner = this.campaignFinished ? 'BLACK STAR RISING · CAMPAIGN COMPLETE' : 'MISSION ' + (this.campaignMissionIndex + 1) + ' COMPLETE';
+    this.waveBannerTimer = 3.0;
+    this.queueDialogue([{
+      speaker: mission.debriefSpeaker,
+      text: mission.debrief,
+      color: mission.debriefSpeaker === 'Bruce' ? '#f6bd45' : '#f59e0b',
+      duration: 4.2,
+    }]);
+    this.emitHud();
+  }
+
   private damageEnemy(enemy: EnemyEntity, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.09;
@@ -3022,44 +3157,29 @@ export class GameEngine {
           ]);
         } else if (this.missionStage === 'campaign_combat') {
           const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
-          const reclaimedTerritory = this.resolveTerritory(mission?.location);
-          if (reclaimedTerritory) this.reclaimedTerritories.add(reclaimedTerritory);
-          this.missionStage = 'mission_complete';
-          this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
-          const missionReward = mission?.reward ?? 650;
-          this.cash += missionReward;
-          this.respect += mission ? 4 + mission.actNumber * 2 : 5;
-          try {
-            const unlockedMission = this.campaignFinished
-              ? CAMPAIGN_MISSIONS.length
-              : Math.min(CAMPAIGN_MISSIONS.length, this.campaignMissionIndex + 2);
-            localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
-              unlockedMission,
-              completed: this.campaignFinished,
-              cash: this.cash,
-              respect: this.respect,
-              territories: Array.from(this.reclaimedTerritories),
-              savedAt: Date.now(),
-            }));
-          } catch {
-            // Campaign progress still works for the current session if storage is unavailable.
-          }
-          this.score += missionReward;
-          if (this.score > this.bestScore) {
-            this.bestScore = this.score;
-            try {
-              localStorage.setItem('kestrel_best_score', String(this.bestScore));
-            } catch {
-              // ignore storage errors
+          if (mission?.missionType === 'recovery') {
+            this.missionStage = 'campaign_recover';
+            this.flashDriveActive = true;
+            this.flashDrivePos.set(mission.spawn.x + 4.5, 0.55, mission.spawn.z + 2.5);
+            if (this.flashDriveGroup) {
+              this.flashDriveGroup.position.copy(this.flashDrivePos);
+              this.flashDriveGroup.visible = true;
             }
-          }
-          this.health = Math.min(this.maxHealth, this.health + 25);
-          this.audio.playWaveClear();
-          this.exitPointerLockSafe();
-          this.waveBanner = this.campaignFinished ? 'BLACK STAR RISING · CAMPAIGN COMPLETE' : `MISSION ${this.campaignMissionIndex + 1} COMPLETE`;
-          this.waveBannerTimer = 3.0;
-          if (mission) {
-            this.queueDialogue([{ speaker: mission.debriefSpeaker, text: mission.debrief, color: mission.debriefSpeaker === 'Bruce' ? '#f6bd45' : '#f59e0b', duration: 4.2 }]);
+            if (this.campaignMarkerGroup) {
+              this.campaignMarkerGroup.position.set(this.flashDrivePos.x, 0, this.flashDrivePos.z);
+              this.campaignMarkerGroup.visible = true;
+            }
+            this.waveBanner = 'RECOVER THE EVIDENCE';
+            this.waveBannerTimer = 2.5;
+            this.audio.playWaveClear();
+            this.queueDialogue([{
+              speaker: mission.briefingSpeaker,
+              text: 'The guards are down. The evidence case is marked nearby. Bring it back.',
+              color: '#f59e0b',
+              duration: 3.8,
+            }]);
+          } else {
+            this.completeCampaignMission();
           }
         } else if (this.missionStage === 'endless') {
           this.waveClearDelay = 1.85;
@@ -6004,8 +6124,16 @@ export class GameEngine {
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
       campaignLocation: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
-      campaignTargetX: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null) : null,
-      campaignTargetZ: this.missionStage === 'campaign_travel' ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null) : null,
+      campaignTargetX: this.missionStage === 'campaign_travel'
+        ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null)
+        : this.missionStage === 'campaign_checkpoint'
+          ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.x ?? null)
+          : this.missionStage === 'campaign_recover' ? this.flashDrivePos.x : null,
+      campaignTargetZ: this.missionStage === 'campaign_travel'
+        ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null)
+        : this.missionStage === 'campaign_checkpoint'
+          ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.z ?? null)
+          : this.missionStage === 'campaign_recover' ? this.flashDrivePos.z : null,
       mapOpen: this.mapOpen,
       reclaimedTerritories: Array.from(this.reclaimedTerritories),
       territoryTotal: CAMPAIGN_TERRITORIES.length,
