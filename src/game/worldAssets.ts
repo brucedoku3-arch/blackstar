@@ -85,10 +85,19 @@ export class WorldAssets {
   public async loadAll(): Promise<void> {
     if (this.loadingPromise) return this.loadingPromise;
     const keys = Object.keys(ASSET_URLS) as WorldAssetKey[];
+    // Several NPC roles intentionally share the same high-detail base model. Load each
+    // unique GLB once so the shared PBR textures do not get duplicated in memory.
+    const keysByUrl = new Map<string, WorldAssetKey[]>();
+    keys.forEach((key) => {
+      const url = ASSET_URLS[key];
+      const aliases = keysByUrl.get(url) ?? [];
+      aliases.push(key);
+      keysByUrl.set(url, aliases);
+    });
     this.loadingPromise = Promise.all(
-      keys.map(async (key) => {
+      [...keysByUrl.entries()].map(async ([url, aliases]) => {
         try {
-          const gltf = await this.loader.loadAsync(ASSET_URLS[key]);
+          const gltf = await this.loader.loadAsync(url);
           const root = gltf.scene;
           root.traverse((obj) => {
             if ((obj as THREE.Mesh).isMesh) {
@@ -116,9 +125,9 @@ export class WorldAssets {
           root.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(root);
           const size = box.getSize(new THREE.Vector3());
-          this.cache.set(key, { scene: root, size });
+          aliases.forEach((key) => this.cache.set(key, { scene: root, size }));
         } catch (err) {
-          console.warn(`WorldAsset failed to load: ${key}`, err);
+          console.warn(`WorldAsset failed to load: ${url} (NPC roles: ${aliases.join(', ')})`, err);
         }
       })
     ).then(() => {});
