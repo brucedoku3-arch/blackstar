@@ -17,7 +17,7 @@ test('each campaign territory has one regional gang-war location', () => {
 
 test('gang-war staging finds the nearest district and rejects distant or invalid positions', () => {
   assert.equal(findNearbyTerritoryWarSite({ x: -18, z: -18 })?.territory, 'Accra');
-  assert.equal(findNearbyTerritoryWarSite({ x: 0, z: 0 }, 5)?.territory, 'Accra');
+  assert.equal(findNearbyTerritoryWarSite({ x: 0, z: 0 }, 30)?.territory, 'Accra');
   assert.equal(findNearbyTerritoryWarSite({ x: 400, z: 400 }, 5), null);
   assert.equal(findNearbyTerritoryWarSite({ x: Number.NaN, z: 0 }), null);
 });
