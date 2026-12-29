@@ -1,0 +1,324 @@
+import type * as THREE from 'three';
+import type { SkeletonDriver } from './models';
+
+export type NpcState = 'wander' | 'idleChat' | 'fleePanic' | 'fightBack' | 'cower' | 'defeated';
+export type NpcRole = 'civilian' | 'vendor' | 'gang' | 'cop';
+
+export interface PedestrianAgent {
+  id: number;
+  name: string;
+  role: NpcRole;
+  root: THREE.Group;
+  driver: SkeletonDriver | null;
+  path: Array<[number, number]>;
+  wpIdx: number;
+  speed: number;
+  seed: number;
+  state: NpcState;
+  stateTimer: number;
+  fleeDirX: number;
+  fleeDirZ: number;
+  barkCooldown: number;
+  dialogueId: string;
+  hp: number;
+}
+
+export interface DialogueChoiceTree {
+  id: string;
+  speaker: string;
+  color: string;
+  prompt: string;
+  positiveReply: string;
+  negativeReply: string;
+  positiveReward?: 'stamina' | 'health' | 'intel';
+  negativeEffect?: 'wanted' | 'scare';
+}
+
+export const DIALOGUE_TREES: Record<string, DialogueChoiceTree> = {
+  makola_vendor: {
+    id: 'makola_vendor',
+    speaker: 'Makola Trader',
+    color: '#fbbf24',
+    prompt: 'Chale, Black Crown shut down the whole market grid. You got their flash drive yet?',
+    positiveReply: 'Bless you! Stay sharp near the south gate—I heard choppers above North Ridge.',
+    negativeReply: 'Eh, watch your tone! Go ask the guards yourself then.',
+    positiveReward: 'health',
+  },
+  jamestown_local: {
+    id: 'jamestown_local',
+    speaker: 'Jamestown Fisher',
+    color: '#38bdf8',
+    prompt: 'Big tide coming off the Atlantic. Need a tip about the harbor?',
+    positiveReply: 'Someone left a light plane fueled up on Jamestown Coastal Blvd. Keys still inside.',
+    negativeReply: 'Fine by me. Just do not sink your taxi into my nets!',
+    positiveReward: 'stamina',
+  },
+  ringroad_commuter: {
+    id: 'ringroad_commuter',
+    speaker: 'Accra Commuter',
+    color: '#e2e8f0',
+    prompt: 'Traffic is wild today. Did you hear those explosions down by Independence Ave?',
+    positiveReply: 'Good looking out, boss. Keep the streets safe out there.',
+    negativeReply: 'Hey! Mind yourself—I am calling the patrol if you start trouble!',
+    positiveReward: 'intel',
+    negativeEffect: 'wanted',
+  },
+  gang_scout: {
+    id: 'gang_scout',
+    speaker: 'Street Lookout',
+    color: '#f97316',
+    prompt: 'You got nerve walking this block during dumsor. Friend or foe?',
+    positiveReply: 'Respect. There is extra RPG and Sniper gear stashed around the inner corners.',
+    negativeReply: 'Wrong answer! Everybody run!',
+    positiveReward: 'intel',
+    negativeEffect: 'scare',
+  },
+};
+
+export interface WantedTierSpec {
+  stars: number;
+  label: string;
+  maxChasers: number;
+  spawnInterval: number;
+  chaseSpeed: number;
+  vehicleKind: 'police' | 'suv';
+}
+
+export const WANTED_TIERS: WantedTierSpec[] = [
+  { stars: 1, label: 'Local Patrol', maxChasers: 1, spawnInterval: 6.0, chaseSpeed: 15, vehicleKind: 'police' },
+  { stars: 2, label: 'Active Pursuit', maxChasers: 2, spawnInterval: 5.0, chaseSpeed: 18, vehicleKind: 'police' },
+  { stars: 3, label: 'Tactical Response', maxChasers: 3, spawnInterval: 4.2, chaseSpeed: 21, vehicleKind: 'police' },
+  { stars: 4, label: 'Black Crown SUVs', maxChasers: 4, spawnInterval: 3.6, chaseSpeed: 23.5, vehicleKind: 'suv' },
+  { stars: 5, label: 'City Lockdown', maxChasers: 5, spawnInterval: 3.0, chaseSpeed: 26, vehicleKind: 'suv' },
+  { stars: 6, label: 'Full Crackdown', maxChasers: 6, spawnInterval: 2.4, chaseSpeed: 28.5, vehicleKind: 'police' },
+];
+
+export type VoiceBarkKind =
+  | 'greet'
+  | 'bump'
+  | 'panic'
+  | 'carjack'
+  | 'policeDispatch'
+  | 'megaphoneWarning'
+  | 'protagonistCarjack'
+  | 'protagonistTaunt'
+  | 'protagonistHurt'
+  | 'positive'
+  | 'negative';
+
+const BARK_LINES: Record<VoiceBarkKind, string[]> = {
+  greet: ['Hey chale!', 'Easy boss.', 'Safe travels!', 'Stay cool out there.'],
+  bump: ['Hey! Watch where you are walking!', 'Excuse you!', 'Slow down, man!'],
+  panic: ['Run! Shots fired!', 'Get down!', 'Ah! Call the police!', 'Move! Move! Move!'],
+  carjack: ['Hey! That is my ride!', 'Stop! Thief!', 'Get out of my taxi!'],
+  policeDispatch: [
+    'All units, suspect fleeing near Makola.',
+    'Dispatch to patrol, intercept the vehicle.',
+    'Code three pursuit authorized.',
+  ],
+  megaphoneWarning: [
+    'Police! Pull over the vehicle immediately!',
+    'Drop your weapon and get on the ground!',
+    'Step out of the vehicle with hands visible!',
+  ],
+  protagonistCarjack: [
+    'Sorry friend, I need this ride!',
+    'Out the car, keep it moving!',
+    'Emergency borrow—nothing personal.',
+  ],
+  protagonistTaunt: [
+    'Wrong block tonight!',
+    'Stay down!',
+    'Black Crown ends right here.',
+  ],
+  protagonistHurt: [
+    'Ah! Watch it!',
+    'Ugh, taking fire!',
+    'That grazed me!',
+  ],
+  positive: ['Appreciate you, boss!', 'Good looks!', 'Much respect.'],
+  negative: ['Watch it!', 'Forget you then!', 'Keep moving!'],
+};
+
+export type ScannerCrimeKind = 'shots' | 'carjack' | 'explosion' | 'pursuit';
+
+const SCANNER_INTROS = [
+  'Attention all units.',
+  'Dispatch to patrol, code three.',
+  'All available cars respond.',
+];
+
+const SCANNER_CRIMES: Record<ScannerCrimeKind, string[]> = {
+  shots: ['We have a 10-31, shots fired.', 'Armed suspect firing on civilians.'],
+  carjack: ['Reported grand theft auto in progress.', 'Vehicle hijacking reported.'],
+  explosion: ['Multiple explosions reported.', 'Heavy blast detected.'],
+  pursuit: ['Suspect evading arrest at high speed.', 'High-speed pursuit authorized.'],
+};
+
+export type VoiceFallbackFn = (text: string, pitch: number, isRadio: boolean) => void;
+export type VoiceDuckFn = (active: boolean) => void;
+
+function pickEnglishVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices?.() ?? [];
+  if (voices.length === 0) return null;
+  return (
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-gh')) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-gb')) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+    voices[0]
+  );
+}
+
+function speakWithFallback(
+  text: string,
+  pitch: number,
+  rate: number,
+  isRadio: boolean,
+  fallback: VoiceFallbackFn | null,
+  onDuck: VoiceDuckFn | null
+): void {
+  onDuck?.(true);
+  let duckCleared = false;
+  const clearDuck = () => {
+    if (duckCleared) return;
+    duckCleared = true;
+    onDuck?.(false);
+  };
+
+  let fallbackFired = false;
+  const fireFallback = () => {
+    if (fallbackFired) return;
+    fallbackFired = true;
+    fallback?.(text, pitch, isRadio);
+    const estMs = Math.min(3600, Math.max(900, text.split(/\s+/).length * 240));
+    window.setTimeout(clearDuck, estMs);
+  };
+
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      fireFallback();
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (synth.paused) {
+      synth.resume();
+    }
+    const voices = synth.getVoices?.() ?? [];
+    if (voices.length === 0 && fallback) {
+      // Many sandboxed browsers/iframes report zero voices; fire fallback immediately
+      fireFallback();
+      return;
+    }
+
+    const utter = new SpeechSynthesisUtterance(text);
+    const chosen = pickEnglishVoice();
+    if (chosen) utter.voice = chosen;
+    utter.lang = chosen?.lang ?? 'en-US';
+    utter.volume = 1.0;
+    utter.pitch = Math.max(0.5, Math.min(1.8, pitch));
+    utter.rate = Math.max(0.75, Math.min(1.45, rate));
+
+    let started = false;
+    const guardTimer = window.setTimeout(() => {
+      if (!started) {
+        fireFallback();
+      }
+    }, 240);
+
+    utter.onstart = () => {
+      started = true;
+      window.clearTimeout(guardTimer);
+    };
+    utter.onend = () => {
+      window.clearTimeout(guardTimer);
+      clearDuck();
+    };
+    utter.onerror = () => {
+      window.clearTimeout(guardTimer);
+      fireFallback();
+    };
+
+    synth.speak(utter);
+  } catch {
+    fireFallback();
+  }
+}
+
+export class NPCVoiceBank {
+  private lastSpeakAt = 0;
+  private fallback: VoiceFallbackFn | null = null;
+  private onDuck: VoiceDuckFn | null = null;
+
+  public setAudioBridge(fallback: VoiceFallbackFn, onDuck: VoiceDuckFn): void {
+    this.fallback = fallback;
+    this.onDuck = onDuck;
+  }
+
+  public speakText(text: string, pitch = 1.0, rate = 1.05, force = false): string {
+    const now = performance.now();
+    if (!force && now - this.lastSpeakAt < 1800) return text;
+    this.lastSpeakAt = now;
+    speakWithFallback(text, pitch, rate, false, this.fallback, this.onDuck);
+    return text;
+  }
+
+  public speak(kind: VoiceBarkKind, pitch = 1.0, rate = 1.06, force = false): string {
+    const lines = BARK_LINES[kind];
+    const text = lines[Math.floor(Math.random() * lines.length)];
+    return this.speakText(text, pitch, rate, force);
+  }
+
+  public stop(): void {
+    this.onDuck?.(false);
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Web equivalent of PoliceScannerStitcher.cs:
+ * Stitches [Intro] + [Crime] + [Vehicle/Suspect] + [District] over police radio static.
+ */
+export class PoliceScannerStitcher {
+  private lastCalloutAt = 0;
+  private readonly cooldownMs = 8500;
+  private fallback: VoiceFallbackFn | null = null;
+  private onDuck: VoiceDuckFn | null = null;
+
+  public setAudioBridge(fallback: VoiceFallbackFn, onDuck: VoiceDuckFn): void {
+    this.fallback = fallback;
+    this.onDuck = onDuck;
+  }
+
+  public enqueueCrimeCallout(
+    crime: ScannerCrimeKind,
+    vehicleLabel: string | null,
+    district: string,
+    onStaticBed: (durationSec: number) => void
+  ): string | null {
+    const now = performance.now();
+    if (now - this.lastCalloutAt < this.cooldownMs) return null;
+    this.lastCalloutAt = now;
+
+    const intro = SCANNER_INTROS[Math.floor(Math.random() * SCANNER_INTROS.length)];
+    const crimePool = SCANNER_CRIMES[crime];
+    const crimeLine = crimePool[Math.floor(Math.random() * crimePool.length)];
+    const vehLine = vehicleLabel
+      ? `Suspect in a ${vehicleLabel.toLowerCase()}.`
+      : 'Suspect on foot, armed and dangerous.';
+    const distLine = `Near ${district}.`;
+
+    const fullCallout = `${intro} ${crimeLine} ${vehLine} ${distLine}`;
+    onStaticBed(4.4);
+    speakWithFallback(fullCallout, 0.84, 1.14, true, this.fallback, this.onDuck);
+
+    return fullCallout;
+  }
+}

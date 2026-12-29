@@ -1,0 +1,8 @@
+{
+  "name": "Remix KESTREL",
+  "description": "A 3D low-poly action shooter built with Three.js and Rapier physics featuring capsule controllers, coyote time, jump buffering, double jumps, slow-motion flips, ragdoll enemies, and custom GLB asset slots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

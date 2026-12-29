@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background-color: #0e141b;
+    color: #f3f0e8;
+  }
+}
+
+.font-display {
+  font-family: 'Barlow Condensed', system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom hairline slider for the movement tuning dock */
+input[type='range'].kestrel-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].kestrel-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #f59e0b;
+  border: 1px solid #0e141b;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+input[type='range'].kestrel-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type='range'].kestrel-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #f59e0b;
+  border: 1px solid #0e141b;
+  cursor: pointer;
+}
+
+/* Subtle scrollbar inside collapsible dock */
+.kestrel-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.kestrel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kestrel-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
