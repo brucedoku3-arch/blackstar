@@ -92,6 +92,7 @@ import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
+import { findNearbyStreetRace, getStreetRaceCheckpointProgress, getStreetRacePayout, GHANA_STREET_RACES, type StreetRaceRoute } from './streetRaces';
 
 // Collision groups
 const WORLD_GROUPS = (0x0001 << 16) | 0xffff;
@@ -299,6 +300,10 @@ export class GameEngine {
   private courierJobTimer = 0;
   private courierJobReward = 0;
   private courierJobLabel = '';
+  private streetRaceActive = false;
+  private streetRaceRoute: StreetRaceRoute | null = null;
+  private streetRaceCheckpointIndex = 0;
+  private streetRaceTimer = 0;
   private campaignFinished = false;
   private reclaimedTerritories = new Set<string>();
   private blackoutBlend = 0; // 0 = warm Accra dusk, 1 = Dumsor night blackout
@@ -643,6 +648,7 @@ export class GameEngine {
     this.safehouseGroup = this.buildSafehouseMarker();
     this.scene.add(this.safehouseGroup);
     this.buildBusinessMarkers();
+    this.buildStreetRaceMarkers();
     this.campaignMarkerGroup = this.buildCampaignMarker();
     this.campaignMarkerGroup.visible = false;
     this.scene.add(this.campaignMarkerGroup);
@@ -1341,8 +1347,8 @@ export class GameEngine {
       this.emitHud();
       return;
     }
-    if (this.taxiJobActive) {
-      this.setStatusNote('Finish or cancel the current taxi fare first', 2.4);
+    if (this.taxiJobActive || this.streetRaceActive) {
+      this.setStatusNote('Finish or cancel the current driving event first', 2.4);
       return;
     }
     if (!this.activeVehicle || this.activeVehicle.kind !== 'delivery') {
@@ -1380,8 +1386,8 @@ export class GameEngine {
       this.emitHud();
       return;
     }
-    if (this.courierJobActive) {
-      this.setStatusNote('Finish or cancel the current cargo contract first', 2.4);
+    if (this.courierJobActive || this.streetRaceActive) {
+      this.setStatusNote('Finish or cancel the current driving event first', 2.4);
       return;
     }
     if (!this.activeVehicle || this.activeVehicle.kind !== 'taxi') {
@@ -1412,10 +1418,123 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private buildStreetRaceMarkers(): void {
+    for (const route of GHANA_STREET_RACES) {
+      const root = new THREE.Group();
+      const dark = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.78, metalness: 0.2 });
+      const purple = new THREE.MeshBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.95 });
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xe9d5ff });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 0.18, 24), dark);
+      base.position.y = 0.09; root.add(base);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.09, 8, 32), purple);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.22; root.add(ring);
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), beaconMat);
+      beacon.position.y = 1.6; root.add(beacon);
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(10,16,23,0.92)'; ctx.fillRect(0,0,512,128);
+        ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 5; ctx.strokeRect(3,3,506,122);
+        ctx.fillStyle = '#c4b5fd'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(route.city.toUpperCase() + ' STREET RACE',256,38);
+        ctx.fillStyle = '#f3f0e8'; ctx.font = 'bold 27px sans-serif'; ctx.fillText(route.name.toUpperCase(),256,86);
+      }
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.1),
+        new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+      label.position.y = 3.5; root.add(label);
+      root.position.set(route.start.x,0.03,route.start.z);
+      this.scene.add(root);
+    }
+  }
+
+  private canUseStreetRaceVehicle(kind: VehicleKind): boolean {
+    return kind === 'coupe' || kind === 'suv' || kind === 'taxi' || kind === 'trotro' || kind === 'bike';
+  }
+
+  private updateStreetRace(dt: number): void {
+    if (!this.streetRaceActive || !this.streetRaceRoute) return;
+    const route = this.streetRaceRoute;
+    if (!this.activeVehicle || !this.canUseStreetRaceVehicle(this.activeVehicle.kind)) {
+      this.streetRaceActive = false; this.streetRaceRoute = null;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Street race cancelled · You left the race vehicle',2.8);
+      this.emitHud(); return;
+    }
+    this.streetRaceTimer = Math.max(0,this.streetRaceTimer-dt);
+    const checkpoint = route.checkpoints[this.streetRaceCheckpointIndex];
+    if (checkpoint && this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.set(checkpoint.x,0,checkpoint.z);
+      this.campaignMarkerGroup.rotation.y += dt*0.95;
+    }
+    const position = this.activeVehicle.pos;
+    if (checkpoint && Math.hypot(position.x-checkpoint.x,position.z-checkpoint.z)<=18) {
+      const progress = getStreetRaceCheckpointProgress(this.streetRaceCheckpointIndex,route.checkpoints.length);
+      this.streetRaceCheckpointIndex = progress.nextIndex;
+      if (progress.complete) {
+        const payout = getStreetRacePayout(route,this.streetRaceTimer);
+        this.streetRaceActive = false; this.streetRaceRoute = null;
+        this.cash += payout; this.score += payout;
+        const previousRespect = this.respect; this.respect += 4; this.applyStreetRankUpgrade(previousRespect);
+        if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+        this.waveBanner = 'STREET RACE WON'; this.waveBannerTimer = 3.6;
+        this.setStatusNote(`Race won · GH₵${payout.toLocaleString()} earned · Respect +4`,3.8);
+        this.audio.playWaveClear(); this.saveCampaignProfile(); this.emitHud(); return;
+      }
+      const next = route.checkpoints[this.streetRaceCheckpointIndex];
+      if (this.campaignMarkerGroup && next) this.campaignMarkerGroup.position.set(next.x,0,next.z);
+      this.waveBanner = `CHECKPOINT ${this.streetRaceCheckpointIndex}/${route.checkpoints.length}`;
+      this.waveBannerTimer = 1.1;
+      this.setStatusNote(`Race checkpoint ${this.streetRaceCheckpointIndex} of ${route.checkpoints.length}`,1.5);
+      this.audio.playWaveClear(); this.emitHud();
+    }
+    if (this.streetRaceTimer <= 0) {
+      this.streetRaceActive = false; this.streetRaceRoute = null;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.waveBanner = 'STREET RACE FAILED'; this.waveBannerTimer = 2.6;
+      this.setStatusNote('Street race failed · The time limit expired',3.2);
+      this.emitHud();
+    }
+  }
+
+  private startStreetRace(): void {
+    if (this.streetRaceActive) {
+      this.streetRaceActive = false; this.streetRaceRoute = null;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Street race cancelled',1.8); this.emitHud(); return;
+    }
+    if (this.taxiJobActive || this.courierJobActive) {
+      this.setStatusNote('Finish or cancel the current driving contract first',2.5); return;
+    }
+    if (!this.activeVehicle || !this.canUseStreetRaceVehicle(this.activeVehicle.kind)) {
+      this.setStatusNote('Street races require a road vehicle · Start from a purple race marker',2.8); return;
+    }
+    if (this.missionStage === 'campaign_travel' || this.missionStage === 'campaign_checkpoint' || this.missionStage === 'campaign_recover' || this.missionStage === 'campaign_combat') {
+      this.setStatusNote('Finish the current story objective before entering a street race',2.6); return;
+    }
+    const nearby = findNearbyStreetRace(this.activeVehicle.pos,26);
+    if (!nearby) { this.setStatusNote('Drive to a purple street-race marker to enter a local race',2.8); return; }
+    if (this.cash < nearby.route.entryFee) {
+      this.setStatusNote(`Race entry costs GH₵${nearby.route.entryFee.toLocaleString()} · You need GH₵${(nearby.route.entryFee-this.cash).toLocaleString()} more`,3.0); return;
+    }
+    this.cash -= nearby.route.entryFee;
+    this.streetRaceRoute = nearby.route;
+    this.streetRaceCheckpointIndex = 0;
+    this.streetRaceTimer = nearby.route.timeLimitSeconds;
+    this.streetRaceActive = true;
+    const first = nearby.route.checkpoints[0];
+    if (first && this.campaignMarkerGroup) { this.campaignMarkerGroup.visible = true; this.campaignMarkerGroup.position.set(first.x,0,first.z); }
+    this.saveCampaignProfile(); this.audio.playWaveClear();
+    this.waveBanner = 'STREET RACE STARTED'; this.waveBannerTimer = 2.6;
+    this.setStatusNote(`${nearby.route.city} race started · ${nearby.route.checkpoints.length} checkpoints · Press I to cancel`,3.4);
+    this.emitHud();
+  }
+
   private updateCampaignTravelAndCrew(dt: number): void {
     if (this.phase !== 'playing' || !this.playerBody) return;
     this.updateTaxiJob(dt);
     this.updateCourierJob(dt);
+    this.updateStreetRace(dt);
     const travelling = this.missionStage === 'campaign_travel';
     const checkpointRun = this.missionStage === 'campaign_checkpoint';
     const recovering = this.missionStage === 'campaign_recover';
@@ -2503,6 +2622,10 @@ export class GameEngine {
     this.campaignCheckpointIndex = 0;
     this.campaignTimerRemaining = null;
     this.taxiJobActive = false;
+    this.streetRaceActive = false;
+    this.streetRaceRoute = null;
+    this.streetRaceCheckpointIndex = 0;
+    this.streetRaceTimer = 0;
     this.taxiJobTimer = 0;
     this.courierJobActive = false;
     this.courierJobTimer = 0;
@@ -2682,6 +2805,11 @@ export class GameEngine {
       }
       if (code === 'KeyP') {
         this.tryPurchaseNearestBusiness();
+        this.held.add(code);
+        return;
+      }
+      if (code === 'KeyI') {
+        this.startStreetRace();
         this.held.add(code);
         return;
       }
@@ -6534,11 +6662,16 @@ export class GameEngine {
       { x: 0, z: -124, kind: 'landmark' }, // Black Crown HQ
       { x: this.safehousePos.x, z: this.safehousePos.z, kind: 'landmark' }, // Makola crew hideout
       ...GHANA_BUSINESSES.map((business) => ({ x: business.x, z: business.z, kind: 'property' as const })),
+      ...GHANA_STREET_RACES.map((route) => ({ x: route.start.x, z: route.start.z, kind: 'race' as const })),
     ];
     if (this.flashDriveActive) {
       radarBlips.push({ x: this.flashDrivePos.x, z: this.flashDrivePos.z, kind: 'drive' });
     }
     if (this.taxiJobActive) radarBlips.push({ x: this.taxiJobTarget.x, z: this.taxiJobTarget.z, kind: 'story' });
+    if (this.streetRaceActive && this.streetRaceRoute) {
+      const checkpoint = this.streetRaceRoute.checkpoints[this.streetRaceCheckpointIndex];
+      if (checkpoint) radarBlips.push({ x: checkpoint.x, z: checkpoint.z, kind: 'story' });
+    }
     if (this.missionStage === 'naa_dede_warning' && this.naaDedeActor) {
       radarBlips.push({ x: this.naaDedePos.x, z: this.naaDedePos.z, kind: 'story' });
     }
@@ -6592,21 +6725,22 @@ export class GameEngine {
       specialCooldownRatio:
         hero.specialCooldown > 0 ? Math.min(1, this.specialCooldownTimer / hero.specialCooldown) : 0,
       missionStage: this.missionStage,
-      missionObjective: this.taxiJobActive ? `Taxi fare · Take the passenger to ${this.taxiJobLabel}` : this.courierJobActive ? `Cargo delivery · Take the shipment to ${this.courierJobLabel}` : this.getMissionObjective(),
+      missionObjective: this.taxiJobActive ? `Taxi fare · Take the passenger to ${this.taxiJobLabel}` : this.courierJobActive ? `Cargo delivery · Take the shipment to ${this.courierJobLabel}` : this.streetRaceActive && this.streetRaceRoute ? `Street race · Checkpoint ${this.streetRaceCheckpointIndex + 1} of ${this.streetRaceRoute.checkpoints.length}` : this.getMissionObjective(),
       campaignMissionNumber: this.campaignMissionIndex + 1,
       campaignTotalMissions: CAMPAIGN_MISSIONS.length,
       campaignMissionTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.title ?? 'Homecoming',
       campaignActTitle: CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.actTitle ?? 'Home Ground',
-      campaignLocation: this.taxiJobActive ? this.taxiJobLabel : this.courierJobActive ? this.courierJobLabel : CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
-      campaignTimerSeconds: this.taxiJobActive ? Math.ceil(this.taxiJobTimer) : this.courierJobActive ? Math.ceil(this.courierJobTimer) : this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
+      campaignLocation: this.taxiJobActive ? this.taxiJobLabel : this.courierJobActive ? this.courierJobLabel : this.streetRaceActive && this.streetRaceRoute ? `${this.streetRaceRoute.city} · ${this.streetRaceRoute.name}` : CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'Accra, Ghana',
+      campaignTimerSeconds: this.taxiJobActive ? Math.ceil(this.taxiJobTimer) : this.courierJobActive ? Math.ceil(this.courierJobTimer) : this.streetRaceActive ? Math.ceil(this.streetRaceTimer) : this.missionStage === 'campaign_checkpoint' && this.campaignTimerRemaining !== null ? Math.ceil(this.campaignTimerRemaining) : null,
       taxiJobActive: this.taxiJobActive,
       courierJobActive: this.courierJobActive,
-      campaignTargetX: this.taxiJobActive ? this.taxiJobTarget.x : this.courierJobActive ? this.courierJobTarget.x : this.missionStage === 'campaign_travel'
+      streetRaceActive: this.streetRaceActive,
+      campaignTargetX: this.streetRaceActive && this.streetRaceRoute ? this.streetRaceRoute.checkpoints[this.streetRaceCheckpointIndex]?.x ?? null : this.taxiJobActive ? this.taxiJobTarget.x : this.courierJobActive ? this.courierJobTarget.x : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.x ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.x ?? null)
           : this.missionStage === 'campaign_recover' ? this.flashDrivePos.x : null,
-      campaignTargetZ: this.taxiJobActive ? this.taxiJobTarget.z : this.courierJobActive ? this.courierJobTarget.z : this.missionStage === 'campaign_travel'
+      campaignTargetZ: this.streetRaceActive && this.streetRaceRoute ? this.streetRaceRoute.checkpoints[this.streetRaceCheckpointIndex]?.z ?? null : this.taxiJobActive ? this.taxiJobTarget.z : this.courierJobActive ? this.courierJobTarget.z : this.missionStage === 'campaign_travel'
         ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.spawn.z ?? null)
         : this.missionStage === 'campaign_checkpoint'
           ? (CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.route?.[this.campaignCheckpointIndex]?.z ?? null)
@@ -6708,6 +6842,12 @@ export class GameEngine {
           ? `[Tab] Talk to ${this.nearestNpc.name}`
           : null,
       safehouseNearby: !vActive && Math.hypot(pPos.x - this.safehousePos.x, pPos.z - this.safehousePos.z) <= 5.2,
+      streetRacePrompt: (() => {
+        if (this.streetRaceActive && this.streetRaceRoute) return `RACE · CHECKPOINT ${this.streetRaceCheckpointIndex + 1}/${this.streetRaceRoute.checkpoints.length} · [I] Cancel`;
+        if (!vActive || !this.canUseStreetRaceVehicle(vActive.kind)) return null;
+        const nearby = findNearbyStreetRace(vActive.pos,26);
+        return nearby ? `[I] Enter ${nearby.route.name} · GH₵${nearby.route.entryFee.toLocaleString()} entry · GH₵${nearby.route.reward.toLocaleString()} prize` : null;
+      })(),
       propertyPrompt: (() => {
         if (vActive) return null;
         const nearby = findNearestBusiness({ x: pPos.x, z: pPos.z }, 12);

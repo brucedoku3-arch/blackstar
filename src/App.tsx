@@ -35,7 +35,9 @@ const INITIAL_HUD: HudSnapshot = {
   campaignTimerSeconds: null,
   taxiJobActive: false,
   courierJobActive: false,
-  campaignTargetX: null,
+  streetRaceActive: false,
+  streetRacePrompt: null,
+  campaignTargetX: null;
   campaignTargetZ: null,
   mapOpen: false,
   reclaimedTerritories: [],

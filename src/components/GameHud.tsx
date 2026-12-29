@@ -106,6 +106,9 @@ function MinimapCanvas({ hud }: { hud: HudSnapshot }) {
         ctx.beginPath();
         ctx.arc(bx, by, 2.8, 0, Math.PI * 2);
         ctx.fill();
+      } else if (b.kind === 'race') {
+        ctx.fillStyle = '#a78bfa'; ctx.beginPath(); ctx.arc(bx,by,4.2,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#ede9fe'; ctx.lineWidth = 1; ctx.stroke();
       } else if (b.kind === 'property') {
         ctx.fillStyle = '#4ade80';
         ctx.beginPath();
@@ -564,7 +567,7 @@ export function GameHud({
       )}
 
       {/* Bottom-center Vehicle prompt, NPC talk prompt, Story prompt, Flash Drive prompt & Dialogues */}
-      {(hud.vehiclePrompt || hud.npcTalkPrompt || hud.safehouseNearby || hud.propertyPrompt || hud.activeNpcDialogue || hud.storyPrompt || hud.driveNearby || hud.dialogue) && (
+      {(hud.vehiclePrompt || hud.npcTalkPrompt || hud.safehouseNearby || hud.propertyPrompt || hud.streetRacePrompt || hud.activeNpcDialogue || hud.storyPrompt || hud.driveNearby || hud.dialogue) && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]">
           {hud.vehiclePrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.9)] border border-[#f59e0b] text-xs font-semibold text-[#fbbf24]">
@@ -584,6 +587,11 @@ export function GameHud({
           {hud.propertyPrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.94)] border border-[#4ade80] text-xs font-semibold text-[#86efac]">
               {hud.propertyPrompt}
+            </div>
+          )}
+          {hud.streetRacePrompt && (
+            <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.94)] border border-[#a78bfa] text-xs font-semibold text-[#c4b5fd]">
+              {hud.streetRacePrompt}
             </div>
           )}
           {hud.activeNpcDialogue && (

@@ -31,6 +31,7 @@ An original Ghanaian 3D open-world action adventure built with React, Three.js a
 | Start / cancel a taxi fare (while driving a taxi) | T |
 | Start / cancel a cargo delivery (while driving the cargo truck) | O |
 | Buy a marked business / inspect an owned business | P |
+| Enter / cancel a regional street race | I |
 
 Regional city traffic and police arrivals now use each town's perimeter-road circuit, not Accra's ring roads.
 | Pause | Escape |
