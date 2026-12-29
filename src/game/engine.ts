@@ -3258,6 +3258,7 @@ export class GameEngine {
               weaponIndex: this.weaponIndex,
               weaponAmmo: [...this.weaponAmmo],
               weaponReserve: [...this.weaponReserve],
+              weaponSkillXp: [...this.weaponSkillXp],
               savedAt: Date.now(),
             }));
           } catch {
