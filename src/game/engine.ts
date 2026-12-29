@@ -3282,7 +3282,10 @@ export class GameEngine {
       const footY = pPos.y - PLAYER_FOOT_OFFSET;
       if (footY < surfaceY - 0.15) {
         this.combat.isSwimming = true;
-        if (!prevSwimming) this.audio.playWaterSplash(Math.min(1, Math.abs(this.playerVel.y) / 8 + 0.35));
+        if (!prevSwimming) {
+          this.audio.playWaterSplash(Math.min(1, Math.abs(this.playerVel.y) / 8 + 0.35));
+          this.spawnSparks(new THREE.Vector3(pPos.x, surfaceY, pPos.z), 14, 0x7dd3fc, 2.2);
+        }
         this.grounded = false;
         this.combat.isDiving = this.held.has('KeyC') || footY < surfaceY - 1.35;
 
@@ -3292,8 +3295,13 @@ export class GameEngine {
           this.playerVel.y = 4.6;
         } else {
           // Gentle Archimedes buoyancy pulling swimmer toward wave surface
-          const targetFootY = surfaceY - 0.95;
-          this.playerVel.y = (targetFootY - footY) * 5.2;
+          const targetFootY = surfaceY - 0.92;
+          const buoyancyError = targetFootY - footY;
+          // Damped spring buoyancy avoids the violent up/down oscillation of a raw proportional velocity.
+          this.playerVel.y = THREE.MathUtils.clamp(this.playerVel.y * 0.72 + buoyancyError * 3.1, -3.2, 3.2);
+          const swimDrag = Math.exp(-0.55 * dt);
+          this.playerVel.x *= swimDrag;
+          this.playerVel.z *= swimDrag;
         }
 
         // Underwater Oxygen depletion & surface recovery
@@ -3307,13 +3315,19 @@ export class GameEngine {
         }
       } else {
         this.combat.isSwimming = false;
-        if (prevSwimming) this.audio.playWaterSplash(0.35);
+        if (prevSwimming) {
+          this.audio.playWaterSplash(0.35);
+          this.spawnSparks(new THREE.Vector3(pPos.x, surfaceY, pPos.z), 9, 0x7dd3fc, 1.55);
+        }
         this.combat.isDiving = false;
         this.combat.oxygen = Math.min(100, this.combat.oxygen + dt * 32);
       }
     } else {
       this.combat.isSwimming = false;
-      if (prevSwimming) this.audio.playWaterSplash(0.3);
+      if (prevSwimming) {
+        this.audio.playWaterSplash(0.3);
+        this.spawnSparks(new THREE.Vector3(pPos.x, ATLANTIC_WATER.baseY, pPos.z), 7, 0x7dd3fc, 1.2);
+      }
       this.combat.isDiving = false;
       this.combat.oxygen = Math.min(100, this.combat.oxygen + dt * 32);
     }
