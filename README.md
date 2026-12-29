@@ -1,0 +1,66 @@
+# BLACKSTAR: THE LONG WAY HOME
+
+An original Ghanaian 3D open-world action adventure built with React, Three.js and Rapier physics.
+
+## The campaign
+
+- Six acts and 30 story missions.
+- Bruce is the lead character. Slimboy, Agovi and Kweku Storm remain selectable crew members.
+- The story moves through Accra, Tema, Koforidua, Kumasi, Cape Coast, Takoradi and Tamale.
+- Driving, regional highway routes, timed checkpoint runs, evidence recovery, wanted levels, police response, NPC conversations, crew support and territory control.
+- Reputation ranks increase the player's health capacity as the campaign develops.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Move | W A S D |
+| Sprint | Space |
+| Jump | Left Shift |
+| Crouch | C |
+| Enter / exit vehicle | F |
+| Aim | Right mouse button |
+| Fire | Left mouse button |
+| Switch character | F1 Bruce · F2 Slimboy · F3 Agovi · F4 Kweku |
+| Character special | B |
+| Interact / talk / recover | Tab |
+| World map | M |
+| Fighting style | U |
+| Weapon wheel | Hold Q |
+| Quick-cycle weapon | E |
+| Pause | Escape |
+
+The in-game HUD and menu show additional vehicle, combat and interaction controls.
+
+## Campaign saves
+
+Campaign progress is saved after mission completion, at the crew hideout, when pausing and when the game closes normally. Saves retain unlocked mission, cash, respect, controlled territories, selected crew member and weapon loadout.
+
+Browser saves stay in that browser profile. The Windows desktop edition stores its game profile locally through Electron.
+
+## Run from source
+
+Requirements: Bun and a graphics driver with WebGL support.
+
+```bash
+bun install --frozen-lockfile
+bun run dev
+```
+
+Validation:
+
+```bash
+bun run lint
+bun run test:progression
+bun run build
+```
+
+## Windows PC release
+
+The **Blackstar Windows PC build** workflow creates both:
+- A Windows installer with Start Menu and Desktop shortcuts.
+- A portable Windows executable.
+
+Open the repository's **Actions** tab, select the latest successful **Blackstar Windows PC build** run, and download the `BLACKSTAR-Windows-PC` artifact. Extract the ZIP and run the installer or portable executable.
+
+The installer is built for 64-bit Windows. The game automatically selects a reduced graphics path on detected low-end hardware.
