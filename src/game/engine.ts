@@ -290,6 +290,7 @@ export class GameEngine {
   private flashDrivePos = new THREE.Vector3(0, 0.55, -2.5);
   private driveNearby = false;
   private storyBeaconGroup: THREE.Group | null = null;
+  private campaignMarkerGroup: THREE.Group | null = null;
   private readonly safehousePos = new THREE.Vector3(-18, 0, -18);
   private safehouseGroup: THREE.Group | null = null;
   private storyAllies: Array<{
@@ -606,6 +607,9 @@ export class GameEngine {
     this.scene.add(this.accraCity.group);
     this.safehouseGroup = this.buildSafehouseMarker();
     this.scene.add(this.safehouseGroup);
+    this.campaignMarkerGroup = this.buildCampaignMarker();
+    this.campaignMarkerGroup.visible = false;
+    this.scene.add(this.campaignMarkerGroup);
 
     // 3. Initialize Rapier WASM Physics
     await RAPIER.init();
@@ -1201,6 +1205,101 @@ export class GameEngine {
         this.beginBlackoutAmbushCombat();
       }
     }
+
+    this.updateCampaignTravelAndCrew(dt);
+  }
+
+  private updateCampaignTravelAndCrew(dt: number): void {
+    if (this.phase !== 'playing' || !this.playerBody) return;
+    const travelling = this.missionStage === 'campaign_travel';
+    const inCampaign = travelling || this.missionStage === 'campaign_combat';
+    if (!inCampaign) return;
+
+    const p = this.playerBody.translation();
+    const forwardX = Math.sin(this.heroYaw);
+    const forwardZ = Math.cos(this.heroYaw);
+    const rightX = Math.cos(this.heroYaw);
+    const rightZ = -Math.sin(this.heroYaw);
+    const followSlots = [
+      { side: -3.0, back: 4.8 },
+      { side: 3.0, back: 5.0 },
+      { side: 0.0, back: 7.2 },
+    ];
+
+    this.storyAllies.forEach((ally, index) => {
+      if (this.getActiveHero().id === ally.id) {
+        ally.root.visible = false;
+        return;
+      }
+      ally.root.visible = true;
+      const slot = followSlots[index] ?? followSlots[2];
+      const targetX = p.x - forwardX * slot.back + rightX * slot.side;
+      const targetZ = p.z - forwardZ * slot.back + rightZ * slot.side;
+      const dx = targetX - ally.root.position.x;
+      const dz = targetZ - ally.root.position.z;
+      const distance = Math.hypot(dx, dz);
+      const step = Math.min(distance, (distance > 12 ? 10.5 : 6.0) * dt);
+      if (distance > 0.8 && step > 0) {
+        ally.root.position.x += (dx / distance) * step;
+        ally.root.position.z += (dz / distance) * step;
+        ally.root.rotation.y = dampAngle(ally.root.rotation.y, Math.atan2(dx, dz), 7.5, dt);
+        ally.driver?.poseStory(this.storyTime, 'jog');
+      } else {
+        ally.driver?.poseStory(this.storyTime, 'relaxed');
+      }
+      ally.root.position.y = 0.44;
+    });
+
+    if (!travelling) {
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      return;
+    }
+
+    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+    if (!mission) return;
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.set(mission.spawn.x, 0, mission.spawn.z);
+      this.campaignMarkerGroup.rotation.y += dt * 0.7;
+    }
+
+    const distance = Math.hypot(p.x - mission.spawn.x, p.z - mission.spawn.z);
+    this.storyPrompt = distance < 36 ? \`Approach the gold marker to start: \${mission.title}\` : null;
+    if (distance < 17) this.beginCurrentCampaignMission();
+  }
+
+  private beginCurrentCampaignMission(): void {
+    if (this.missionStage !== 'campaign_travel' || !this.playerBody) return;
+    const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+    if (!mission) return;
+
+    this.missionStage = 'campaign_combat';
+    this.weaponsDrawn = true;
+    this.storyPrompt = null;
+    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+    this.wantedLevel = 0;
+    this.wantedHeat = 0;
+    this.wantedCooling = false;
+    this.timeOfDay = mission.timeOfDay;
+    this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
+    this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
+    this.spawnWave(
+      this.campaignMissionIndex + 1,
+      true,
+      mission.spawn,
+      mission.enemyCount,
+      mission.enemyHealth,
+      mission.bossName
+    );
+    this.waveBanner = \`MISSION \${String(mission.number).padStart(2, '0')} · \${mission.title.toUpperCase()}\`;
+    this.waveBannerTimer = 3.5;
+    this.queueDialogue([
+      { speaker: 'Bruce', text: \`We made it to \${mission.location}. Let’s finish this.\`, color: '#f6bd45', duration: 3.4 },
+      { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
+      { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.1 },
+    ], true);
+    this.requestLockSafe();
+    this.emitHud();
   }
 
   public selectHero(heroId: HeroId): void {
@@ -1261,6 +1360,8 @@ export class GameEngine {
         return 'Recover the encrypted flash drive [Tab]';
       case 'boss_raxen':
         return 'Defeat Commander Raxen';
+      case 'campaign_travel':
+        return \`Travel to \${CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.location ?? 'the next story marker'} · Follow the gold beam\`;
       case 'campaign_combat':
         return CAMPAIGN_MISSIONS[this.campaignMissionIndex]?.objective ?? 'Secure the district';
       case 'mission_complete':
@@ -1270,6 +1371,59 @@ export class GameEngine {
       case 'endless':
         return `Hold Makola Market · Wave ${this.wave}`;
     }
+  }
+
+  private buildCampaignMarker(): THREE.Group {
+    const marker = new THREE.Group();
+    const gold = new THREE.MeshBasicMaterial({ color: 0xf6bd45, transparent: true, opacity: 0.9 });
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xf6bd45,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.12, 10, 44), gold);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.2;
+    marker.add(ring);
+
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 1.15, 10, 20, 1, true), beamMat);
+    beam.position.y = 5.1;
+    marker.add(beam);
+
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), gold);
+    star.position.y = 10.2;
+    marker.add(star);
+
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512;
+    labelCanvas.height = 112;
+    const ctx = labelCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(10,16,23,0.9)';
+      ctx.fillRect(0, 0, 512, 112);
+      ctx.strokeStyle = '#f6bd45';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(3, 3, 506, 106);
+      ctx.fillStyle = '#f6bd45';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('NEXT STORY', 256, 56);
+    }
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.5, 1.9),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(labelCanvas),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    label.position.set(0, 12.2, 0);
+    marker.add(label);
+    return marker;
   }
 
   private buildSafehouseMarker(): THREE.Group {
@@ -1472,37 +1626,28 @@ export class GameEngine {
       return;
     }
 
-    this.missionStage = 'campaign_combat';
-    this.weaponsDrawn = true;
+    // Resume from the Accra safe start and drive to the saved chapter. Do not teleport
+    // the player across the country; the highways are part of the campaign.
+    this.missionStage = 'campaign_travel';
+    this.weaponsDrawn = false;
     this.naaDedeFleeDone = true;
     if (this.naaDedeActor) this.naaDedeActor.root.visible = false;
-    this.playerBody.setTranslation({ x: mission.spawn.x, y: 1.8, z: mission.spawn.z }, true);
-    this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    this.playerVel = { x: 0, y: 0, z: 0 };
-    this.health = this.maxHealth;
-    this.wantedLevel = 0;
-    this.wantedHeat = 0;
-    this.wantedCooling = false;
-    this.timeOfDay = mission.timeOfDay;
-    this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
-    this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
-    this.storyAllies.forEach((ally, i) => {
-      const side = i === 0 ? -2.8 : i === 1 ? 2.8 : 0;
-      ally.root.position.set(mission.spawn.x + side, 0.44, mission.spawn.z + (i === 2 ? 4.0 : 2.2));
-      ally.root.rotation.y = Math.PI;
-      ally.root.visible = this.getActiveHero().id !== ally.id;
-    });
-    this.spawnWave(unlockedMission + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth, mission.bossName);
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.set(mission.spawn.x, 0, mission.spawn.z);
+    }
+    this.timeOfDay = 'afternoon';
+    this.clockHours = 14;
+    this.blackoutBlend = 0;
     this.dialogueQueue = [];
     this.activeDialogue = null;
     this.activeDialogueOnComplete = undefined;
     this.dialogueTimer = 0;
     this.queueDialogue([
-      { speaker: 'Bruce', text: `We’re back on the job. ${mission.title}. Let’s finish what we started.`, color: '#f6bd45', duration: 3.6 },
+      { speaker: 'Bruce', text: \`We have unfinished business in \${mission.location}. Let’s get there.\`, color: '#f6bd45', duration: 3.8 },
       { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.2 },
-      { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'Stay close. We move together.', color: '#f59e0b', duration: 3.2 },
     ], true);
-    this.waveBanner = `RESUMING · MISSION ${String(unlockedMission).padStart(2, '0')}`;
+    this.waveBanner = \`RESUMING · MISSION \${String(unlockedMission).padStart(2, '0')}\`;
     this.waveBannerTimer = 3;
     this.phase = 'playing';
     this.lastTime = performance.now();
@@ -1517,14 +1662,18 @@ export class GameEngine {
     if (!mission || !this.playerBody) return;
 
     this.campaignMissionIndex = nextIndex;
-    this.missionStage = 'campaign_combat';
-    this.weaponsDrawn = true;
+    this.missionStage = 'campaign_travel';
+    this.weaponsDrawn = false;
     this.storyPrompt = null;
     this.flashDriveActive = false;
     this.driveNearby = false;
     if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
     if (this.storyBeaconGroup) this.storyBeaconGroup.visible = false;
     if (this.naaDedeActor) this.naaDedeActor.root.visible = false;
+    if (this.campaignMarkerGroup) {
+      this.campaignMarkerGroup.visible = true;
+      this.campaignMarkerGroup.position.set(mission.spawn.x, 0, mission.spawn.z);
+    }
     this.naaDedeFleeing = false;
     this.naaDedeFleeDone = true;
     this.dialogueQueue = [];
@@ -1532,9 +1681,9 @@ export class GameEngine {
     this.activeDialogueOnComplete = undefined;
     this.dialogueTimer = 0;
     this.clearProjectiles();
+    this.clearEnemies();
     this.ragdolls.clearAll();
 
-    this.playerBody.setTranslation({ x: mission.spawn.x, y: 1.8, z: mission.spawn.z }, true);
     this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.playerVel = { x: 0, y: 0, z: 0 };
     this.actualSpeed = 0;
@@ -1548,23 +1697,15 @@ export class GameEngine {
     this.wantedLevel = 0;
     this.wantedHeat = 0;
     this.wantedCooling = false;
-    this.timeOfDay = mission.timeOfDay;
-    this.clockHours = mission.timeOfDay === 'afternoon' ? 14 : mission.timeOfDay === 'sunset' ? 18 : 22;
-    this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
+    this.timeOfDay = 'afternoon';
+    this.clockHours = 14;
+    this.blackoutBlend = 0;
 
-    // Keep the crew travelling with Bruce between campaign locations.
-    this.storyAllies.forEach((ally, i) => {
-      const side = i === 0 ? -2.8 : i === 1 ? 2.8 : 0;
-      ally.root.position.set(mission.spawn.x + side, 0.44, mission.spawn.z + (i === 2 ? 4.0 : 2.2));
-      ally.root.rotation.y = Math.PI;
-      ally.root.visible = this.getActiveHero().id !== ally.id;
-    });
-
-    this.spawnWave(nextIndex + 1, true, mission.spawn, mission.enemyCount, mission.enemyHealth, mission.bossName);
-    this.waveBanner = `ACT ${mission.actNumber} · ${mission.actTitle.toUpperCase()} — ${mission.title.toUpperCase()}`;
+    this.waveBanner = \`ACT \${mission.actNumber} · \${mission.actTitle.toUpperCase()} — \${mission.title.toUpperCase()}\`;
     this.waveBannerTimer = 3.5;
     this.queueDialogue([
-      { speaker: 'Bruce', text: mission.briefing, color: '#f6bd45', duration: 4.3 },
+      { speaker: 'Bruce', text: \`Next stop: \${mission.location}. Let’s move.\`, color: '#f6bd45', duration: 3.8 },
+      { speaker: mission.briefingSpeaker, text: mission.briefing, color: '#f59e0b', duration: 4.3 },
       { speaker: mission.briefingSpeaker, text: mission.companionLine ?? 'We move together. Keep your eyes open.', color: '#f59e0b', duration: 3.4 },
     ], true);
     this.phase = 'playing';
@@ -1580,6 +1721,7 @@ export class GameEngine {
     this.flashDriveActive = false;
     if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
     if (this.storyBeaconGroup) this.storyBeaconGroup.visible = false;
+    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
     this.phase = 'playing';
     this.spawnWave(2, false);
     this.health = this.maxHealth;
@@ -1855,6 +1997,7 @@ export class GameEngine {
     this.driveNearby = false;
     if (this.flashDriveGroup) this.flashDriveGroup.visible = false;
     if (this.storyBeaconGroup) this.storyBeaconGroup.visible = false;
+    if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
     this.dialogueQueue = [];
     this.activeDialogue = null;
     this.activeDialogueOnComplete = undefined;
@@ -5733,6 +5876,10 @@ export class GameEngine {
     }
     if (this.missionStage === 'naa_dede_warning' && this.naaDedeActor) {
       radarBlips.push({ x: this.naaDedePos.x, z: this.naaDedePos.z, kind: 'story' });
+    }
+    if (this.missionStage === 'campaign_travel') {
+      const mission = CAMPAIGN_MISSIONS[this.campaignMissionIndex];
+      if (mission) radarBlips.push({ x: mission.spawn.x, z: mission.spawn.z, kind: 'story' });
     }
     for (const ally of this.storyAllies) {
       if (ally.root.visible) {
