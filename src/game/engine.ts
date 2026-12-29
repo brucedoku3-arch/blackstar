@@ -792,7 +792,7 @@ export class GameEngine {
       R.RigidBodyDesc.fixed().setTranslation(0, -1.02, 0)
     );
     this.world.createCollider(
-      R.ColliderDesc.cuboid(180, 1.0, 180)
+      R.ColliderDesc.cuboid(CITY_HALF_EXTENT, 1.0, CITY_HALF_EXTENT)
         .setFriction(0.75)
         .setRestitution(0.05)
         .setCollisionGroups(WORLD_GROUPS),
