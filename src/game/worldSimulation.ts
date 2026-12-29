@@ -143,3 +143,27 @@ export function getPoliceFootPursuit(
     distance,
   };
 }
+
+
+/**
+ * Safe same-lane following speed for ambient traffic. The leader may be another
+ * moving vehicle or a stationary obstruction. A time-headway rule lets traffic
+ * ease down instead of repeatedly accelerating into the back of a stopped car.
+ */
+export function getTrafficFollowingSpeed(
+  cruiseSpeed: number,
+  gap: number,
+  leaderSpeed = 0,
+  minimumGap = 3.8,
+  timeHeadway = 1.15,
+): number {
+  if (
+    !Number.isFinite(cruiseSpeed) || cruiseSpeed <= 0 ||
+    !Number.isFinite(gap) || !Number.isFinite(leaderSpeed) ||
+    !Number.isFinite(minimumGap) || minimumGap < 0 ||
+    !Number.isFinite(timeHeadway) || timeHeadway <= 0
+  ) return 0;
+  const safeLeaderSpeed = Math.max(0, leaderSpeed);
+  const availableGap = Math.max(0, gap - minimumGap);
+  return Math.max(0, Math.min(cruiseSpeed, safeLeaderSpeed + availableGap / timeHeadway));
+}
