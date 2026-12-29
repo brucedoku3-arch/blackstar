@@ -301,7 +301,7 @@ export default function App() {
                 HOMECOMING
               </div>
               <div className="text-[10px] tracking-[0.32em] uppercase text-[rgba(243,240,232,0.64)] pl-1">
-                An Accra open-world crime saga
+                A Ghana open-world crime saga
               </div>
             </div>
 
@@ -372,7 +372,7 @@ export default function App() {
             <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] min-h-0 overflow-hidden">
               <div className="p-5 sm:p-7 overflow-y-auto max-h-[65vh]">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45]">Four acts · twenty missions</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45]">{CAMPAIGN_ACTS.length} acts · {CAMPAIGN_MISSIONS.length} missions</h3>
                   <span className="text-[10px] text-[rgba(243,240,232,0.5)]">Campaign route</span>
                 </div>
                 <div className="flex flex-col gap-5">
@@ -457,10 +457,10 @@ export default function App() {
               </h2>
               <p className="text-xs text-[rgba(243,240,232,0.76)] pt-1 leading-relaxed">
                 {hud.campaignMissionNumber === 1
-                  ? 'Raxen was only the street muscle. The files point to Vortan Kade, and the crew now knows Bruce is back. The next lead takes you to Jamestown.'
+                  ? 'Raxen was only the street muscle. Naa Dede’s files expose Project Eclipse, a planned network of blackouts and forced land transfers. The crew now has to follow the money beyond Accra.'
                   : hud.campaignMissionNumber === hud.campaignTotalMissions
                     ? 'The Black Crown network has fallen. Bruce, Slimboy, Agovi and Kweku have taken the fight all the way back to where it began.'
-                    : `The crew has secured ${hud.campaignLocation}. The next lead is waiting. Keep moving through Act ${hud.campaignActTitle}.`}
+                    : `The crew has secured ${hud.campaignLocation}. The next chapter takes the crew further across Ghana in Act ${hud.campaignActTitle}.`}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 py-3 border-y border-[rgba(255,255,255,0.1)] font-mono-num">
