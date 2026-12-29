@@ -1289,7 +1289,7 @@ export class GameEngine {
     if (!mission) return;
 
     if (checkpointRun) {
-      if (this.campaignTimerRemaining !== null) {
+      if (this.campaignTimerRemaining !== null && this.activeVehicle) {
         this.campaignTimerRemaining = Math.max(0, this.campaignTimerRemaining - dt);
         if (this.campaignTimerRemaining <= 0) {
           this.campaignCheckpointIndex = 0;
