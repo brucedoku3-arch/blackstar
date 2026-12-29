@@ -91,3 +91,16 @@ export function choosePoliceSpawnPosition(
     usedRoadNetwork,
   };
 }
+
+/**
+ * Natural Ghana clock lighting bands. Dumsor remains a separate story/event
+ * override; normal play follows the advancing 24-hour clock automatically.
+ */
+export type AmbientTimeBand = 'afternoon' | 'sunset' | 'night';
+
+export function getAmbientTimeBand(clockHours: number): AmbientTimeBand {
+  const hour = Number.isFinite(clockHours) ? ((clockHours % 24) + 24) % 24 : 17.5;
+  if (hour >= 20 || hour < 6) return 'night';
+  if (hour >= 16) return 'sunset';
+  return 'afternoon';
+}

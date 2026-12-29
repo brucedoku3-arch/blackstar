@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand } from './worldSimulation';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
@@ -6120,6 +6120,9 @@ export class GameEngine {
     // Phase 1 Continuous Day/Night sun orbit clock (gentle 1 in-game hour per ~45s real time)
     if (this.phase === 'playing') {
       this.clockHours = (this.clockHours + rawDt / 45) % 24;
+      // Keep the normal world clock and ambient systems in sync. Dumsor is
+      // deliberately preserved as a story/event override until changed by N.
+      if (this.timeOfDay !== 'dumsor') this.timeOfDay = getAmbientTimeBand(this.clockHours);
     }
 
     // Dynamic Accra Time-of-Day lighting (Afternoon / Golden Sunset / Night / Dumsor Blackout)
