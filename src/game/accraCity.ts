@@ -206,7 +206,7 @@ function buildStreetLamp(
   return g;
 }
 
-export const CITY_HALF_EXTENT = 148;
+export const CITY_HALF_EXTENT = 900;
 
 export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
   const group = new THREE.Group();
@@ -215,9 +215,9 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
   const lampLights: THREE.PointLight[] = [];
   const windowMats: THREE.MeshStandardMaterial[] = [];
 
-  // 1. Vast compacted Accra urban base ground (top at y = -0.02 so Makola ground & roads sit crisp above it without z-fighting)
+  // 1. Shared Ghana world terrain. Accra remains the detailed centre; the extended ground supports the regional roads and towns.
   const cityGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(360, 360),
+    new THREE.PlaneGeometry(1800, 1800),
     new THREE.MeshStandardMaterial({ color: 0x7e7264, roughness: 0.96, metalness: 0.02 })
   );
   cityGround.rotation.x = -Math.PI / 2;
@@ -694,13 +694,196 @@ export function buildAccraCity(worldAssets?: WorldAssets): AccraCityResult {
     [[-92.5, -92.5], [92.5, -92.5], [92.5, 92.5], [-92.5, 92.5]],
   ];
 
+
+  // 8. Expanded Ghana world: regional cities connected by drivable highways.
+  // The hubs are deliberately placed outside Accra's original traffic loop so the
+  // original Makola/Jamestown gameplay remains intact.
+  const regionalHubs = [
+    { id: 'KUMASI', name: 'Kumasi', x: -520, z: -250, tint: 0x72855c },
+    { id: 'KOFORIDUA', name: 'Koforidua', x: 520, z: -250, tint: 0x7b8b60 },
+    { id: 'CAPE_COAST', name: 'Cape Coast', x: -520, z: 460, tint: 0x9a8962 },
+    { id: 'TAMALE', name: 'Tamale', x: 160, z: 690, tint: 0x9a865e },
+  ] as const;
+
+  const regionalGroundMat = new THREE.MeshStandardMaterial({
+    color: 0x6f7955,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+  const highwayMat = new THREE.MeshStandardMaterial({
+    color: 0x30363a,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const highwayEdgeMat = new THREE.MeshStandardMaterial({
+    color: 0x9a927f,
+    roughness: 0.98,
+  });
+  const highwayLineMat = new THREE.MeshBasicMaterial({ color: 0xe5c65b });
+
+  const addHighwaySegment = (from: [number, number], to: [number, number]) => {
+    const dx = to[0] - from[0];
+    const dz = to[1] - from[1];
+    const length = Math.hypot(dx, dz);
+    if (length < 1) return;
+    const angle = Math.atan2(-dz, dx);
+    const midX = (from[0] + to[0]) * 0.5;
+    const midZ = (from[1] + to[1]) * 0.5;
+
+    const road = new THREE.Mesh(new THREE.BoxGeometry(length, 0.11, 18), highwayMat);
+    road.position.set(midX, 0.018, midZ);
+    road.rotation.y = angle;
+    road.receiveShadow = true;
+    group.add(road);
+
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(length, 0.08, 1.2), highwayEdgeMat);
+      edge.position.set(midX, 0.025, midZ);
+      edge.rotation.y = angle;
+      edge.position.x += Math.sin(angle) * side * 9.3;
+      edge.position.z += Math.cos(angle) * side * 9.3;
+      group.add(edge);
+    }
+
+    const dashCount = Math.max(2, Math.floor(length / 24));
+    for (let i = 0; i < dashCount; i += 1) {
+      const t = (i + 0.5) / dashCount;
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(7, 0.025, 0.28), highwayLineMat);
+      dash.position.set(from[0] + dx * t, 0.083, from[1] + dz * t);
+      dash.rotation.y = angle;
+      group.add(dash);
+    }
+  };
+
+  const highways: Array<Array<[number, number]>> = [
+    [[0, -132], [-104, -154], [-228, -188], [-356, -218], [-486, -246]],
+    [[132, -76], [232, -112], [334, -164], [432, -208], [486, -246]],
+    [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456]],
+    [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
+    [[-486, -246], [-590, -210], [-690, -156], [-760, -88]],
+    [[-486, 456], [-610, 432], [-722, 372], [-812, 292]],
+  ];
+  highways.forEach((route) => {
+    for (let i = 0; i < route.length - 1; i += 1) addHighwaySegment(route[i], route[i + 1]);
+  });
+
+  const hubBuildingKeys: WorldAssetKey[] = [
+    'bldg_balcony', 'bldg_wide', 'bldg_shop', 'bldg_3story',
+    'bldg_4story', 'bldg_6story',
+  ];
+
+  const addRegionalHub = (hub: (typeof regionalHubs)[number], hubIndex: number) => {
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(300, 300),
+      regionalGroundMat.clone()
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(hub.x, -0.012, hub.z);
+    ground.receiveShadow = true;
+    group.add(ground);
+
+    const localRoadMat = highwayMat.clone();
+    const crossRoadA = new THREE.Mesh(new THREE.BoxGeometry(250, 0.12, 17), localRoadMat);
+    crossRoadA.position.set(hub.x, 0.035, hub.z);
+    crossRoadA.receiveShadow = true;
+    group.add(crossRoadA);
+    const crossRoadB = new THREE.Mesh(new THREE.BoxGeometry(17, 0.12, 250), localRoadMat);
+    crossRoadB.position.set(hub.x, 0.036, hub.z);
+    crossRoadB.receiveShadow = true;
+    group.add(crossRoadB);
+
+    // A modest four-quadrant town centre: realistic imported buildings, open streets,
+    // and explicit Rapier blockers so cars and pedestrians cannot pass through them.
+    const blocks: Array<[number, number]> = [
+      [-72, -72], [-72, 72], [72, -72], [72, 72],
+      [-112, 0], [112, 0], [0, -112], [0, 112],
+    ];
+    blocks.forEach(([ox, oz], index) => {
+      const x = hub.x + ox;
+      const z = hub.z + oz;
+      const height = 12 + ((index * 7 + hubIndex * 5) % 5) * 4.2;
+      const key = hubBuildingKeys[(index + hubIndex * 2) % hubBuildingKeys.length];
+      const building = worldAssets?.cloneFitted(key, { height, disableCastShadow: true });
+      if (building) {
+        building.position.set(x, 0, z);
+        building.rotation.y = ((index * 0.37) + (hubIndex * 0.61)) % (Math.PI * 2);
+        group.add(building);
+      } else {
+        const fallback = new THREE.Mesh(
+          new THREE.BoxGeometry(15, height, 15),
+          new THREE.MeshStandardMaterial({ color: 0xb8a38b, roughness: 0.9 })
+        );
+        fallback.position.set(x, height * 0.5, z);
+        group.add(fallback);
+      }
+      colliders.push({ x, y: height * 0.5, z, w: 17, h: height, d: 17 });
+    });
+
+    // Market-side shade trees and streetlights make each town recognisable without
+    // repeating Accra's exact skyline.
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2 + hubIndex * 0.23;
+      const x = hub.x + Math.cos(angle) * 132;
+      const z = hub.z + Math.sin(angle) * 132;
+      const foliage = worldAssets?.cloneFitted(i % 2 === 0 ? 'palm_1' : 'palm_2', {
+        height: 7.4 + (i % 3) * 0.8,
+        disableCastShadow: true,
+      });
+      if (foliage) {
+        foliage.position.set(x, 0, z);
+        foliage.rotation.y = angle;
+        group.add(foliage);
+      }
+    }
+
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512;
+    labelCanvas.height = 112;
+    const labelCtx = labelCanvas.getContext('2d');
+    if (labelCtx) {
+      labelCtx.fillStyle = 'rgba(11,17,24,0.9)';
+      labelCtx.fillRect(0, 0, 512, 112);
+      labelCtx.strokeStyle = '#e5b34f';
+      labelCtx.lineWidth = 5;
+      labelCtx.strokeRect(3, 3, 506, 106);
+      labelCtx.fillStyle = '#f6f0df';
+      labelCtx.font = 'bold 42px sans-serif';
+      labelCtx.textAlign = 'center';
+      labelCtx.textBaseline = 'middle';
+      labelCtx.fillText(hub.name.toUpperCase(), 256, 55);
+    }
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(22, 4.8),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(labelCanvas),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    label.position.set(hub.x, 19, hub.z - 118);
+    group.add(label);
+  };
+
+  regionalHubs.forEach((hub, index) => addRegionalHub(hub, index));
+
   const getDistrictName = (x: number, z: number): string => {
     if (Math.abs(x) <= 28 && Math.abs(z) <= 28) return 'Makola Market';
-    if (z > 78) return 'Jamestown Coast';
-    if (z < -48) return 'Black Crown Ridge';
-    if (x > 46) return 'Osu Strip';
-    if (x < -46) return 'Adabraka West';
-    return 'Kwame Nkrumah Ave';
+    if (x >= -170 && x <= 170 && z >= -170 && z <= 170) {
+      if (z > 78) return 'Jamestown Coast';
+      if (z < -48) return 'Black Crown Ridge';
+      if (x > 46) return 'Osu Strip';
+      if (x < -46) return 'Adabraka West';
+      return 'Accra Central';
+    }
+    for (const hub of regionalHubs) {
+      if (Math.hypot(x - hub.x, z - hub.z) <= 155) return hub.name;
+    }
+    if (x < -640 && z > 180) return 'Western Coastal Road';
+    if (x < -300 && z < -100) return 'Kumasi Highway';
+    if (x > 300 && z < -100) return 'Eastern Corridor';
+    if (z > 400) return 'Northern Trade Route';
+    return 'Ghana Highway';
   };
 
   return {
