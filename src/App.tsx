@@ -128,6 +128,146 @@ const INITIAL_HUD: HudSnapshot = {
   rapierReady: false,
 };
 
+function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => void }) {
+  const mapX = (x: number) => 360 + x * 0.4;
+  const mapY = (z: number) => 360 + z * 0.4;
+  const pointList = (points: Array<[number, number]>) =>
+    points.map(([x, z]) => \`\${mapX(x)},\${mapY(z)}\`).join(' ');
+  const routes: Array<Array<[number, number]>> = [
+    [[0, -132], [-104, -154], [-228, -188], [-356, -218], [-486, -246]],
+    [[132, -76], [232, -112], [334, -164], [432, -208], [486, -246]],
+    [[-46, 132], [-148, 205], [-252, 286], [-366, 370], [-486, 456], [-610, 432], [-722, 372], [-760, 292]],
+    [[12, -132], [38, 16], [72, 180], [106, 346], [144, 510], [160, 666]],
+  ];
+  const hubs = [
+    { name: 'ACCRA', x: 0, z: 0, kind: 'capital' },
+    { name: 'KUMASI', x: -520, z: -250, kind: 'city' },
+    { name: 'KOFORIDUA', x: 520, z: -250, kind: 'city' },
+    { name: 'CAPE COAST', x: -520, z: 460, kind: 'coast' },
+    { name: 'TAMALE', x: 160, z: 690, kind: 'city' },
+    { name: 'TAKORADI', x: -760, z: 292, kind: 'coast' },
+  ];
+  const hasTarget = hud.campaignTargetX !== null && hud.campaignTargetZ !== null;
+  const playerX = mapX(hud.playerX);
+  const playerY = mapY(hud.playerZ);
+  const targetX = hasTarget ? mapX(hud.campaignTargetX!) : 0;
+  const targetY = hasTarget ? mapY(hud.campaignTargetZ!) : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
+      <div className="w-full max-w-7xl max-h-[96vh] h-full flex flex-col bg-[#101820] border border-[rgba(245,158,11,0.48)] shadow-2xl">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[rgba(255,255,255,0.12)]">
+          <div>
+            <div className="text-[9px] uppercase tracking-[0.34em] text-[#e8ad45]">Blackstar navigation</div>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-[#f3f0e8]">GHANA · WORLD MAP</h2>
+            <p className="text-[10px] text-[rgba(243,240,232,0.55)] mt-0.5">Regional roads · Story destinations · Crew territory</p>
+          </div>
+          <button type="button" onClick={onClose} className="px-4 py-2 border border-[rgba(255,255,255,0.2)] text-xs font-semibold uppercase tracking-wider text-[#f3f0e8] hover:border-[#f6bd45] hover:text-[#f6bd45]">
+            Return to game
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px] min-h-0 flex-1">
+          <div className="min-h-[300px] p-3 sm:p-5 flex items-center justify-center bg-[#0d141b]">
+            <svg viewBox="0 0 720 720" className="w-full h-full max-h-[calc(96vh-130px)]" role="img" aria-label="Blackstar Ghana world map with roads, regional cities, player position and mission destination">
+              <defs>
+                <pattern id="blackstar-map-grid" width="36" height="36" patternUnits="userSpaceOnUse">
+                  <path d="M 36 0 L 0 0 0 36" fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="1" />
+                </pattern>
+                <radialGradient id="blackstar-map-glow">
+                  <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <rect x="0" y="0" width="720" height="720" rx="8" fill="#121d26" />
+              <rect x="0" y="0" width="720" height="720" rx="8" fill="url(#blackstar-map-grid)" />
+              <path d="M0 590 C120 555 160 610 280 590 S500 635 720 580" fill="none" stroke="#164a62" strokeWidth="28" opacity="0.22" />
+              <text x="28" y="42" fill="#64748b" fontSize="12" letterSpacing="4">NORTH ↑</text>
+              <text x="30" y="690" fill="#64748b" fontSize="11" letterSpacing="2">BLACKSTAR REGIONAL NETWORK</text>
+
+              {routes.map((route, index) => (
+                <g key={index}>
+                  <polyline points={pointList(route)} fill="none" stroke="#273640" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+                  <polyline points={pointList(route)} fill="none" stroke="#d1b56c" strokeWidth="1.8" strokeDasharray="9 9" strokeLinecap="round" opacity="0.9" />
+                </g>
+              ))}
+
+              <g opacity="0.55">
+                <rect x={mapX(-96)} y={mapY(-96)} width="76.8" height="76.8" fill="none" stroke="#84909a" strokeWidth="3" />
+                <rect x={mapX(-38)} y={mapY(-38)} width="30.4" height="30.4" fill="none" stroke="#84909a" strokeWidth="2" />
+                <text x={mapX(-96) + 3} y={mapY(-96) - 10} fill="#8b9aa7" fontSize="9">ACCRA RING ROAD</text>
+              </g>
+
+              {hubs.map((hub) => {
+                const x = mapX(hub.x);
+                const y = mapY(hub.z);
+                const isCapital = hub.kind === 'capital';
+                return (
+                  <g key={hub.name}>
+                    <circle cx={x} cy={y} r={isCapital ? 17 : 12} fill={isCapital ? "url(#blackstar-map-glow)" : "#f59e0b"} opacity="0.24" />
+                    <circle cx={x} cy={y} r={isCapital ? 7 : 5} fill={isCapital ? "#f6bd45" : "#b6c0c8"} stroke="#101820" strokeWidth="2" />
+                    <text x={x + 12} y={y - 10} fill={isCapital ? "#f6bd45" : "#cbd5e1"} fontSize="11" fontWeight="700" letterSpacing="1">{hub.name}</text>
+                  </g>
+                );
+              })}
+
+              {hasTarget && (
+                <g>
+                  <line x1={playerX} y1={playerY} x2={targetX} y2={targetY} stroke="#f6bd45" strokeWidth="2.3" strokeDasharray="8 8" opacity="0.85" />
+                  <circle cx={targetX} cy={targetY} r="17" fill="none" stroke="#f6bd45" strokeWidth="2" />
+                  <path d={\`M \${targetX} \${targetY - 9} L \${targetX + 8} \${targetY} L \${targetX} \${targetY + 9} L \${targetX - 8} \${targetY} Z\`} fill="#f6bd45" />
+                  <text x={targetX + 14} y={targetY + 24} fill="#f6bd45" fontSize="10" fontWeight="700">NEXT MISSION</text>
+                </g>
+              )}
+              <g>
+                <circle cx={playerX} cy={playerY} r="16" fill="#38bdf8" opacity="0.18" />
+                <circle cx={playerX} cy={playerY} r="7" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2" />
+                <text x={playerX + 13} y={playerY - 12} fill="#7dd3fc" fontSize="10" fontWeight="700">BRUCE</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside className="border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.12)] p-5 flex flex-col gap-5 overflow-y-auto">
+            <section>
+              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45]">Current position</div>
+              <div className="font-display text-xl font-bold text-[#f3f0e8] mt-1">{hud.districtName}</div>
+              <div className="text-[11px] text-[rgba(243,240,232,0.54)] mt-1">Player marker · Blue</div>
+            </section>
+            <section className="border-t border-[rgba(255,255,255,0.1)] pt-4">
+              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45]">Story destination</div>
+              <div className="font-display text-xl font-bold text-[#f3f0e8] mt-1">{hud.campaignLocation}</div>
+              <div className="text-xs leading-relaxed text-[rgba(243,240,232,0.64)] mt-2">{hud.campaignMissionTitle}</div>
+              {hasTarget ? (
+                <div className="mt-3 text-sm font-mono-num font-bold text-[#f6bd45]">
+                  {Math.round(Math.hypot(hud.campaignTargetX! - hud.playerX, hud.campaignTargetZ! - hud.playerZ)).toLocaleString()} m away
+                </div>
+              ) : (
+                <div className="mt-3 text-xs text-[rgba(243,240,232,0.5)]">No active travel marker.</div>
+              )}
+            </section>
+            <section className="border-t border-[rgba(255,255,255,0.1)] pt-4">
+              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45] mb-3">Regional hubs</div>
+              <div className="flex flex-col gap-2">
+                {hubs.map((hub) => (
+                  <div key={hub.name} className="flex items-center justify-between text-xs">
+                    <span className="text-[rgba(243,240,232,0.72)]">{hub.name}</span>
+                    <span className="text-[9px] uppercase tracking-wider text-[rgba(243,240,232,0.38)]">{hub.kind === 'capital' ? 'Capital' : hub.kind === 'coast' ? 'Coastal' : 'Regional'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section className="mt-auto border-t border-[rgba(255,255,255,0.1)] pt-4">
+              <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.55)]"><span className="w-2 h-2 rounded-full bg-sky-400" /> Bruce · Player</div>
+              <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.55)] mt-2"><span className="w-2 h-2 rotate-45 bg-[#f6bd45]" /> Next mission</div>
+              <div className="text-[10px] leading-relaxed text-[rgba(243,240,232,0.42)] mt-4">Press M or Esc to return to the game. The gold road lines connect the story regions.</div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
@@ -355,7 +495,7 @@ export default function App() {
             </div>
 
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
-              Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
+              Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · M Map · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
             </div>
           </div>
         </div>
@@ -500,8 +640,12 @@ export default function App() {
         </div>
       )}
 
+      {hud.phase === 'paused' && hud.mapOpen && (
+        <CampaignWorldMap hud={hud} onClose={() => engineRef.current?.toggleWorldMap()} />
+      )}
+
       {/* Pause Modal */}
-      {hud.phase === 'paused' && (
+      {hud.phase === 'paused' && !hud.mapOpen && (
         <div className="fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.62)] p-6">
           <div className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5">
             <div className="flex flex-col gap-1">
