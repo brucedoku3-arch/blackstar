@@ -159,7 +159,7 @@ export function getTrafficFollowingSpeed(
 ): number {
   if (
     !Number.isFinite(cruiseSpeed) || cruiseSpeed <= 0 ||
-    !Number.isFinite(gap) || !Number.isFinite(leaderSpeed) ||
+    Number.isNaN(gap) || gap === -Infinity || !Number.isFinite(leaderSpeed) ||
     !Number.isFinite(minimumGap) || minimumGap < 0 ||
     !Number.isFinite(timeHeadway) || timeHeadway <= 0
   ) return 0;
