@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { claimVehicleForPlayer, disposeVehicleMaterials } from './vehicles';
+import { Phase4VfxPool } from './phase4Weapons';
 
 test('a stolen traffic vehicle becomes a parked personal vehicle after entry', () => {
   const vehicle = { isTraffic: true, isPoliceChaser: false, sirenOn: false };
@@ -120,4 +121,38 @@ test('GLB registry releases a model that finishes parsing after shutdown', async
   assert.equal(geometryDisposals, 1);
   assert.equal(materialDisposals, 1);
   assert.equal(registry.getEntry('crate'), null);
+});
+
+
+test('Phase 4 VFX pool disposal releases pooled geometries and materials exactly once', () => {
+  const scene = new THREE.Scene();
+  const pool = new Phase4VfxPool(scene, 4);
+  pool.spawnDecal(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 'concrete');
+  pool.spawnDecal(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), 'metal');
+  pool.spawnDecal(new THREE.Vector3(2, 0, 0), new THREE.Vector3(0, 1, 0), 'dirt');
+  pool.spawnDecal(new THREE.Vector3(3, 0, 0), new THREE.Vector3(0, 1, 0), 'flesh');
+  pool.spawnShockwave(new THREE.Vector3(0, 0, 0), 8);
+  pool.spawnRocket(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 20, 4, 8);
+  pool.spawnGrenade(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 12, 4, 8);
+
+  const meshes = scene.children.filter((object) => (object as THREE.Mesh).isMesh) as THREE.Mesh[];
+  const geometries = [...new Set(meshes.map((mesh) => mesh.geometry))];
+  const materials = [...new Set(meshes.flatMap((mesh) => Array.isArray(mesh.material) ? mesh.material : [mesh.material]))];
+  const geometryDisposals = new Map<THREE.BufferGeometry, number>();
+  const materialDisposals = new Map<THREE.Material, number>();
+  geometries.forEach((geometry) => {
+    geometry.addEventListener('dispose', () => geometryDisposals.set(geometry, (geometryDisposals.get(geometry) ?? 0) + 1));
+  });
+  materials.forEach((material) => {
+    material.addEventListener('dispose', () => materialDisposals.set(material, (materialDisposals.get(material) ?? 0) + 1));
+  });
+
+  pool.dispose();
+  pool.dispose();
+
+  assert.equal(scene.children.length, 0);
+  assert.equal(pool.projectiles.length, 0);
+  assert.equal(pool.shockwaves.length, 0);
+  assert.ok(geometries.every((geometry) => geometryDisposals.get(geometry) === 1));
+  assert.ok(materials.every((material) => materialDisposals.get(material) === 1));
 });
