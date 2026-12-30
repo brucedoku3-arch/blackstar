@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -47,4 +47,17 @@ test('invalid wanted levels never produce police contact damage', () => {
   assert.equal(getPoliceContactDamage(Number.NaN), 0);
   assert.equal(getPoliceContactDamage(Number.POSITIVE_INFINITY), 0);
   assert.equal(getPoliceContactDamage(-1), 0);
+});
+
+
+test('NPC dialogue choices require a living nearby speaker', () => {
+  assert.equal(canResolveNpcDialogue('idleChat', 4), true);
+  assert.equal(canResolveNpcDialogue('wander', 8.5), true);
+  assert.equal(canResolveNpcDialogue('wander', 8.51), false);
+  assert.equal(canResolveNpcDialogue('fleePanic', 2), false);
+  assert.equal(canResolveNpcDialogue('cower', 1), false);
+  assert.equal(canResolveNpcDialogue('falling', 1), false);
+  assert.equal(canResolveNpcDialogue('defeated', 1), false);
+  assert.equal(canResolveNpcDialogue('idleChat', Number.NaN), false);
+  assert.equal(canResolveNpcDialogue('idleChat', 2, Number.POSITIVE_INFINITY), false);
 });
