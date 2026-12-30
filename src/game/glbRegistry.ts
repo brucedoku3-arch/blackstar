@@ -5,6 +5,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { GlbSlotKey, GlbSlotStatus, SkinTonePreset } from './types';
+import { disposeObject3DResources } from './worldAssets';
 
 export interface LoadedGlbEntry {
   scene: THREE.Group;
@@ -224,6 +225,18 @@ export class GlbAssetRegistry {
   private errors = new Map<GlbSlotKey, string>();
   private listeners = new Set<(slot: GlbSlotKey) => void>();
   private skinTone: SkinTonePreset = readSavedSkinTone();
+
+  /** Release registry-owned source models and their shared GPU resources at shutdown. */
+  public dispose(): void {
+    const roots = new Set<THREE.Object3D>();
+    for (const entry of this.entries.values()) roots.add(entry.scene);
+    for (const entry of this.enemyEntries) roots.add(entry.scene);
+    disposeObject3DResources(roots);
+    this.entries.clear();
+    this.enemyEntries = [];
+    this.errors.clear();
+    this.listeners.clear();
+  }
 
   public getSkinTone(): SkinTonePreset {
     return this.skinTone;

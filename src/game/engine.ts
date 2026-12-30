@@ -7496,6 +7496,7 @@ export class GameEngine {
     clearTimeout(this.frameId);
     this.detachEvents();
     this.unsubGlb?.();
+    this.glbRegistry?.dispose();
     this.exitPointerLockSafe();
     this.ragdolls?.clearAll();
     for (const vehicle of this.vehicles) {
