@@ -1383,6 +1383,10 @@ export class GameEngine {
       this.emitHud();
       return;
     }
+    if (this.territoryWarActive) {
+      this.setStatusNote('Finish the district battle before accepting a cargo contract', 2.6);
+      return;
+    }
     if (this.taxiJobActive || this.streetRaceActive) {
       this.setStatusNote('Finish or cancel the current driving event first', 2.4);
       return;
@@ -1420,6 +1424,10 @@ export class GameEngine {
       if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
       this.setStatusNote('Taxi fare cancelled', 1.8);
       this.emitHud();
+      return;
+    }
+    if (this.territoryWarActive) {
+      this.setStatusNote('Finish the district battle before accepting a taxi fare', 2.6);
       return;
     }
     if (this.courierJobActive || this.streetRaceActive) {
@@ -1710,6 +1718,9 @@ export class GameEngine {
       this.streetRaceActive = false; this.streetRaceRoute = null;
       if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
       this.setStatusNote('Street race cancelled',1.8); this.emitHud(); return;
+    }
+    if (this.territoryWarActive) {
+      this.setStatusNote('Finish the district battle before entering a street race',2.6); return;
     }
     if (this.taxiJobActive || this.courierJobActive) {
       this.setStatusNote('Finish or cancel the current driving contract first',2.5); return;
