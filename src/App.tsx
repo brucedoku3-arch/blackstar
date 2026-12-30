@@ -173,7 +173,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
   const targetY = hasTarget ? mapY(hud.campaignTargetZ!) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
+    <div className="blackstar-world-map fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
       <div className="w-full max-w-7xl max-h-[96vh] h-full flex flex-col bg-[#101820] border border-[rgba(245,158,11,0.48)] shadow-2xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[rgba(255,255,255,0.12)]">
           <div>
@@ -431,7 +431,7 @@ export default function App() {
 
       {/* Loading screen while Rapier WASM initializes */}
       {hud.phase === 'loading' && !hud.webglError && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0e141b]">
+        <div className="blackstar-loading-screen fixed inset-0 z-40 flex items-center justify-center bg-[#0e141b]">
           <div className="flex flex-col items-center gap-3">
             <span className="font-display text-4xl font-extrabold tracking-widest text-[#f3f0e8]">BLACK STAR</span>
             <span className="text-xs text-[rgba(243,240,232,0.6)]">Loading Accra · Makola Market...</span>
@@ -441,7 +441,7 @@ export default function App() {
 
       {/* Title Screen floating over live animated Mesa Proving Ground */}
       {hud.phase === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-8 md:p-12">
+        <div className="blackstar-title-screen pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-8 md:p-12">
           {/* Subtle top-left world scrim behind lockup for crisp contrast */}
           <div
             className="fixed inset-0 pointer-events-none"
@@ -640,7 +640,7 @@ export default function App() {
 
       {/* Mission 1 Complete Overlay */}
       {hud.phase === 'playing' && hud.missionStage === 'mission_complete' && (
-        <div className="fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.74)] p-6">
+        <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.74)] p-6">
           <div className="w-full max-w-md bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <div className="text-xs font-bold tracking-widest uppercase text-[#f59e0b]">
@@ -697,7 +697,7 @@ export default function App() {
 
       {/* Pause Modal */}
       {hud.phase === 'paused' && !hud.mapOpen && (
-        <div className="fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.62)] p-6">
+        <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.62)] p-6">
           <div className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">Paused</h2>
@@ -734,7 +734,7 @@ export default function App() {
 
       {/* Game Over Modal */}
       {hud.phase === 'gameover' && (
-        <div className="fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.68)] p-6">
+        <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.68)] p-6">
           <div className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5">
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-4xl font-bold text-[#ef4444] leading-none">Down</h2>

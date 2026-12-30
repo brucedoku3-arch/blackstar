@@ -199,7 +199,7 @@ export function GameHud({
   const waypointBearing = Math.atan2(waypointDx, waypointDz) - hud.playerYaw;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+    <div className="blackstar-game-hud pointer-events-none fixed inset-0 z-10 overflow-hidden">
       {/* Subtle underwater diving tint when submerged in the Atlantic harbor */}
       {hud.isDiving && (
         <div
@@ -246,7 +246,7 @@ export function GameHud({
       ))}
 
       {hasCampaignWaypoint && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(245,158,11,0.48)] shadow-lg">
+        <div className="blackstar-hud-waypoint fixed top-5 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(245,158,11,0.48)] shadow-lg">
           <span
             className="text-[#f6bd45] text-2xl leading-none transition-transform"
             style={{ transform: `rotate(${waypointBearing}rad)` }}
@@ -266,7 +266,7 @@ export function GameHud({
       )}
 
       {/* Top-left compact score & wave readout (unboxed typographic cluster) */}
-      <div className="fixed top-5 left-5 flex flex-col gap-1 px-3.5 py-2.5 bg-[rgba(14,20,27,0.72)] border border-[rgba(255,255,255,0.12)]">
+      <div className="blackstar-hud-info fixed top-5 left-5 flex flex-col gap-1 px-3.5 py-2.5 bg-[rgba(14,20,27,0.72)] border border-[rgba(255,255,255,0.12)]">
         {hud.weaponsDrawn ? (
           <>
             <div className="flex items-baseline gap-3">
@@ -325,7 +325,7 @@ export function GameHud({
       </div>
 
       {/* Top-right Wanted Stars & compact icon controls (pointer-events-auto) */}
-      <div className="pointer-events-auto fixed top-5 right-5 flex items-center gap-2">
+      <div className="blackstar-hud-actions pointer-events-auto fixed top-5 right-5 flex items-center gap-2">
         {hud.wantedLevel > 0 && (
           <div className="pointer-events-none flex items-center gap-1.5 px-2.5 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(239,68,68,0.45)] mr-1">
             <div className="flex items-center gap-0.5">
@@ -573,7 +573,7 @@ export function GameHud({
 
       {/* Bottom-center Vehicle prompt, NPC talk prompt, Story prompt, Flash Drive prompt & Dialogues */}
       {(hud.vehiclePrompt || hud.npcTalkPrompt || hud.safehousePrompt || hud.propertyPrompt || hud.streetRacePrompt || hud.garagePrompt || hud.territoryWarPrompt || hud.activeNpcDialogue || hud.storyPrompt || hud.driveNearby || hud.dialogue) && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]">
+        <div className="blackstar-hud-prompts fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]">
           {hud.vehiclePrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.9)] border border-[#f59e0b] text-xs font-semibold text-[#fbbf24]">
               {hud.vehiclePrompt}
@@ -799,7 +799,7 @@ export function GameHud({
       </div>
 
       {/* Bottom-right Accra Minimap Radar + Vehicle Dashboard or Weapon/Ammo Counter */}
-      <div className="fixed bottom-5 right-5 flex flex-col items-end gap-2">
+      <div className="blackstar-hud-radar fixed bottom-5 right-5 flex flex-col items-end gap-2">
         <MinimapCanvas hud={hud} />
         {hud.inVehicle ? (
           <div className="flex flex-col items-end gap-1.5 px-3.5 py-2.5 bg-[rgba(14,20,27,0.82)] border border-[rgba(245,158,11,0.45)] min-w-[240px]">

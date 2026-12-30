@@ -73,3 +73,273 @@ input[type='range'].kestrel-slider::-moz-range-thumb {
   background: rgba(255, 255, 255, 0.2);
   border-radius: 2px;
 }
+
+
+/* Player-facing layout refinements */
+:root {
+  color-scheme: dark;
+  --blackstar-safe-top: env(safe-area-inset-top, 0px);
+  --blackstar-safe-right: env(safe-area-inset-right, 0px);
+  --blackstar-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --blackstar-safe-left: env(safe-area-inset-left, 0px);
+}
+
+button {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #f6bd45;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .blackstar-game-hud {
+    padding-top: var(--blackstar-safe-top);
+  }
+
+  .blackstar-hud-info {
+    top: calc(var(--blackstar-safe-top) + 0.65rem);
+    left: calc(var(--blackstar-safe-left) + 0.65rem);
+    right: auto;
+    width: min(58vw, 19rem);
+    max-height: 27vh;
+    overflow: auto;
+    padding: 0.55rem 0.65rem;
+    gap: 0.2rem;
+    background: rgba(10, 16, 23, 0.88);
+    backdrop-filter: blur(10px);
+  }
+
+  .blackstar-hud-info > div:first-child {
+    font-size: clamp(1rem, 4.8vw, 1.45rem);
+    line-height: 1.05;
+  }
+
+  .blackstar-hud-info > div:nth-last-child(2),
+  .blackstar-hud-info > div:last-child {
+    font-size: 0.55rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.45rem;
+  }
+
+  .blackstar-hud-actions {
+    top: calc(var(--blackstar-safe-top) + 0.65rem);
+    right: calc(var(--blackstar-safe-right) + 0.65rem);
+    max-width: 38vw;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+
+  .blackstar-hud-actions > button {
+    min-height: 2.45rem;
+    padding: 0.55rem;
+  }
+
+  .blackstar-hud-actions > button[title="Open Physics Tuning & 3D Asset Slots"] {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .blackstar-hud-actions > button[title="Open Physics Tuning & 3D Asset Slots"] svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .blackstar-hud-waypoint {
+    top: calc(var(--blackstar-safe-top) + 5.1rem);
+    left: 50%;
+    width: min(92vw, 28rem);
+    gap: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    justify-content: center;
+    z-index: 12;
+  }
+
+  .blackstar-hud-waypoint > span:first-child {
+    font-size: 1.15rem;
+  }
+
+  .blackstar-hud-waypoint > div {
+    min-width: 0;
+  }
+
+  .blackstar-hud-waypoint > div > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 42vw;
+  }
+
+  .blackstar-hud-radar {
+    right: calc(var(--blackstar-safe-right) + 0.65rem);
+    bottom: calc(var(--blackstar-safe-bottom) + 0.7rem);
+    gap: 0.35rem;
+  }
+
+  .blackstar-hud-radar canvas {
+    width: clamp(5.25rem, 23vw, 7rem);
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .blackstar-hud-prompts {
+    bottom: calc(var(--blackstar-safe-bottom) + 5.2rem);
+    width: min(92vw, 34rem);
+    max-width: none;
+    text-align: center;
+  }
+
+  .blackstar-asset-dock {
+    bottom: calc(var(--blackstar-safe-bottom) + 0.35rem);
+    width: calc(100vw - var(--blackstar-safe-left) - var(--blackstar-safe-right) - 1rem) !important;
+    max-width: 880px;
+  }
+
+  .blackstar-overlay {
+    padding: calc(var(--blackstar-safe-top) + 0.75rem) 0.75rem calc(var(--blackstar-safe-bottom) + 0.75rem);
+  }
+
+  .blackstar-overlay > div {
+    max-height: calc(100dvh - var(--blackstar-safe-top) - var(--blackstar-safe-bottom) - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .blackstar-title-screen {
+    pointer-events: auto;
+    padding: calc(var(--blackstar-safe-top) + 1rem) calc(var(--blackstar-safe-right) + 1rem) calc(var(--blackstar-safe-bottom) + 1rem) calc(var(--blackstar-safe-left) + 1rem);
+    gap: 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .blackstar-loading-screen {
+    padding: 1.25rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .blackstar-hud-info {
+    width: 56vw;
+    max-height: 23vh;
+  }
+
+  .blackstar-hud-actions {
+    max-width: 40vw;
+  }
+
+  .blackstar-hud-waypoint {
+    top: calc(var(--blackstar-safe-top) + 4.7rem);
+    font-size: 0.7rem;
+  }
+
+  .blackstar-hud-radar canvas {
+    width: 5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Keep the tuning workspace usable without covering the game on short screens. */
+.blackstar-asset-dock > div {
+  max-height: min(72dvh, 680px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  backdrop-filter: blur(14px);
+}
+
+.blackstar-world-map > div {
+  max-height: calc(100dvh - var(--blackstar-safe-top) - var(--blackstar-safe-bottom) - 1rem);
+  min-height: 0;
+}
+
+.blackstar-world-map svg {
+  max-height: min(72vh, 680px);
+}
+
+.blackstar-loading-screen > div::before {
+  content: "";
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid rgba(243, 240, 232, 0.16);
+  border-top-color: #f6bd45;
+  border-radius: 50%;
+  animation: blackstar-loading-spin 900ms linear infinite;
+}
+
+@keyframes blackstar-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 760px) {
+  .blackstar-asset-dock > div {
+    max-height: min(68dvh, 560px);
+    padding: 0.7rem;
+  }
+
+  .blackstar-asset-dock > div > div:first-child {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .blackstar-asset-dock > div > div:first-child > div:last-child {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .blackstar-asset-dock button {
+    min-height: 2.4rem;
+  }
+
+  .blackstar-world-map {
+    padding-top: calc(var(--blackstar-safe-top) + 0.4rem);
+    padding-bottom: calc(var(--blackstar-safe-bottom) + 0.4rem);
+  }
+
+  .blackstar-world-map > div {
+    height: auto;
+    max-height: calc(100dvh - var(--blackstar-safe-top) - var(--blackstar-safe-bottom) - 0.8rem);
+  }
+
+  .blackstar-world-map > div > div:first-child {
+    padding: 0.8rem 1rem;
+  }
+
+  .blackstar-world-map > div > div:first-child h2 {
+    font-size: clamp(1.25rem, 5vw, 1.8rem);
+  }
+
+  .blackstar-world-map svg {
+    max-height: 43vh;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 900px) {
+  .blackstar-hud-radar canvas {
+    width: 4.5rem;
+  }
+
+  .blackstar-asset-dock > div {
+    max-height: 58dvh;
+  }
+
+  .blackstar-world-map svg {
+    max-height: 38vh;
+  }
+}

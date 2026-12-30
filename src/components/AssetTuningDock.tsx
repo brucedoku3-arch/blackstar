@@ -66,7 +66,7 @@ export function AssetTuningDock({
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none"
+      className="blackstar-asset-dock fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none"
       style={{ width: 'min(880px, 92vw)' }}
     >
       {/* Collapsible handle */}
