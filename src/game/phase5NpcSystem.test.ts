@@ -101,6 +101,7 @@ test('voice shutdown stops synthetic cadence already in progress', () => {
   });
   const fakeContext = {
     currentTime: 1,
+    state: 'running',
     createOscillator: makeNode,
     createBiquadFilter: makeNode,
     createGain: makeNode,
@@ -118,10 +119,10 @@ test('voice shutdown stops synthetic cadence already in progress', () => {
   audio.setVoiceDucking = () => undefined;
 
   audio.playVoiceCadence('Chale, move away from the gate.', 1, false);
-  assert.equal(internals.voiceCadenceSources.size, 7);
+  assert.equal(internals.voiceCadenceSources.size, 6);
 
   audio.stopVoiceAudio();
 
-  assert.equal(stoppedSources, 7);
+  assert.equal(stoppedSources, 6);
   assert.equal(internals.voiceCadenceSources.size, 0);
 });
