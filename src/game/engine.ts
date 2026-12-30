@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
 import { sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -5348,7 +5348,7 @@ export class GameEngine {
 
     // Vehicle-vs-vehicle bounce & collision damage
     for (const other of this.vehicles) {
-      if (other.id <= v.id || other.destroyed) continue;
+      if (!shouldResolveVehicleCollisionPair(v.id, other.id, isPlayerVehicle) || other.destroyed) continue;
       if (Math.abs(other.pos.y - v.pos.y) > 2.2) continue;
       const dx = v.pos.x - other.pos.x;
       const dz = v.pos.z - other.pos.z;

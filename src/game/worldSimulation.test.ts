@@ -155,3 +155,22 @@ test('pursuit advances from the first corner to the next instead of stalling on 
   assert.ok(Math.hypot(second.x - first.x, second.z - first.z) > 1.25);
   assert.equal(getPursuitAvoidanceWaypoint(second, { x: 10, z: 0 }, [building], 1.2), null);
 });
+
+
+import { shouldResolveVehicleCollisionPair } from './worldSimulation';
+
+test('player-driven vehicles resolve contact with both lower- and higher-id traffic', () => {
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, true), true);
+  assert.equal(shouldResolveVehicleCollisionPair(20, 25, true), true);
+});
+
+test('ambient vehicle pairs are resolved once by the lower id', () => {
+  assert.equal(shouldResolveVehicleCollisionPair(5, 20, false), true);
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, false), false);
+  assert.equal(shouldResolveVehicleCollisionPair(5, 5, false), false);
+});
+
+test('invalid vehicle identifiers are ignored by collision-pair selection', () => {
+  assert.equal(shouldResolveVehicleCollisionPair(Number.NaN, 4, true), false);
+  assert.equal(shouldResolveVehicleCollisionPair(4, Number.POSITIVE_INFINITY, true), false);
+});

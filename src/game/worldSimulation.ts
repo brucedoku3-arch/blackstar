@@ -323,3 +323,14 @@ export function getPursuitAvoidanceWaypoint(
     Math.hypot(nearest.x - from.x, nearest.z - from.z) ? candidate : nearest
   );
 }
+
+
+/** Player-driven contacts are checked against every other vehicle; ambient pairs are checked once. */
+export function shouldResolveVehicleCollisionPair(
+  vehicleId: number,
+  otherVehicleId: number,
+  isPlayerVehicle: boolean,
+): boolean {
+  if (!Number.isFinite(vehicleId) || !Number.isFinite(otherVehicleId) || vehicleId === otherVehicleId) return false;
+  return isPlayerVehicle || otherVehicleId > vehicleId;
+}
