@@ -41,6 +41,7 @@ export class GameAudio {
   private oceanFilter: BiquadFilterNode | null = null;
   private oceanGain: GainNode | null = null;
   private scannerStaticSource: AudioBufferSourceNode | null = null;
+  private readonly voiceCadenceSources = new Set<OscillatorNode>();
 
   // AERadioTrackManager
   private radio = new AERadioTrackManager();
@@ -226,6 +227,8 @@ export class GameAudio {
       osc.connect(formant1);
       formant1.connect(g);
       g.connect(out);
+      this.voiceCadenceSources.add(osc);
+      osc.onended = () => this.voiceCadenceSources.delete(osc);
       osc.start(t);
       osc.stop(t + dur + 0.02);
 
@@ -510,12 +513,16 @@ export class GameAudio {
     }
   }
 
-  /** Stop speech-adjacent scanner audio when leaving gameplay or shutting down. */
+  /** Stop speech-adjacent audio when leaving gameplay or shutting down. */
   public stopVoiceAudio(): void {
     if (this.scannerStaticSource) {
       try { this.scannerStaticSource.stop(); } catch { /* already stopped */ }
       this.scannerStaticSource = null;
     }
+    for (const source of this.voiceCadenceSources) {
+      try { source.stop(); } catch { /* already stopped */ }
+    }
+    this.voiceCadenceSources.clear();
     this.setVoiceDucking(false);
   }
 

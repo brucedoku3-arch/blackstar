@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, VoiceDuckCoordinator } from './phase5NpcSystem';
+import { GameAudio } from './audio';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -76,4 +77,82 @@ test('NPC dialogue choices require a living nearby speaker', () => {
   assert.equal(canResolveNpcDialogue('defeated', 1), false);
   assert.equal(canResolveNpcDialogue('idleChat', Number.NaN), false);
   assert.equal(canResolveNpcDialogue('idleChat', 2, Number.POSITIVE_INFINITY), false);
+});
+
+
+test('voice shutdown stops synthetic cadence already in progress', () => {
+  let stoppedSources = 0;
+  const makeParam = () => ({
+    value: 0,
+    setValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+    linearRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+  });
+  const makeNode = () => ({
+    connect: () => undefined,
+    start: () => undefined,
+    stop: (...args: unknown[]) => { if (args.length === 0) stoppedSources++; },
+    frequency: makeParam(),
+    gain: makeParam(),
+    Q: { value: 0 },
+    type: 'triangle',
+    onended: null as (() => void) | null,
+  });
+  const fakeContext = {
+    currentTime: 1,
+    state: 'running',
+    createOscillator: makeNode,
+    createBiquadFilter: makeNode,
+    createGain: makeNode,
+  };
+  const audio = new GameAudio();
+  const internals = audio as unknown as {
+    ctx: AudioContext | null;
+    filterNode: BiquadFilterNode | null;
+    sfxBus: GainNode | null;
+    voiceCadenceSources: Set<OscillatorNode>;
+  };
+  internals.ctx = fakeContext as unknown as AudioContext;
+  internals.filterNode = makeNode() as unknown as BiquadFilterNode;
+  internals.sfxBus = null;
+  audio.setVoiceDucking = () => undefined;
+
+  audio.playVoiceCadence('Chale, move away from the gate.', 1, false);
+  assert.equal(internals.voiceCadenceSources.size, 6);
+
+  audio.stopVoiceAudio();
+
+  assert.equal(stoppedSources, 6);
+  assert.equal(internals.voiceCadenceSources.size, 0);
+});
+
+
+test('overlapping voice playback keeps audio ducked until the final utterance ends', () => {
+  const coordinator = new VoiceDuckCoordinator();
+  const changes: boolean[] = [];
+  const onDuck = (active: boolean) => changes.push(active);
+  const releaseFirst = coordinator.acquire(onDuck);
+  const releaseSecond = coordinator.acquire(onDuck);
+
+  releaseFirst();
+  assert.deepEqual(changes, [true, true]);
+  releaseSecond();
+  assert.deepEqual(changes, [true, true, false]);
+  releaseFirst();
+  assert.deepEqual(changes, [true, true, false]);
+});
+
+test('voice shutdown releases each active duck callback exactly once', () => {
+  const coordinator = new VoiceDuckCoordinator();
+  const changes: boolean[] = [];
+  const onDuck = (active: boolean) => changes.push(active);
+  const releaseFirst = coordinator.acquire(onDuck);
+  const releaseSecond = coordinator.acquire(onDuck);
+
+  coordinator.clear();
+  releaseFirst();
+  releaseSecond();
+
+  assert.deepEqual(changes, [true, true, false]);
 });
