@@ -388,3 +388,25 @@ textarea:focus-visible {
     outline-offset: 3px;
   }
 }
+
+
+/* Keep stacked contextual prompts readable without covering the play area. */
+.blackstar-hud-prompts {
+  max-height: min(42dvh, 18rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 760px) {
+  .blackstar-hud-prompts {
+    max-height: min(36dvh, 14rem);
+  }
+}
+
+@media (max-height: 620px) and (max-width: 900px) {
+  .blackstar-hud-prompts {
+    max-height: 28dvh;
+    gap: 0.35rem;
+  }
+}
