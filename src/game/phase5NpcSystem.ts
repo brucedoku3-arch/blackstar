@@ -304,8 +304,15 @@ function pickEnglishVoice(): SpeechSynthesisVoice | null {
 /** Estimate the synthetic voice cadence duration using the same seven-word cap as GameAudio. */
 export function getVoiceFallbackDurationMs(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).slice(0, 7);
-  const estimatedMs = words.reduce((total, word) =>
-    total + Math.max(100, Math.min(250, word.length * 18)) + 50, 0);
+  const estimatedMs = words.reduce((total, word, index) => {
+    // Keep this in sync with GameAudio.playVoiceCadence: 85ms base,
+    // 24ms per character (capped at seven), and punctuation-sensitive gaps.
+    const durationMs = 85 + Math.min(7, word.length) * 24;
+    const gapMs = index < words.length - 1
+      ? (/[.,!?]$/.test(word) ? 95 : 40)
+      : 0;
+    return total + durationMs + gapMs;
+  }, 20);
   return Math.max(900, Math.ceil(estimatedMs));
 }
 
