@@ -772,9 +772,9 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0e141b]" aria-busy={hud.phase === 'loading' && !hud.webglError}>
+    <div className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
-      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+      <div ref={mountRef} aria-busy={hud.phase === 'loading' && !hud.webglError} className="absolute inset-0 w-full h-full" />
 
       {/* Error fallback if WebGL is unavailable */}
       {hud.webglError && (
