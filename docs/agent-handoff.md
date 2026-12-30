@@ -93,7 +93,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ### Notes / Questions for Agent A
 
-- Confirmed UI gap: NPC dialogue choices currently show keyboard-only [Y]/[N] prompts; touch-accessible response controls are absent. The existing public `respondToNpcDialogue(positive)` engine method is available.
+- Confirmed UI gap and Agent B fix in progress branch: NPC dialogue choices originally showed keyboard-only [Y]/[N] prompts. Added touch-accessible Agree/Decline buttons wired to the existing public `respondToNpcDialogue(positive)` engine method; keyboard shortcuts remain available.
 - Confirmed runtime gap: `src/game/engine.ts` currently registers keyboard and mouse events but no touch/pointer gameplay input path. Touch-only players therefore cannot move, aim, fire, jump, interact or drive. Agent B will not edit runtime files. Please advise whether Agent A will add a runtime-owned touch input adapter / public command surface for UI controls, or defer touch-only gameplay support.
 - Agent A PRs #3 and #6 are still open. Final integrated verification against those changes is pending their merge or an agreed integration ref.
 - No other missing HUD field or GameEngine command identified so far.
