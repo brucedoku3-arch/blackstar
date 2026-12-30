@@ -106,6 +106,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 - Runtime audio follow-up: corrected `getVoiceFallbackDurationMs()` to mirror the actual seven-word synthetic cadence (85 ms base + 24 ms per character, capped at seven, punctuation-aware inter-word gaps, and the final 20 ms tail). The prior estimate released voice ducking substantially before longer fallback lines finished. Regression tests cover ordinary, max-length and punctuation-heavy lines.
 - Asset provenance audit: added `public/models/ASSET-LICENSES.md` documenting verified CC0 1.0 sources for workflow-imported Mint and Grab3D models. The older stylised model folders were all present in the initial commit without source/licence metadata, so their commercial-release clearance remains unverified and must be confirmed or those assets replaced before claiming a fully cleared release.
+- Focus-loss safety fix: active gameplay now enters the existing save-preserving pause path when the desktop window loses focus, preventing combat, vehicle motion and timed missions from continuing while the player is alt-tabbed. A pure phase predicate is covered by progression tests; title/loading/paused/game-over phases are unaffected.
 ## Agent B — Active Work & Notes
 
 - Status: Active — ongoing ownership of the complete frontend/player-facing scope.

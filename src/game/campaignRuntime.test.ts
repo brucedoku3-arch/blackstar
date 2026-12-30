@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cancelActivitiesForCampaignAdvance, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 
 test('campaign route timer remains dormant until the player enters a vehicle', () => {
   assert.deepEqual(tickCampaignRouteTimer(95, 4, false, false), {
@@ -61,4 +61,13 @@ test('story campaign saves remain enabled during active and paused story play', 
   assert.equal(shouldPersistCampaignProfile('gameover', 'campaign_checkpoint'), true);
   assert.equal(shouldPersistCampaignProfile('title', 'campaign_travel'), false);
   assert.equal(shouldPersistCampaignProfile('loading', 'campaign_travel'), false);
+});
+
+
+test('window focus loss auto-pauses only active gameplay', () => {
+  assert.equal(shouldPauseGameOnFocusLoss('playing'), true);
+  assert.equal(shouldPauseGameOnFocusLoss('title'), false);
+  assert.equal(shouldPauseGameOnFocusLoss('loading'), false);
+  assert.equal(shouldPauseGameOnFocusLoss('paused'), false);
+  assert.equal(shouldPauseGameOnFocusLoss('gameover'), false);
 });
