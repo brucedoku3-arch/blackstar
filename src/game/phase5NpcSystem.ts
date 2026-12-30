@@ -415,3 +415,15 @@ export function getPoliceContactDamage(wantedLevel: number): number {
   if (!Number.isFinite(wantedLevel) || wantedLevel < 2) return 0;
   return Math.min(12, 4 + Math.floor(wantedLevel) * 2);
 }
+
+
+/** A dialogue choice is only valid while its speaker is alive and close enough. */
+export function canResolveNpcDialogue(
+  state: NpcState,
+  distance: number,
+  maxDistance = 8.5,
+): boolean {
+  return state !== 'falling' && state !== 'defeated' &&
+    Number.isFinite(distance) && Number.isFinite(maxDistance) &&
+    maxDistance >= 0 && distance <= maxDistance;
+}
