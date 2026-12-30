@@ -96,6 +96,7 @@ import {
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { tickCampaignRouteTimer } from './campaignRuntime';
+import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -344,6 +345,7 @@ export class GameEngine {
   private readonly safehouseInteriorPos = new THREE.Vector3(820, 0, -820);
   private readonly safehouseExitPos = new THREE.Vector3(820, 0, -814.1);
   private readonly safehouseSupplyPos = new THREE.Vector3(825.6, 0, -824.6);
+  private readonly safehouseRestPos = new THREE.Vector3(824.7, 0, -821.9);
   private safehouseGroup: THREE.Group | null = null;
   private safehouseInteriorGroup: THREE.Group | null = null;
   private insideSafehouse = false;
@@ -2310,6 +2312,7 @@ export class GameEngine {
         ? '[TAB] Enter the Makola crew hideout' : null;
     }
     if (Math.hypot(position.x - this.safehouseExitPos.x, position.z - this.safehouseExitPos.z) <= 3.0) return '[TAB] Exit the crew hideout';
+    if (Math.hypot(position.x - this.safehouseRestPos.x, position.z - this.safehouseRestPos.z) <= 2.0) return '[TAB] Rest until morning · Save progress';
     if (Math.hypot(position.x - this.safehouseSupplyPos.x, position.z - this.safehouseSupplyPos.z) <= 2.8) return '[TAB] Resupply and save · GH₵500';
     return null;
   }
@@ -2356,6 +2359,24 @@ export class GameEngine {
       this.saveCampaignProfile();
       this.setStatusNote('Back on the streets · Keep your head down, Bruce.', 2.4);
       this.emitHud(); return true;
+    }
+
+    const restDistance = Math.hypot(p.x - this.safehouseRestPos.x, p.z - this.safehouseRestPos.z);
+    if (restDistance <= 2.0) {
+      const hoursSlept = getHoursUntilMorning(this.clockHours);
+      this.businessWorldHours += hoursSlept;
+      this.clockHours = 7;
+      this.timeOfDay = getAmbientTimeBand(this.clockHours);
+      this.blackoutBlend = 0;
+      this.health = Math.min(this.maxHealth, this.health + 35);
+      this.stamina = 100;
+      this.isSprinting = false;
+      this.saveCampaignProfile();
+      this.audio.playWaveClear();
+      this.setStatusNote(`Crew rest · ${hoursSlept.toFixed(1)} hours passed · 07:00 · Health and stamina recovered`, 3.4);
+      this.queueDialogue([{ speaker: 'Slimboy', text: 'Morning, Bruce. The city is moving again. We should be too.', color: '#f59e0b', duration: 3.2 }]);
+      this.emitHud();
+      return true;
     }
 
     const supplyDistance = Math.hypot(p.x - this.safehouseSupplyPos.x, p.z - this.safehouseSupplyPos.z);
