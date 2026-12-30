@@ -416,6 +416,7 @@ export function GameHud({
           onClick={onPause}
           className="p-2 bg-[rgba(14,20,27,0.72)] text-[#f3f0e8] border border-[rgba(255,255,255,0.14)] hover:bg-[rgba(26,35,45,0.9)] transition-colors cursor-pointer"
           aria-label="Pause game"
+          aria-keyshortcuts="Escape"
           title="Pause (Esc)"
         >
           <Pause className="w-4 h-4" />
@@ -718,6 +719,7 @@ export function GameHud({
                 title={`${h.name} (${h.role}) — Press F${i + 1}`}
                 aria-label={`Select ${h.name}, ${h.role}`}
                 aria-pressed={active}
+                aria-keyshortcuts={`F${i + 1}`}
               >
                 F{i + 1} {h.name.split(' ')[0]}
               </button>
@@ -820,6 +822,7 @@ export function GameHud({
             className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold bg-[rgba(255,255,255,0.08)] text-[#f3f0e8] border border-[rgba(255,255,255,0.18)] hover:border-[#f59e0b] transition-colors cursor-pointer truncate"
             title="Switch Fighting Style (U): Street / Boxing / Kung Fu"
             aria-label={`Switch fighting style. Current style: ${hud.fightingStyleName}`}
+            aria-keyshortcuts="U"
           >
             <span>[U] {hud.fightingStyleName}</span>
           </button>
@@ -837,6 +840,7 @@ export function GameHud({
             style={hud.specialActive ? { backgroundColor: hud.heroAccent } : undefined}
             aria-label={`Activate ${hud.heroSpecialName}. ${hud.specialActive ? 'Currently active' : hud.specialReady ? 'Ready' : 'On cooldown'}`}
             aria-pressed={hud.specialActive}
+            aria-keyshortcuts="B"
           >
             <span>[B] Spec</span>
             <span>
@@ -966,6 +970,7 @@ export function GameHud({
                 title="Open 8-Slot Radial Weapon Wheel (Hold Q)"
                 aria-label={hud.weaponWheelOpen ? 'Close weapon wheel' : 'Open weapon wheel'}
                 aria-expanded={hud.weaponWheelOpen}
+                aria-keyshortcuts="Q"
               >
                 [Q] Wheel
               </button>
