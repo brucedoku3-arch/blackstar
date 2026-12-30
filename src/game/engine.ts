@@ -97,7 +97,7 @@ import {
 } from './types';
 import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
-import { cancelActivitiesForCampaignAdvance, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
@@ -3539,6 +3539,8 @@ export class GameEngine {
       this.weaponWheelOpen = false;
       this.audio.setSlowMo(false);
     }
+    // Do not let combat, driving or mission timers continue while the game is unfocused.
+    if (shouldPauseGameOnFocusLoss(this.phase)) this.pauseGame();
   };
 
   private onResize = () => {
