@@ -125,6 +125,26 @@ function MinimapCanvas({ hud }: { hud: HudSnapshot }) {
       }
     }
 
+    // Courier destinations are supplied through the waypoint contract but are
+    // not included in radarBlips by the runtime. Render that live target here so
+    // courier navigation remains visible without changing the shared runtime API.
+    if (hud.courierJobActive && hud.campaignTargetX !== null && hud.campaignTargetZ !== null) {
+      const [wx, wy] = toPx(hud.campaignTargetX, hud.campaignTargetZ);
+      if (wx >= 4 && wx <= W - 4 && wy >= 4 && wy <= H - 4) {
+        ctx.fillStyle = '#a78bfa';
+        ctx.beginPath();
+        ctx.moveTo(wx, wy - 5);
+        ctx.lineTo(wx + 5, wy);
+        ctx.lineTo(wx, wy + 5);
+        ctx.lineTo(wx - 5, wy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#f5f3ff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
     // Player heading arrow (always centered)
     ctx.save();
     ctx.translate(cx, cy);
@@ -145,7 +165,15 @@ function MinimapCanvas({ hud }: { hud: HudSnapshot }) {
     ctx.font = 'bold 9px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, 10);
-  }, [hud.playerX, hud.playerZ, hud.playerYaw, hud.radarBlips]);
+  }, [
+    hud.playerX,
+    hud.playerZ,
+    hud.playerYaw,
+    hud.radarBlips,
+    hud.courierJobActive,
+    hud.campaignTargetX,
+    hud.campaignTargetZ,
+  ]);
 
   return (
     <canvas
@@ -188,7 +216,8 @@ export function GameHud({
   const stamPct = Math.max(0, Math.min(100, hud.stamina));
   const spread = 6 + hud.crosshairSpread;
   const hasCampaignWaypoint =
-    (hud.taxiJobActive || hud.courierJobActive || hud.missionStage === 'campaign_travel' ||
+    (hud.taxiJobActive || hud.courierJobActive || hud.streetRaceActive ||
+      hud.missionStage === 'campaign_travel' ||
       hud.missionStage === 'campaign_checkpoint' ||
       hud.missionStage === 'campaign_recover') &&
     hud.campaignTargetX !== null &&
@@ -256,7 +285,7 @@ export function GameHud({
           </span>
           <div className="flex flex-col">
             <span className="text-[9px] uppercase tracking-[0.2em] text-[rgba(243,240,232,0.56)]">
-              {hud.taxiJobActive ? 'GPS · TAXI FARE' : hud.courierJobActive ? 'GPS · CARGO DELIVERY' : hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
+              {hud.taxiJobActive ? 'GPS · TAXI FARE' : hud.courierJobActive ? 'GPS · CARGO DELIVERY' : hud.streetRaceActive ? 'GPS · RACE CHECKPOINT' : hud.missionStage === 'campaign_checkpoint' ? 'GPS · CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'GPS · EVIDENCE' : 'GPS · NEXT STORY'}
             </span>
             <span className="text-xs font-bold text-[#f3f0e8]">{hud.campaignLocation}</span>
           </div>
