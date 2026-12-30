@@ -410,3 +410,15 @@ textarea:focus-visible {
     gap: 0.35rem;
   }
 }
+
+/* Keep overflowing contextual prompts reachable for keyboard-only players. */
+.blackstar-hud-prompts:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 4px;
+}
+
+@media (forced-colors: active) {
+  .blackstar-hud-prompts:focus-visible {
+    outline-color: Highlight;
+  }
+}
