@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getTrafficFollowingSpeed } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed } from './worldSimulation';
 import { sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -97,7 +97,7 @@ import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehic
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
-import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, TAXI_FARE_DESTINATIONS } from './sideActivities';
+import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
 import { findNearbyStreetRace, formatStreetRaceTime, getStreetRaceCheckpointProgress, getStreetRacePayout, GHANA_STREET_RACES, sanitizeStreetRaceRecords, updateStreetRaceRecord, type StreetRaceRoute } from './streetRaces';
 
 // Collision groups
@@ -1276,6 +1276,15 @@ export class GameEngine {
       return;
     }
     this.taxiJobTimer = Math.max(0, this.taxiJobTimer - dt);
+    if (isActivityTimerExpired(this.taxiJobTimer)) {
+      this.taxiJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Taxi fare missed · The passenger did not reach the destination in time', 3.2);
+      this.waveBanner = 'FARE FAILED';
+      this.waveBannerTimer = 2.6;
+      this.emitHud();
+      return;
+    }
     // The vehicle is the authoritative position while driving; the hidden on-foot
     // capsule can lag behind during vehicle physics updates.
     const p = this.activeVehicle.pos;
@@ -1301,14 +1310,6 @@ export class GameEngine {
       this.emitHud();
       return;
     }
-    if (this.taxiJobTimer <= 0) {
-      this.taxiJobActive = false;
-      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
-      this.setStatusNote('Taxi fare missed · The passenger did not reach the destination in time', 3.2);
-      this.waveBanner = 'FARE FAILED';
-      this.waveBannerTimer = 2.6;
-      this.emitHud();
-    }
   }
 
   private updateCourierJob(dt: number): void {
@@ -1321,6 +1322,15 @@ export class GameEngine {
       return;
     }
     this.courierJobTimer = Math.max(0, this.courierJobTimer - dt);
+    if (isActivityTimerExpired(this.courierJobTimer)) {
+      this.courierJobActive = false;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.setStatusNote('Delivery missed · The cargo contract expired', 3.2);
+      this.waveBanner = 'DELIVERY FAILED';
+      this.waveBannerTimer = 2.6;
+      this.emitHud();
+      return;
+    }
     const p = this.activeVehicle.pos;
     const distance = Math.hypot(p.x - this.courierJobTarget.x, p.z - this.courierJobTarget.z);
     if (this.campaignMarkerGroup) {
@@ -1343,14 +1353,6 @@ export class GameEngine {
       this.saveCampaignProfile();
       this.emitHud();
       return;
-    }
-    if (this.courierJobTimer <= 0) {
-      this.courierJobActive = false;
-      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
-      this.setStatusNote('Delivery missed · The cargo contract expired', 3.2);
-      this.waveBanner = 'DELIVERY FAILED';
-      this.waveBannerTimer = 2.6;
-      this.emitHud();
     }
   }
 
@@ -1643,6 +1645,14 @@ export class GameEngine {
       this.emitHud(); return;
     }
     this.streetRaceTimer = Math.max(0,this.streetRaceTimer-dt);
+    if (isActivityTimerExpired(this.streetRaceTimer)) {
+      this.streetRaceActive = false; this.streetRaceRoute = null;
+      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
+      this.waveBanner = 'STREET RACE FAILED'; this.waveBannerTimer = 2.6;
+      this.setStatusNote('Street race failed · The time limit expired',3.2);
+      this.emitHud();
+      return;
+    }
     const checkpoint = route.checkpoints[this.streetRaceCheckpointIndex];
     if (checkpoint && this.campaignMarkerGroup) {
       this.campaignMarkerGroup.visible = true;
@@ -1673,13 +1683,6 @@ export class GameEngine {
       this.waveBannerTimer = 1.1;
       this.setStatusNote(`Race checkpoint ${this.streetRaceCheckpointIndex} of ${route.checkpoints.length}`,1.5);
       this.audio.playWaveClear(); this.emitHud();
-    }
-    if (this.streetRaceTimer <= 0) {
-      this.streetRaceActive = false; this.streetRaceRoute = null;
-      if (this.campaignMarkerGroup) this.campaignMarkerGroup.visible = false;
-      this.waveBanner = 'STREET RACE FAILED'; this.waveBannerTimer = 2.6;
-      this.setStatusNote('Street race failed · The time limit expired',3.2);
-      this.emitHud();
     }
   }
 
@@ -4425,12 +4428,22 @@ export class GameEngine {
         ? getPoliceFootPursuit(bodyPos, pursuitTarget, this.wantedLevel)
         : null;
       if (pursuit) {
-        moveX = pursuit.velocityX;
-        moveZ = pursuit.velocityZ;
+        const waypoint = getPursuitAvoidanceWaypoint(bodyPos, pursuitTarget, this.cityBoxes, 0.8);
+        if (waypoint) {
+          const dx = waypoint.x - bodyPos.x;
+          const dz = waypoint.z - bodyPos.z;
+          const distance = Math.max(0.001, Math.hypot(dx, dz));
+          moveX = (dx / distance) * pursuit.speed;
+          moveZ = (dz / distance) * pursuit.speed;
+        } else {
+          moveX = pursuit.velocityX;
+          moveZ = pursuit.velocityZ;
+        }
         poseSpeed = pursuit.speed;
+        const aim = waypoint ?? pursuitTarget;
         n.root.rotation.y = dampAngle(
           n.root.rotation.y,
-          Math.atan2(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z),
+          Math.atan2(aim.x - bodyPos.x, aim.z - bodyPos.z),
           9.0,
           dt,
         );
@@ -5571,7 +5584,9 @@ export class GameEngine {
         const dz = pursuitTarget.z - v.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 3.5) {
-          const targetYaw = Math.atan2(dx, dz);
+          const waypoint = getPursuitAvoidanceWaypoint(v.pos, pursuitTarget, this.cityBoxes, v.handling.halfW + 1.15);
+          const aim = waypoint ?? pursuitTarget;
+          const targetYaw = Math.atan2(aim.x - v.pos.x, aim.z - v.pos.z);
           v.yaw = dampAngle(v.yaw, targetYaw, 4.6, dt);
           const chaseSpd = tier.chaseSpeed;
           v.vel.x = Math.sin(v.yaw) * chaseSpd;
@@ -5662,9 +5677,23 @@ export class GameEngine {
     }
   }
 
+  private retirePoliceChasers(): void {
+    for (let index = this.vehicles.length - 1; index >= 0; index -= 1) {
+      const vehicle = this.vehicles[index];
+      if (!vehicle.isPoliceChaser) continue;
+      this.scene.remove(vehicle.root);
+      this.vehicles.splice(index, 1);
+    }
+  }
+
   private updateWantedLevel(dt: number): void {
-    if (this.phase !== 'playing' || this.wantedLevel <= 0) {
+    if (this.phase !== 'playing') {
       this.wantedCooling = false;
+      return;
+    }
+    if (this.wantedLevel <= 0) {
+      this.wantedCooling = false;
+      this.retirePoliceChasers();
       return;
     }
 
@@ -5701,10 +5730,7 @@ export class GameEngine {
         if (this.wantedLevel === 0) {
           this.setStatusNote('Wanted level cleared', 1.5);
           this.audio.playWantedCleared();
-          for (const c of activeChasers) {
-            c.isPoliceChaser = false;
-            c.sirenOn = false;
-          }
+          this.retirePoliceChasers();
         }
       }
     }

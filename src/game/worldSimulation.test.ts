@@ -102,3 +102,45 @@ test('traffic following rejects invalid inputs and never exceeds cruise speed', 
   assert.equal(getTrafficFollowingSpeed(7, 100, 40), 7);
   assert.equal(getTrafficFollowingSpeed(7, 0, -5), 0);
 });
+
+
+import { getPursuitAvoidanceWaypoint } from './worldSimulation';
+
+test('police pursuit steers around blocking building footprints instead of driving through them', () => {
+  const building = { x: 0, z: 0, hw: 2, hd: 4 };
+  const waypoint = getPursuitAvoidanceWaypoint(
+    { x: -10, z: 0 },
+    { x: 10, z: 0 },
+    [building],
+    1.2,
+  );
+  assert.ok(waypoint);
+  assert.ok(Math.abs(waypoint.x) > building.hw + 1.2);
+  assert.ok(Math.abs(waypoint.z) > building.hd + 1.2);
+});
+
+test('pursuit keeps a direct line when no building blocks the target', () => {
+  assert.equal(
+    getPursuitAvoidanceWaypoint({ x: -10, z: 0 }, { x: 10, z: 0 }, []),
+    null,
+  );
+  assert.equal(
+    getPursuitAvoidanceWaypoint(
+      { x: -10, z: 10 },
+      { x: 10, z: 10 },
+      [{ x: 0, z: 0, hw: 2, hd: 4 }],
+    ),
+    null,
+  );
+});
+
+test('invalid pursuit geometry never creates a non-finite waypoint', () => {
+  assert.equal(
+    getPursuitAvoidanceWaypoint({ x: Number.NaN, z: 0 }, { x: 10, z: 0 }, [{ x: 0, z: 0, hw: 2, hd: 4 }]),
+    null,
+  );
+  assert.equal(
+    getPursuitAvoidanceWaypoint({ x: 0, z: 0 }, { x: 10, z: 0 }, [{ x: 0, z: 0, hw: Number.NaN, hd: 4 }]),
+    null,
+  );
+});

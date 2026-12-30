@@ -83,3 +83,14 @@ test('courier destinations use the same safe nearest-destination selection rules
   );
   assert.equal(choice?.label, 'Tema Harbour');
 });
+
+
+import { isActivityTimerExpired } from './sideActivities';
+
+test('timed driving activities expire at zero and reject corrupt timers', () => {
+  assert.equal(isActivityTimerExpired(0.001), false);
+  assert.equal(isActivityTimerExpired(0), true);
+  assert.equal(isActivityTimerExpired(-0.01), true);
+  assert.equal(isActivityTimerExpired(Number.NaN), true);
+  assert.equal(isActivityTimerExpired(Number.POSITIVE_INFINITY), true);
+});

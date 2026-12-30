@@ -78,3 +78,9 @@ export function getCourierDeliveryTimeLimit(distance: number): number {
   const safeDistance = Number.isFinite(distance) ? Math.max(0, distance) : 0;
   return Math.max(120, Math.min(300, safeDistance / 9 + 80));
 }
+
+
+/** A timed activity fails at the deadline before any same-frame arrival reward. */
+export function isActivityTimerExpired(remainingSeconds: number): boolean {
+  return !Number.isFinite(remainingSeconds) || remainingSeconds <= 0;
+}

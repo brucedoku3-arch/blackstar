@@ -167,3 +167,150 @@ export function getTrafficFollowingSpeed(
   const availableGap = Math.max(0, gap - minimumGap);
   return Math.max(0, Math.min(cruiseSpeed, safeLeaderSpeed + availableGap / timeHeadway));
 }
+
+
+export interface WorldObstacleFootprint extends WorldPoint {
+  /** Half-width and half-depth of an axis-aligned building footprint. */
+  hw: number;
+  hd: number;
+}
+
+function segmentAabbEntryFraction(
+  from: WorldPoint,
+  to: WorldPoint,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+): number | null {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  let entry = 0;
+  let exit = 1;
+
+  const clipAxis = (origin: number, delta: number, min: number, max: number): boolean => {
+    if (Math.abs(delta) < 1e-8) return origin >= min && origin <= max;
+    const first = (min - origin) / delta;
+    const second = (max - origin) / delta;
+    entry = Math.max(entry, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
+    return entry <= exit;
+  };
+
+  if (!clipAxis(from.x, dx, minX, maxX) || !clipAxis(from.z, dz, minZ, maxZ)) return null;
+  if (exit < 0 || entry > 1) return null;
+  return Math.max(0, entry);
+}
+
+/**
+ * Returns the nearest safe corner waypoint when a direct pursuit line crosses
+ * a building. Re-evaluating each physics step naturally advances the officer
+ * around successive corners without maintaining a fragile path queue.
+ */
+export function getPursuitAvoidanceWaypoint(
+  from: WorldPoint,
+  target: WorldPoint,
+  obstacles: readonly WorldObstacleFootprint[],
+  clearance = 1.2,
+): WorldPoint | null {
+  if (
+    !Number.isFinite(from.x) || !Number.isFinite(from.z) ||
+    !Number.isFinite(target.x) || !Number.isFinite(target.z) ||
+    !Number.isFinite(clearance) || clearance < 0
+  ) return null;
+
+  let blockingIndex = -1;
+  let firstEntry = Infinity;
+  for (let index = 0; index < obstacles.length; index += 1) {
+    const obstacle = obstacles[index];
+    if (
+      !Number.isFinite(obstacle.x) || !Number.isFinite(obstacle.z) ||
+      !Number.isFinite(obstacle.hw) || !Number.isFinite(obstacle.hd) ||
+      obstacle.hw <= 0 || obstacle.hd <= 0
+    ) continue;
+    const margin = clearance + 0.35;
+    const entry = segmentAabbEntryFraction(
+      from,
+      target,
+      obstacle.x - obstacle.hw - margin,
+      obstacle.x + obstacle.hw + margin,
+      obstacle.z - obstacle.hd - margin,
+      obstacle.z + obstacle.hd + margin,
+    );
+    if (entry !== null && entry < firstEntry) {
+      firstEntry = entry;
+      blockingIndex = index;
+    }
+  }
+  if (blockingIndex < 0) return null;
+
+  const obstacle = obstacles[blockingIndex];
+  const margin = clearance + 0.35;
+  const halfX = obstacle.hw + margin;
+  const halfZ = obstacle.hd + margin;
+  const candidates: WorldPoint[] = [
+    { x: obstacle.x - halfX, z: obstacle.z - halfZ },
+    { x: obstacle.x + halfX, z: obstacle.z - halfZ },
+    { x: obstacle.x + halfX, z: obstacle.z + halfZ },
+    { x: obstacle.x - halfX, z: obstacle.z + halfZ },
+  ];
+  const startInside = Math.abs(from.x - obstacle.x) < halfX && Math.abs(from.z - obstacle.z) < halfZ;
+  let best: WorldPoint | null = null;
+  let bestCost = Infinity;
+
+  for (const candidate of candidates) {
+    let blockedByOther = false;
+    for (let index = 0; index < obstacles.length; index += 1) {
+      if (index === blockingIndex) continue;
+      const other = obstacles[index];
+      if (
+        !Number.isFinite(other.x) || !Number.isFinite(other.z) ||
+        !Number.isFinite(other.hw) || !Number.isFinite(other.hd) ||
+        other.hw <= 0 || other.hd <= 0
+      ) continue;
+      const otherHalfX = other.hw + clearance;
+      const otherHalfZ = other.hd + clearance;
+      if (
+        Math.abs(candidate.x - other.x) < otherHalfX &&
+        Math.abs(candidate.z - other.z) < otherHalfZ
+      ) {
+        blockedByOther = true;
+        break;
+      }
+      if (segmentAabbEntryFraction(
+        from,
+        candidate,
+        other.x - otherHalfX,
+        other.x + otherHalfX,
+        other.z - otherHalfZ,
+        other.z + otherHalfZ,
+      ) !== null) {
+        blockedByOther = true;
+        break;
+      }
+    }
+    if (blockedByOther) continue;
+
+    if (!startInside && segmentAabbEntryFraction(
+      from,
+      candidate,
+      obstacle.x - halfX,
+      obstacle.x + halfX,
+      obstacle.z - halfZ,
+      obstacle.z + halfZ,
+    ) !== null) continue;
+
+    const cost = Math.hypot(candidate.x - from.x, candidate.z - from.z) +
+      Math.hypot(target.x - candidate.x, target.z - candidate.z);
+    if (cost < bestCost) {
+      best = candidate;
+      bestCost = cost;
+    }
+  }
+
+  if (best) return best;
+  return candidates.reduce((nearest, candidate) =>
+    Math.hypot(candidate.x - from.x, candidate.z - from.z) <
+    Math.hypot(nearest.x - from.x, nearest.z - from.z) ? candidate : nearest
+  );
+}
