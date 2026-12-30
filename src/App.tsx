@@ -390,6 +390,7 @@ export default function App() {
   const endOfRunDialogRef = useRef<HTMLDivElement | null>(null);
   const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
+  const startStoryButtonRef = useRef<HTMLButtonElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -424,6 +425,11 @@ export default function App() {
 
   useEffect(() => {
     if (hud.phase !== 'paused') setPausedByFocusLoss(false);
+  }, [hud.phase]);
+
+  useEffect(() => {
+    if (hud.phase !== 'title') return;
+    startStoryButtonRef.current?.focus();
   }, [hud.phase]);
 
   useEffect(() => {
@@ -903,6 +909,7 @@ export default function App() {
 
             <div className="pointer-events-auto flex flex-wrap items-center gap-3">
               <button
+                ref={startStoryButtonRef}
                 type="button"
                 onClick={() => engineRef.current?.startGame()}
                 className="flex items-center gap-2 px-8 py-3.5 bg-[#f59e0b] text-[#0e141b] font-display text-xl font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
