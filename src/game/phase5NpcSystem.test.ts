@@ -31,7 +31,23 @@ test('vehicle pedestrian impact damage has a safe low-speed threshold', () => {
 });
 
 
-import { getPoliceContactDamage } from './phase5NpcSystem';
+import { canPlayPoliceCallout, getPoliceContactDamage } from './phase5NpcSystem';
+
+test('police radio allows its first callout immediately, then enforces cooldown', () => {
+  assert.equal(canPlayPoliceCallout(null, 0), true);
+  assert.equal(canPlayPoliceCallout(null, 1200), true);
+  assert.equal(canPlayPoliceCallout(1200, 1200), false);
+  assert.equal(canPlayPoliceCallout(1200, 9699), false);
+  assert.equal(canPlayPoliceCallout(1200, 9700), true);
+});
+
+test('police radio cooldown rejects invalid clocks and timestamps', () => {
+  assert.equal(canPlayPoliceCallout(null, Number.NaN), false);
+  assert.equal(canPlayPoliceCallout(100, Number.POSITIVE_INFINITY), false);
+  assert.equal(canPlayPoliceCallout(Number.NaN, 200), false);
+  assert.equal(canPlayPoliceCallout(200, 100), false);
+  assert.equal(canPlayPoliceCallout(100, 200, -1), false);
+});
 
 test('police only strike at wanted tier two and above', () => {
   assert.equal(getPoliceContactDamage(0), 0);
