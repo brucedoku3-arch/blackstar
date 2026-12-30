@@ -249,9 +249,10 @@ export function GameHud({
         const activeElement = document.activeElement;
         weaponWheelReturnFocusRef.current =
           activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null;
-        weaponWheelRef.current
-          ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-          ?.focus();
+        const selectedButton =
+          weaponWheelRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+          weaponWheelRef.current?.querySelector<HTMLButtonElement>('button');
+        selectedButton?.focus();
         wasWeaponWheelOpenRef.current = true;
       }
       return;
@@ -1061,7 +1062,7 @@ export function GameHud({
                 title="Open 8-Slot Radial Weapon Wheel (Hold Q)"
                 aria-label={hud.weaponWheelOpen ? 'Close weapon wheel' : 'Open weapon wheel'}
                 aria-expanded={hud.weaponWheelOpen}
-                aria-controls="blackstar-weapon-wheel"
+                aria-controls={hud.weaponWheelOpen ? "blackstar-weapon-wheel" : undefined}
                 aria-keyshortcuts="Q"
               >
                 [Q] Wheel
