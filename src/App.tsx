@@ -967,7 +967,7 @@ export default function App() {
                 className="flex items-center justify-center gap-2 w-full min-h-11 py-3 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>{hud.missionStage === 'endless' ? 'Restart Run' : 'Restart Story'}</span>
+                <span>Restart from Beginning</span>
               </button>
               <button
                 type="button"
