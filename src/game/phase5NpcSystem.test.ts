@@ -48,3 +48,15 @@ test('invalid wanted levels never produce police contact damage', () => {
   assert.equal(getPoliceContactDamage(Number.POSITIVE_INFINITY), 0);
   assert.equal(getPoliceContactDamage(-1), 0);
 });
+
+
+test('NPC dialogue choices require a living nearby speaker', () => {
+  assert.equal(canResolveNpcDialogue('idleChat', 4), true);
+  assert.equal(canResolveNpcDialogue('wander', 8.5), true);
+  assert.equal(canResolveNpcDialogue('wander', 8.51), false);
+  assert.equal(canResolveNpcDialogue('fleePanic', 2), true);
+  assert.equal(canResolveNpcDialogue('falling', 1), false);
+  assert.equal(canResolveNpcDialogue('defeated', 1), false);
+  assert.equal(canResolveNpcDialogue('idleChat', Number.NaN), false);
+  assert.equal(canResolveNpcDialogue('idleChat', 2, Number.POSITIVE_INFINITY), false);
+});
