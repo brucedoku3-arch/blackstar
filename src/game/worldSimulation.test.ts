@@ -276,3 +276,14 @@ test('pursuit waypoints respect the full clearance margin around neighbouring bu
   assert.ok(waypoint);
   assert.equal(isPursuitPathBlocked(start, waypoint, [neighbouring], 1.2), false);
 });
+
+
+test('moving ambient traffic resolves collisions with stationary lower-id parked vehicles', () => {
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, false, false, true), true);
+  assert.equal(shouldResolveVehicleCollisionPair(5, 20, false, false, true), true);
+});
+
+test('moving ambient vehicle pairs still resolve only once when both vehicles are moving', () => {
+  assert.equal(shouldResolveVehicleCollisionPair(5, 20, false, false, false), true);
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, false, false, false), false);
+});
