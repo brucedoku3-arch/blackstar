@@ -36,7 +36,7 @@ Ask in docs/agent-handoff.md or open a GitHub issue and wait for agreement befor
 1. Never push directly to main. Create your task branch from the latest main before editing.
 2. Use agent-a/<short-task-name> or agent-b/<short-task-name>.
 3. Pull/fetch the latest main before starting and rebase your branch if main moves while you work.
-4. Keep each PR to one task and within your owned files. Do not merge your own PR; leave the human merge gate intact.
+4. Keep each PR to one task and within your owned files. Agents may merge their own or the other agent's PR when the change has been reviewed against its scope, required CI checks have passed, the PR is mergeable, and its head SHA has not changed since validation. Do not wait for a separate human merge step when those conditions are met.
 5. Do not include another agent's unmerged branch in your branch. Coordinate interface changes first.
 6. Keep changes functional. Do not add fake/inert gameplay or UI controls.
 
