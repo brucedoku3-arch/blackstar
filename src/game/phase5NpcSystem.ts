@@ -225,6 +225,41 @@ const SCANNER_CRIMES: Record<ScannerCrimeKind, string[]> = {
 export type VoiceFallbackFn = (text: string, pitch: number, isRadio: boolean) => void;
 export type VoiceDuckFn = (active: boolean) => void;
 
+// A title transition or engine shutdown must invalidate every outstanding speech
+// callback before speechSynthesis.cancel() can dispatch its cancellation errors.
+let voicePlaybackGeneration = 0;
+const voicePlaybackTimers = new Set<number>();
+const activeVoiceDucks = new Set<VoiceDuckFn>();
+
+function scheduleVoiceTimeout(generation: number, callback: () => void, delayMs: number): number {
+  const timer = window.setTimeout(() => {
+    voicePlaybackTimers.delete(timer);
+    if (generation === voicePlaybackGeneration) callback();
+  }, delayMs);
+  voicePlaybackTimers.add(timer);
+  return timer;
+}
+
+function clearVoiceTimeout(timer: number): void {
+  window.clearTimeout(timer);
+  voicePlaybackTimers.delete(timer);
+}
+
+function cancelVoicePlayback(): void {
+  voicePlaybackGeneration++;
+  for (const timer of voicePlaybackTimers) window.clearTimeout(timer);
+  voicePlaybackTimers.clear();
+  for (const onDuck of activeVoiceDucks) onDuck(false);
+  activeVoiceDucks.clear();
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {
+    // ignore browser speech shutdown errors
+  }
+}
+
 function pickEnglishVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices?.() ?? [];
@@ -246,21 +281,24 @@ function speakWithFallback(
   fallback: VoiceFallbackFn | null,
   onDuck: VoiceDuckFn | null
 ): void {
+  const generation = voicePlaybackGeneration;
   onDuck?.(true);
+  if (onDuck) activeVoiceDucks.add(onDuck);
   let duckCleared = false;
   const clearDuck = () => {
-    if (duckCleared) return;
+    if (duckCleared || generation !== voicePlaybackGeneration) return;
     duckCleared = true;
+    if (onDuck) activeVoiceDucks.delete(onDuck);
     onDuck?.(false);
   };
 
   let fallbackFired = false;
   const fireFallback = () => {
-    if (fallbackFired) return;
+    if (fallbackFired || generation !== voicePlaybackGeneration) return;
     fallbackFired = true;
     fallback?.(text, pitch, isRadio);
-    const estMs = Math.min(3600, Math.max(900, text.split(/\s+/).length * 240));
-    window.setTimeout(clearDuck, estMs);
+    const estMs = Math.min(3600, Math.max(900, text.split(/\\s+/).length * 240));
+    scheduleVoiceTimeout(generation, clearDuck, estMs);
   };
 
   try {
@@ -269,12 +307,8 @@ function speakWithFallback(
       return;
     }
     const synth = window.speechSynthesis;
-    if (synth.paused) {
-      synth.resume();
-    }
-    // getVoices() is often empty on the first call while Chrome loads its OS voices.
-    // Do not replace real dialogue with the synthetic tone fallback just because the
-    // voice list has not populated yet: browsers can still speak with their default voice.
+    if (synth.paused) synth.resume();
+    // An empty initial voice list is not proof that the browser cannot speak.
     const utter = new SpeechSynthesisUtterance(text);
     const chosen = pickEnglishVoice();
     if (chosen) utter.voice = chosen;
@@ -284,22 +318,23 @@ function speakWithFallback(
     utter.rate = Math.max(0.75, Math.min(1.45, rate));
 
     let started = false;
-    const guardTimer = window.setTimeout(() => {
-      if (!started) {
-        fireFallback();
-      }
+    const guardTimer = scheduleVoiceTimeout(generation, () => {
+      if (!started) fireFallback();
     }, 1800);
 
     utter.onstart = () => {
+      if (generation !== voicePlaybackGeneration) return;
       started = true;
-      window.clearTimeout(guardTimer);
+      clearVoiceTimeout(guardTimer);
     };
     utter.onend = () => {
-      window.clearTimeout(guardTimer);
+      if (generation !== voicePlaybackGeneration) return;
+      clearVoiceTimeout(guardTimer);
       clearDuck();
     };
     utter.onerror = () => {
-      window.clearTimeout(guardTimer);
+      if (generation !== voicePlaybackGeneration) return;
+      clearVoiceTimeout(guardTimer);
       fireFallback();
     };
 
@@ -334,14 +369,7 @@ export class NPCVoiceBank {
   }
 
   public stop(): void {
-    this.onDuck?.(false);
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // ignore
-    }
+    cancelVoicePlayback();
   }
 }
 
