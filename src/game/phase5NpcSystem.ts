@@ -349,8 +349,15 @@ export class NPCVoiceBank {
  * Web equivalent of PoliceScannerStitcher.cs:
  * Stitches [Intro] + [Crime] + [Vehicle/Suspect] + [District] over police radio static.
  */
+/** The first dispatch is always allowed; subsequent callouts observe the cooldown. */
+export function canPlayPoliceCallout(lastCalloutAt: number | null, now: number, cooldownMs = 8500): boolean {
+  if (!Number.isFinite(now) || !Number.isFinite(cooldownMs) || cooldownMs < 0) return false;
+  if (lastCalloutAt === null) return true;
+  return Number.isFinite(lastCalloutAt) && now >= lastCalloutAt && now - lastCalloutAt >= cooldownMs;
+}
+
 export class PoliceScannerStitcher {
-  private lastCalloutAt = 0;
+  private lastCalloutAt: number | null = null;
   private readonly cooldownMs = 8500;
   private fallback: VoiceFallbackFn | null = null;
   private onDuck: VoiceDuckFn | null = null;
@@ -367,7 +374,7 @@ export class PoliceScannerStitcher {
     onStaticBed: (durationSec: number) => void
   ): string | null {
     const now = performance.now();
-    if (now - this.lastCalloutAt < this.cooldownMs) return null;
+    if (!canPlayPoliceCallout(this.lastCalloutAt, now, this.cooldownMs)) return null;
     this.lastCalloutAt = now;
 
     const intro = SCANNER_INTROS[Math.floor(Math.random() * SCANNER_INTROS.length)];
