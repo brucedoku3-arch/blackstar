@@ -48,6 +48,7 @@ export class Phase4VfxPool {
   public shockwaves: ShockwaveRing[] = [];
   public projectiles: ActiveProjectile[] = [];
   private nextProjId = 1;
+  private disposed = false;
   private rocketGeo = new THREE.CylinderGeometry(0.055, 0.075, 0.52, 8);
   private rocketMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.45, metalness: 0.5, emissive: 0x9a3412, emissiveIntensity: 0.65 });
   private grenadeGeo = new THREE.SphereGeometry(0.11, 8, 8);
@@ -242,6 +243,22 @@ export class Phase4VfxPool {
       d.active = false;
       d.mesh.visible = false;
     }
+  }
+
+  /** Release pooled VFX resources when the owning game engine shuts down. */
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.clearProjectiles();
+    for (const decal of this.decalPool) this.scene.remove(decal.mesh);
+    this.decalPool = [];
+    this.decalGeo.dispose();
+    this.ringGeo.dispose();
+    this.rocketGeo.dispose();
+    this.rocketMat.dispose();
+    this.grenadeGeo.dispose();
+    this.grenadeMat.dispose();
+    for (const material of Object.values(this.decalMats)) material.dispose();
   }
 }
 
