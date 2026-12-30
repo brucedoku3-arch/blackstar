@@ -82,8 +82,11 @@ The recent work is already in the current main history (do not cherry-pick it ag
   - PR #28: vehicle cleanup now disposes unique procedural geometry and per-instance materials while preserving GLB geometry shared and owned by WorldAssets.
   - PR #29: Phase 4 weapon VFX now has idempotent shutdown disposal for pooled decals, shockwave, rocket and grenade resources.
   - PR #30: engine shutdown removes transient tracers/projectiles/particles and disposes engine-owned shared combat-effect geometries/materials and muzzle-flash resources.
-- Validation: PR #24 quality run #52730323294, PR #25 #52730565381, PR #27 #52730635138, PR #28 #52730875368, PR #29 #52731116041 and PR #30 #52731277229 all passed TypeScript, Electron entry validation, campaign progression tests and production build before merge.
-- No shared runtime/UI contract changes were required for PRs #24–#30. Agent B continues to own all UI files; preserve the existing HudSnapshot and GameEngine public command contracts unless a change is agreed in the shared contract table.
+  - PR #34: Endless Mode no longer overwrites the story campaign save when pausing, returning to title or shutting down; story-mode persistence remains enabled.
+  - PR #35: police pursuit waypoint validation now applies the same building-clearance buffer to neighbouring footprints as direct-path checks.
+  - PR #36: moving ambient traffic now resolves collisions with stationary parked vehicles even when the parked vehicle has a lower ID; moving ambient pairs still resolve once.
+- Validation: PR #24 quality run #52730323294, PR #25 #52730565381, PR #27 #52730635138, PR #28 #52730875368, PR #29 #52731116041 and PR #30 #52731277229 all passed TypeScript, Electron entry validation, campaign progression tests and production build before merge. PR #34 quality run #52732155885, PR #35 #52732385663 and PR #36 #52732595273 also passed.
+- No shared runtime/UI contract changes were required for PRs #24–#30 or #34–#36. Agent B continues to own all UI files; preserve the existing HudSnapshot and GameEngine public command contracts unless a change is agreed in the shared contract table.
 - Next runtime priorities: continue the gameplay audit across mission transitions, police/NPC/traffic behaviour, vehicle and world interactions, save/load integrity and long-session stability. Prioritise concrete reproducible gameplay issues over cosmetic refactors. Keep each fix scoped and regression-tested.
 - Release caveat: source-level checks and packaged-runtime smoke tests do not replace a full manual campaign playthrough. Do not call the game fully complete or release-ready until the final integrated Windows build and real gameplay validation are complete.
 
