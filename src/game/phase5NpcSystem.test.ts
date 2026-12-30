@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -31,7 +31,7 @@ test('vehicle pedestrian impact damage has a safe low-speed threshold', () => {
 });
 
 
-import { getPoliceContactDamage, canResolveNpcDialogue } from './phase5NpcSystem';
+import { getPoliceContactDamage } from './phase5NpcSystem';
 
 test('police only strike at wanted tier two and above', () => {
   assert.equal(getPoliceContactDamage(0), 0);
@@ -54,7 +54,8 @@ test('NPC dialogue choices require a living nearby speaker', () => {
   assert.equal(canResolveNpcDialogue('idleChat', 4), true);
   assert.equal(canResolveNpcDialogue('wander', 8.5), true);
   assert.equal(canResolveNpcDialogue('wander', 8.51), false);
-  assert.equal(canResolveNpcDialogue('fleePanic', 2), true);
+  assert.equal(canResolveNpcDialogue('fleePanic', 2), false);
+  assert.equal(canResolveNpcDialogue('cower', 1), false);
   assert.equal(canResolveNpcDialogue('falling', 1), false);
   assert.equal(canResolveNpcDialogue('defeated', 1), false);
   assert.equal(canResolveNpcDialogue('idleChat', Number.NaN), false);
