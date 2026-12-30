@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, isPursuitPathBlocked, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
 import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -4667,18 +4667,21 @@ export class GameEngine {
         : null;
       if (pursuit) {
         const waypoint = getPursuitAvoidanceWaypoint(bodyPos, pursuitTarget, this.cityBoxes, 0.8);
+        const routeBlocked = !waypoint && isPursuitPathBlocked(bodyPos, pursuitTarget, this.cityBoxes, 0.8);
         if (waypoint) {
           const dx = waypoint.x - bodyPos.x;
           const dz = waypoint.z - bodyPos.z;
           const distance = Math.max(0.001, Math.hypot(dx, dz));
           moveX = (dx / distance) * pursuit.speed;
           moveZ = (dz / distance) * pursuit.speed;
-        } else {
+        } else if (!routeBlocked) {
           moveX = pursuit.velocityX;
           moveZ = pursuit.velocityZ;
         }
-        poseSpeed = pursuit.speed;
-        const aim = waypoint ?? pursuitTarget;
+        // If every safe corner is obstructed, hold position instead of
+        // reverting to the direct line through a building.
+        poseSpeed = routeBlocked ? 0 : pursuit.speed;
+        const aim = waypoint ?? (routeBlocked ? bodyPos : pursuitTarget);
         n.root.rotation.y = dampAngle(
           n.root.rotation.y,
           Math.atan2(aim.x - bodyPos.x, aim.z - bodyPos.z),
@@ -5834,16 +5837,25 @@ export class GameEngine {
         const dz = pursuitTarget.z - v.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 3.5) {
-          const waypoint = getPursuitAvoidanceWaypoint(v.pos, pursuitTarget, this.cityBoxes, v.handling.halfW + 1.15);
-          const aim = waypoint ?? pursuitTarget;
-          const targetYaw = Math.atan2(aim.x - v.pos.x, aim.z - v.pos.z);
-          v.yaw = dampAngle(v.yaw, targetYaw, 4.6, dt);
-          const chaseSpd = tier.chaseSpeed;
-          v.vel.x = Math.sin(v.yaw) * chaseSpd;
-          v.vel.z = Math.cos(v.yaw) * chaseSpd;
-          v.pos.x += v.vel.x * dt;
-          v.pos.z += v.vel.z * dt;
-          this.resolveVehicleWorldCollisions(v, false);
+          const clearance = v.handling.halfW + 1.15;
+          const waypoint = getPursuitAvoidanceWaypoint(v.pos, pursuitTarget, this.cityBoxes, clearance);
+          const routeBlocked = !waypoint && isPursuitPathBlocked(v.pos, pursuitTarget, this.cityBoxes, clearance);
+          if (routeBlocked) {
+            // Do not drive directly through a building when no safe corner
+            // waypoint exists; wait for a clear route on a later simulation step.
+            v.vel.x = 0;
+            v.vel.z = 0;
+          } else {
+            const aim = waypoint ?? pursuitTarget;
+            const targetYaw = Math.atan2(aim.x - v.pos.x, aim.z - v.pos.z);
+            v.yaw = dampAngle(v.yaw, targetYaw, 4.6, dt);
+            const chaseSpd = tier.chaseSpeed;
+            v.vel.x = Math.sin(v.yaw) * chaseSpd;
+            v.vel.z = Math.cos(v.yaw) * chaseSpd;
+            v.pos.x += v.vel.x * dt;
+            v.pos.z += v.vel.z * dt;
+            this.resolveVehicleWorldCollisions(v, false);
+          }
         }
       } else if (!v.handling.isHeli && !v.handling.isPlane) {
         // Idle rolling friction for parked cars
