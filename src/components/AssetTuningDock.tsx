@@ -134,7 +134,12 @@ export function AssetTuningDock({
           </div>
 
           {tab === 'physics' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-3 max-h-48 overflow-y-auto kestrel-scroll pr-1">
+            <div
+              role="region"
+              aria-label="Physics tuning controls"
+              tabIndex={0}
+              className="blackstar-scroll-region grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-3 max-h-48 overflow-y-auto kestrel-scroll pr-1"
+            >
               {SLIDER_SPECS.map((s) => (
                 <label key={s.key} className="flex flex-col gap-1">
                   <div className="flex justify-between text-[11px] font-mono-num">
@@ -162,7 +167,12 @@ export function AssetTuningDock({
               ))}
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5 max-h-60 overflow-y-auto kestrel-scroll pr-1">
+            <div
+              role="region"
+              aria-label="3D model upload slots"
+              tabIndex={0}
+              className="blackstar-scroll-region flex flex-col gap-2.5 max-h-60 overflow-y-auto kestrel-scroll pr-1"
+            >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 bg-[rgba(245,158,11,0.08)] border border-[rgba(245,158,11,0.32)]">
                 <p className="text-[11px] text-[rgba(243,240,232,0.82)] leading-snug">
                   Select <span className="text-[#f3f0e8] font-medium">multiple models at once</span> (.glb, .gltf, .fbx, or .obj + .mtl). Matching names auto-assign to <span className="text-[#f59e0b]">Slimboy, Agovi, Kweku, Raxen &amp; Enemies</span>; extra models distribute automatically across the cast and enemy pool.
