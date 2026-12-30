@@ -252,3 +252,90 @@ test('synthetic voice fallback duration follows the same seven-word cap as playb
   const many = getVoiceFallbackDurationMs('one two three four five six seven eight nine ten eleven twelve');
   assert.equal(many, seven);
 });
+
+
+test('explosion radio duck timer cannot undo the paused audio mix', () => {
+  const originalWindow = globalThis.window;
+  const pendingTimers = new Map<number, () => void>();
+  let nextTimerId = 1;
+  const cleared: number[] = [];
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      setTimeout: (callback: () => void) => {
+        const id = nextTimerId++;
+        pendingTimers.set(id, callback);
+        return id;
+      },
+      clearTimeout: (id: number) => {
+        cleared.push(id);
+        pendingTimers.delete(id);
+      },
+    },
+  });
+
+  const makeParam = () => ({
+    value: 0,
+    setValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+    cancelScheduledValues: () => undefined,
+  });
+  const makeNode = () => ({
+    connect: () => undefined,
+    start: () => undefined,
+    stop: () => undefined,
+    gain: makeParam(),
+    frequency: makeParam(),
+    type: 'sine',
+    buffer: null as AudioBuffer | null,
+  });
+  const fakeContext = {
+    currentTime: 1,
+    state: 'running',
+    createOscillator: makeNode,
+    createGain: makeNode,
+    createBufferSource: makeNode,
+    createBiquadFilter: makeNode,
+  };
+  const duckChanges: boolean[] = [];
+  const audio = new GameAudio();
+  const internals = audio as unknown as {
+    ctx: AudioContext | null;
+    filterNode: BiquadFilterNode | null;
+    sfxBus: GainNode | null;
+    noiseBuffer: AudioBuffer | null;
+    radio: { setDucked: (ctx: AudioContext | null, ducked: boolean) => void };
+  };
+  internals.ctx = fakeContext as unknown as AudioContext;
+  internals.filterNode = makeNode() as unknown as BiquadFilterNode;
+  internals.sfxBus = makeNode() as unknown as GainNode;
+  internals.noiseBuffer = {} as AudioBuffer;
+  internals.radio = {
+    setDucked: (_ctx, ducked) => duckChanges.push(ducked),
+  };
+
+  try {
+    audio.playExplosion(10);
+    assert.deepEqual(duckChanges, [true]);
+    assert.equal(pendingTimers.size, 1);
+
+    const [timerId, timerCallback] = [...pendingTimers.entries()][0];
+    audio.setPaused(true);
+    assert.deepEqual(cleared, [timerId]);
+    assert.deepEqual(duckChanges, [true, true]);
+
+    // Even if a timer callback was already queued when pause began, it must
+    // not restore the unpaused radio mix after the pause transition.
+    timerCallback();
+    assert.deepEqual(duckChanges, [true, true]);
+
+    audio.setPaused(false);
+    assert.deepEqual(duckChanges, [true, true, false]);
+  } finally {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: originalWindow,
+    });
+  }
+});
