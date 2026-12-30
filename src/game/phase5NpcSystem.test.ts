@@ -305,6 +305,7 @@ test('explosion radio duck timer cannot undo the paused audio mix', () => {
     filterNode: BiquadFilterNode | null;
     sfxBus: GainNode | null;
     noiseBuffer: AudioBuffer | null;
+    explosionDuckTimer: number | null;
     radio: { setDucked: (ctx: AudioContext | null, ducked: boolean) => void; setMuffled: (ctx: AudioContext | null, muffled: boolean) => void };
   };
   internals.ctx = fakeContext as unknown as AudioContext;
@@ -321,18 +322,28 @@ test('explosion radio duck timer cannot undo the paused audio mix', () => {
     assert.deepEqual(duckChanges, [true]);
     assert.equal(pendingTimers.size, 1);
 
-    const [timerId, timerCallback] = [...pendingTimers.entries()][0];
+    const [timerAId, timerACallback] = [...pendingTimers.entries()][0];
     audio.setPaused(true);
-    assert.deepEqual(cleared, [timerId]);
+    assert.deepEqual(cleared, [timerAId]);
     assert.deepEqual(duckChanges, [true, true]);
 
-    // Even if a timer callback was already queued when pause began, it must
-    // not restore the unpaused radio mix after the pause transition.
-    timerCallback();
-    assert.deepEqual(duckChanges, [true, true]);
-
+    // Simulate a second explosion after resume before timer A's already-queued
+    // callback gets a chance to run.
     audio.setPaused(false);
     assert.deepEqual(duckChanges, [true, true, false]);
+    audio.playExplosion(10);
+    assert.deepEqual(duckChanges, [true, true, false, true]);
+    const [timerBId] = [...pendingTimers.keys()];
+    assert.notEqual(timerBId, timerAId);
+
+    // Stale timer A must not un-duck or clear the newer timer B.
+    timerACallback();
+    assert.deepEqual(duckChanges, [true, true, false, true]);
+    assert.equal(internals.explosionDuckTimer, timerBId);
+
+    pendingTimers.get(timerBId)?.();
+    assert.deepEqual(duckChanges, [true, true, false, true, false]);
+    assert.equal(internals.explosionDuckTimer, null);
   } finally {
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
