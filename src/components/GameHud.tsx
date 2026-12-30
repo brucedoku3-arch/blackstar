@@ -518,7 +518,8 @@ export function GameHud({
           onClick={() => onToggleWeaponWheel(false)}
         >
           <div
-            className="relative w-[360px] h-[360px] rounded-full border border-[rgba(245,158,11,0.45)] bg-[rgba(11,17,24,0.88)]"
+            className="blackstar-weapon-wheel relative rounded-full border border-[rgba(245,158,11,0.45)] bg-[rgba(11,17,24,0.88)]"
+            style={{ width: 'min(360px, calc(100vw - 1.5rem))', height: 'min(360px, calc(100vw - 1.5rem))' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full bg-[rgba(14,20,27,0.96)] border border-[rgba(255,255,255,0.16)] flex flex-col items-center justify-center text-center px-2">
@@ -554,7 +555,7 @@ export function GameHud({
                       ? 'bg-[#f59e0b] text-[#0e141b] border-[#fef3c7]'
                       : 'bg-[rgba(20,28,38,0.92)] text-[#f3f0e8] border-[rgba(255,255,255,0.18)] hover:border-[#f59e0b]'
                   }`}
-                  style={{ left: `${cx}px`, top: `${cy}px` }}
+                  style={{ left: `${(cx / 360) * 100}%`, top: `${(cy / 360) * 100}%` }}
                 >
                   <div className="text-[9px] font-mono-num opacity-70">[{i + 1}] {w.category.split(' ')[0]}</div>
                   <div className="text-[11px] font-bold leading-tight truncate">{w.shortName}</div>
