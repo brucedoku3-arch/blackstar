@@ -423,7 +423,7 @@ export function canResolveNpcDialogue(
   distance: number,
   maxDistance = 8.5,
 ): boolean {
-  return state !== 'falling' && state !== 'defeated' &&
+  return (state === 'idleChat' || state === 'wander') &&
     Number.isFinite(distance) && Number.isFinite(maxDistance) &&
     maxDistance >= 0 && distance <= maxDistance;
 }
