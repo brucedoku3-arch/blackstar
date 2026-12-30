@@ -444,6 +444,17 @@ export class GameEngine {
   private hudEmitTimer = 0;
   private unsubGlb: (() => void) | null = null;
   private webglError: string | null = null;
+  private onWebglContextLost = (event: Event): void => {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.webglError = 'WebGL context lost';
+    this.emitHud();
+  };
+  private onWebglContextRestored = (): void => {
+    if (this.disposed) return;
+    this.webglError = null;
+    this.emitHud();
+  };
 
   // Open-world Accra city, vehicles, traffic & Wanted pursuit state
   private accraCity!: AccraCityResult;
@@ -561,15 +572,8 @@ export class GameEngine {
     canvas.setAttribute('tabindex', '0');
     this.container.appendChild(canvas);
 
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      this.webglError = 'WebGL context lost';
-      this.emitHud();
-    });
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.webglError = null;
-      this.emitHud();
-    });
+    canvas.addEventListener('webglcontextlost', this.onWebglContextLost);
+    canvas.addEventListener('webglcontextrestored', this.onWebglContextRestored);
 
     // 2. Scene, Sky, Fog, Studio IBL Environment — Warm Accra Afternoon Light
     this.scene = new THREE.Scene();
@@ -7603,6 +7607,8 @@ export class GameEngine {
     this.world?.free();
     this.audio.dispose();
     if (this.renderer) {
+      this.renderer.domElement.removeEventListener('webglcontextlost', this.onWebglContextLost);
+      this.renderer.domElement.removeEventListener('webglcontextrestored', this.onWebglContextRestored);
       this.renderer.dispose();
       const parent = this.renderer.domElement.parentElement;
       if (parent) parent.removeChild(this.renderer.domElement);
