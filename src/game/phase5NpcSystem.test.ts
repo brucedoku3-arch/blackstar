@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
+import { GameAudio } from './audio';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -76,4 +77,51 @@ test('NPC dialogue choices require a living nearby speaker', () => {
   assert.equal(canResolveNpcDialogue('defeated', 1), false);
   assert.equal(canResolveNpcDialogue('idleChat', Number.NaN), false);
   assert.equal(canResolveNpcDialogue('idleChat', 2, Number.POSITIVE_INFINITY), false);
+});
+
+
+test('voice shutdown stops synthetic cadence already in progress', () => {
+  let stoppedSources = 0;
+  const makeParam = () => ({
+    value: 0,
+    setValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+    linearRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+  });
+  const makeNode = () => ({
+    connect: () => undefined,
+    start: () => undefined,
+    stop: () => { stoppedSources++; },
+    frequency: makeParam(),
+    gain: makeParam(),
+    Q: { value: 0 },
+    type: 'triangle',
+    onended: null as (() => void) | null,
+  });
+  const fakeContext = {
+    currentTime: 1,
+    createOscillator: makeNode,
+    createBiquadFilter: makeNode,
+    createGain: makeNode,
+  };
+  const audio = new GameAudio();
+  const internals = audio as unknown as {
+    ctx: AudioContext | null;
+    filterNode: BiquadFilterNode | null;
+    sfxBus: GainNode | null;
+    voiceCadenceSources: Set<OscillatorNode>;
+  };
+  internals.ctx = fakeContext as unknown as AudioContext;
+  internals.filterNode = makeNode() as unknown as BiquadFilterNode;
+  internals.sfxBus = null;
+  audio.setVoiceDucking = () => undefined;
+
+  audio.playVoiceCadence('Chale, move away from the gate.', 1, false);
+  assert.equal(internals.voiceCadenceSources.size, 7);
+
+  audio.stopVoiceAudio();
+
+  assert.equal(stoppedSources, 7);
+  assert.equal(internals.voiceCadenceSources.size, 0);
 });
