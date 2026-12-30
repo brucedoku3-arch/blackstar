@@ -682,7 +682,12 @@ export function GameHud({
             </div>
           )}
           {hud.activeNpcDialogue && (
-            <div className="px-5 py-2.5 bg-[rgba(10,14,20,0.9)] border border-[rgba(56,189,248,0.45)] text-center">
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="px-5 py-2.5 bg-[rgba(10,14,20,0.9)] border border-[rgba(56,189,248,0.45)] text-center"
+            >
               <div
                 className="text-[11px] font-bold uppercase tracking-wider mb-0.5"
                 style={{ color: hud.activeNpcDialogue.color }}
