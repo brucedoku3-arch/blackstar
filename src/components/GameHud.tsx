@@ -397,6 +397,7 @@ export function GameHud({
           }`}
           title="Open Physics Tuning & 3D Asset Slots"
           aria-expanded={dockOpen}
+          aria-controls={dockOpen ? "blackstar-asset-dock-panel" : undefined}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           <span>Tune &amp; 3D</span>
