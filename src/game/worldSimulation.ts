@@ -348,3 +348,22 @@ export function shouldResolveVehicleCollisionPair(
   if (otherIsPlayerVehicle) return false;
   return isPlayerVehicle || otherVehicleId > vehicleId;
 }
+
+
+/** Resolve the actual incident position used by police dispatch and wanted cooling.
+ * The on-foot capsule is intentionally left behind while driving, so vehicle
+ * coordinates must take precedence whenever they are finite. */
+export function getPoliceIncidentPosition(
+  onFootPosition: WorldPoint,
+  vehiclePosition?: WorldPoint | null,
+): WorldPoint {
+  if (
+    vehiclePosition &&
+    Number.isFinite(vehiclePosition.x) &&
+    Number.isFinite(vehiclePosition.z)
+  ) return { x: vehiclePosition.x, z: vehiclePosition.z };
+  return {
+    x: Number.isFinite(onFootPosition.x) ? onFootPosition.x : 0,
+    z: Number.isFinite(onFootPosition.z) ? onFootPosition.z : 0,
+  };
+}
