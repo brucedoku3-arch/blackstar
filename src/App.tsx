@@ -776,7 +776,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
+    <main className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
       <div ref={mountRef} aria-busy={hud.phase === 'loading' && !hud.webglError} className="absolute inset-0 w-full h-full" />
 
@@ -844,8 +844,7 @@ export default function App() {
               <svg
                 viewBox="0 0 490 96"
                 className="w-[320px] sm:w-[440px] h-auto"
-                role="img"
-                aria-label="BLACK STAR"
+                aria-hidden="true"
               >
                 {/* Ghana tri-color stripe bars + iconic five-pointed Black Star */}
                 <rect x="0" y="14" width="66" height="22" fill="#dc2626" />
@@ -867,7 +866,8 @@ export default function App() {
                   BLACK STAR
                 </text>
               </svg>
-              <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
+              <h1 className="sr-only">BLACK STAR: THE LONG WAY HOME</h1>
+              <div aria-hidden="true" className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
                 THE LONG WAY HOME
               </div>
               <div className="text-[10px] tracking-[0.32em] uppercase text-[rgba(243,240,232,0.64)] pl-1">
@@ -1363,6 +1363,6 @@ export default function App() {
           onSkinToneChange={handleSkinToneChange}
         />
       )}
-    </div>
+    </main>
   );
 }
