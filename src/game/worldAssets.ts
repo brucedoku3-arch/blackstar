@@ -72,6 +72,39 @@ const ASSET_URLS: Record<WorldAssetKey, string> = {
   police_officer: '/models/realistic/characters/special-forces-soldier-animated.glb',
 };
 
+/** Release shared resources owned by cached GLB roots exactly once. Cloned scene
+ * instances share source geometry and textures, so de-duplicate across aliases. */
+export function disposeObject3DResources(roots: Iterable<THREE.Object3D>): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  const collectTexture = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(collectTexture);
+    } else if (value && typeof value === 'object' && (value as THREE.Texture).isTexture) {
+      textures.add(value as THREE.Texture);
+    }
+  };
+
+  for (const root of roots) {
+    root.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      geometries.add(mesh.geometry);
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of list) {
+        if (!material || materials.has(material)) continue;
+        materials.add(material);
+        for (const value of Object.values(material)) collectTexture(value);
+      }
+    });
+  }
+
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+  textures.forEach((texture) => texture.dispose());
+}
+
 interface CachedEntry {
   scene: THREE.Object3D;
   size: THREE.Vector3;
@@ -81,6 +114,7 @@ export class WorldAssets {
   private loader = new GLTFLoader();
   private cache = new Map<WorldAssetKey, CachedEntry>();
   private loadingPromise: Promise<void> | null = null;
+  private disposed = false;
 
   public async loadAll(): Promise<void> {
     if (this.loadingPromise) return this.loadingPromise;
@@ -122,13 +156,17 @@ export class WorldAssets {
     };
 
     this.loadingPromise = (async () => {
-      for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+      for (let i = 0; i < entries.length && !this.disposed; i += BATCH_SIZE) {
         const batch = entries.slice(i, i + BATCH_SIZE);
         await Promise.all(
           batch.map(async ([url, aliases]) => {
             try {
               const gltf = await this.loader.loadAsync(url);
               const root = gltf.scene;
+              if (this.disposed) {
+                disposeObject3DResources([root]);
+                return;
+              }
               const isHeroOrVeh = url.includes('/vehicles/') || url.includes('/characters/');
               const maxTexDim = isHeroOrVeh ? 512 : 384;
               root.traverse((obj) => {
@@ -175,6 +213,16 @@ export class WorldAssets {
       }
     })();
     return this.loadingPromise;
+  }
+
+  /** Dispose the source GLBs after all cloned world instances have been removed. */
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const roots = new Set<THREE.Object3D>();
+    for (const entry of this.cache.values()) roots.add(entry.scene);
+    disposeObject3DResources(roots);
+    this.cache.clear();
   }
 
   public has(key: WorldAssetKey): boolean {
