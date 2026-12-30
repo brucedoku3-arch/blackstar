@@ -38,3 +38,17 @@ test('old vehicle saves without a separate player position still restore beside 
   const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
   assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, false), { x: 22, z: 30 });
 });
+
+
+test('restoring beside a vehicle at the world edge keeps the player inside playable bounds', () => {
+  const vehicle = { kind: 'taxi', x: 860, z: -860, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
+  assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, true), { x: 860, z: -860 });
+  const facingSideways = { ...vehicle, yaw: Math.PI / 2 };
+  assert.deepEqual(getSavedPlayerRestorePosition(null, facingSideways, true), { x: 860, z: -860 });
+});
+
+test('restore position uses the configured world limit and rejects invalid limits', () => {
+  const vehicle = { kind: 'taxi', x: 10, z: 10, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
+  assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, true, 10), { x: 10, z: 10 });
+  assert.equal(getSavedPlayerRestorePosition(null, vehicle, true, Number.NaN), null);
+});
