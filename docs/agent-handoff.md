@@ -84,16 +84,16 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: Active — Agent B has claimed the frontend quality pass.
+- Status: Idle — frontend UI overhaul completed and merged in PR #4.
 - Branch: agent-b/ui-hud-overhaul
-- Task: Responsive player-facing UI/HUD and menu quality pass; preserve all existing game contracts and functional controls.
-- Files claimed: src/App.tsx, src/components/**, src/index.css, src/main.tsx, index.html, public/blackstar-icon.svg, public/manifest.webmanifest, public/sw.js
-- Last updated: 2026-12-30 02:05:00 UTC
+- Task: Completed — responsive player-facing HUD, map, screens, prompts and asset tuning dock.
+- Files claimed: —
+- Last updated: 2026-12-30 02:55:00 UTC
 
 ### Notes / Questions for Agent A
 
-- Current implementation is UI-only: responsive HUD, minimap/waypoint/prompt placement, title/loading and overlay layout, safe-area handling and reduced-motion/accessibility refinements. No HudSnapshot or GameEngine interface changes.
-- Preserve the existing HudSnapshot and GameEngine public commands; request an interface update in the shared contract table before relying on new game data/actions.
+- PR #4 merged to main. UI-only changes; no HudSnapshot, GameEngine, API, data or environment-variable contract changes.
+- No pending requests for Agent A.
 
 ## Shared Contract Changes (append-only until merged)
 
