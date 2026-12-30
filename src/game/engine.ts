@@ -42,7 +42,8 @@ import {
 } from './phase4Weapons';
 import {
   DIALOGUE_TREES,
-  getNpcAssaultWantedHeat,
+  getNpcCrimeCallout,
+  getNpcCrimeWantedHeat,
   NPCVoiceBank,
   PoliceScannerStitcher,
   WANTED_TIERS,
@@ -3742,18 +3743,27 @@ export class GameEngine {
     }
   }
 
-  private damageNpc(npc: PedestrianAgent, dmg: number, shotDir: THREE.Vector3, hitPoint: THREE.Vector3): void {
+  private damageNpc(
+    npc: PedestrianAgent,
+    dmg: number,
+    shotDir: THREE.Vector3,
+    hitPoint: THREE.Vector3,
+    cause: 'gunfire' | 'melee' | 'vehicle' = 'gunfire',
+  ): void {
     if (npc.state === 'defeated' || npc.state === 'falling') return;
-    // Assaulting people is a reportable street crime, not a consequence-free
-    // target interaction. Nearby witnesses panic and the scanner reports shots.
-    this.addWantedHeat(getNpcAssaultWantedHeat(npc.role));
-    this.alertNearbyNpcs(hitPoint.x, hitPoint.z, 26, 'panic');
-    this.scannerStitcher.enqueueCrimeCallout(
-      'shots',
-      this.activeVehicle?.handling.name ?? null,
-      this.accraCity.getDistrictName(hitPoint.x, hitPoint.z),
-      (duration) => this.audio.playScannerStaticBed(duration),
-    );
+    // Report the first assault on each pedestrian, not every subsequent hit.
+    // The dispatch category reflects gunfire, a fistfight or a collision.
+    if (!npc.crimeReported) {
+      npc.crimeReported = true;
+      this.addWantedHeat(getNpcCrimeWantedHeat(npc.role, cause));
+      this.alertNearbyNpcs(hitPoint.x, hitPoint.z, 26, 'panic');
+      this.scannerStitcher.enqueueCrimeCallout(
+        getNpcCrimeCallout(cause),
+        this.activeVehicle?.handling.name ?? null,
+        this.accraCity.getDistrictName(hitPoint.x, hitPoint.z),
+        (duration) => this.audio.playScannerStaticBed(duration),
+      );
+    }
     npc.hp -= dmg;
     const body = this.npcBodies.get(npc.id);
     if (body) body.applyImpulse({ x: shotDir.x * 1.7, y: 0.45, z: shotDir.z * 1.7 }, true);
@@ -4272,6 +4282,7 @@ export class GameEngine {
         barkCooldown: 4 + (idx % 5),
         dialogueId: cfg.dialogueId,
         hp: 30,
+        crimeReported: false,
       };
       this.npcs.push(npc);
       this.npcMapByCollider.set(npcColliderBody.handle, npc);
@@ -4890,7 +4901,7 @@ export class GameEngine {
               z: dir.z * move.knockback * 0.65,
             }, true);
           }
-          this.damageNpc(npc, effDmg, dir, new THREE.Vector3(npc.root.position.x, 1.0, npc.root.position.z));
+          this.damageNpc(npc, effDmg, dir, new THREE.Vector3(npc.root.position.x, 1.0, npc.root.position.z), 'melee');
           this.combat.hitStopTimer = Math.max(this.combat.hitStopTimer, move.hitStop * 0.65);
           this.combat.meleeHitCount += 1;
           this.spawnSparks(new THREE.Vector3(npc.root.position.x, 0.85, npc.root.position.z), 5, move.sparkColor, 3.2);
@@ -5410,7 +5421,7 @@ export class GameEngine {
       }
       if (speed > 4.5 && npc.state !== 'fleePanic') {
         const contact = new THREE.Vector3(npc.root.position.x, 0.9, npc.root.position.z);
-        this.damageNpc(npc, speed * 2.2, new THREE.Vector3(nx, 0.18, nz), contact);
+        this.damageNpc(npc, speed * 2.2, new THREE.Vector3(nx, 0.18, nz), contact, 'vehicle');
       } else if (npc.state !== 'fleePanic') {
         npc.fleeDirX = nx;
         npc.fleeDirZ = nz;
