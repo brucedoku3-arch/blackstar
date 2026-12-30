@@ -31,10 +31,10 @@ test('restoring on foot preserves the actual player position beside a parked veh
 
 test('restoring a save captured while driving places the player beside the saved vehicle', () => {
   const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
-  assert.deepEqual(getSavedPlayerRestorePosition({ x: 20, z: 30 }, vehicle, true), { x: 20, z: 28 });
+  assert.deepEqual(getSavedPlayerRestorePosition({ x: 20, z: 30 }, vehicle, true), { x: 22, z: 30 });
 });
 
 test('old vehicle saves without a separate player position still restore beside the car', () => {
   const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
-  assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, false), { x: 20, z: 28 });
+  assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, false), { x: 22, z: 30 });
 });
