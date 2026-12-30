@@ -471,6 +471,13 @@ export default function App() {
           <div className="max-w-md border border-[rgba(255,255,255,0.16)] bg-[#141c25] p-6 text-center">
             <h1 className="font-display text-3xl font-bold text-[#f3f0e8] mb-2">3D Renderer Unavailable</h1>
             <p className="text-sm text-[rgba(243,240,232,0.72)]">{hud.webglError}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 min-h-11 px-5 py-2.5 bg-[#f59e0b] text-[#0e141b] text-sm font-bold uppercase tracking-wide hover:bg-[#fbbf24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+            >
+              Reload Game
+            </button>
           </div>
         </div>
       )}
@@ -953,14 +960,23 @@ export default function App() {
                 <div className="font-display text-2xl font-bold text-[#f59e0b]">{hud.rollKills}</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => engineRef.current?.restartGame()}
-              className="flex items-center justify-center gap-2 w-full py-3 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Retry</span>
-            </button>
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.restartGame()}
+                className="flex items-center justify-center gap-2 w-full min-h-11 py-3 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>{hud.missionStage === 'endless' ? 'Restart Run' : 'Restart Story'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.returnToTitle()}
+                className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.06)] text-[#f3f0e8] text-sm font-semibold border border-[rgba(255,255,255,0.16)] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+              >
+                Save Progress &amp; Return to Title
+              </button>
+            </div>
           </div>
         </div>
       )}
