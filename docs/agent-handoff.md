@@ -1,0 +1,102 @@
+# Agent Handoff & Coordination Log
+
+Last checked against main at 4697d119e62bbb9323658f8ae578e43bebafdd99.
+
+## Repository facts and current checkpoint
+
+- Project: BLACKSTAR: THE LONG WAY HOME — Ghanaian open-world action/crime game.
+- Stack: React 19, TypeScript, Vite, Three.js, Rapier, Electron.
+- Backend status: No application server, REST routes, database/migrations, or persistence service exists in the current repository. Game persistence is client-side save data.
+- Main at handoff: 4697d119e62bbb9323658f8ae578e43bebafdd99 (Make high-wanted foot pursuits dangerous at close range).
+- Existing branch: upgrade/realism-pass-01 (not part of this split).
+- Open PRs: None at the time of this handoff.
+- Coordination setup: AGENTS.md and this docs/agent-handoff.md were not present on main; they are being introduced on Agent A's branch in this task. Keep this file as the only active coordination log.
+
+## Audit — already built and committed
+
+- Six campaign acts and 30 numbered missions, with campaign cast/briefings/debriefings, checkpoint runs, recovery stages and save progression.
+- Large Ghana-inspired open world with Accra and regional hubs, roads, landmarks, buildings, traffic loops, water/coastal areas and regional locations.
+- Playable crew selection and special abilities; NPC pedestrians, civilian reactions, dialogue, wanted levels, police dispatch and pursuit AI.
+- Vehicle roster, enter/exit, driving/flight, ambient traffic, collisions, damage, radio, garages, tuning, races, taxi/courier jobs and territory wars.
+- Combat, weapons, enemy encounters, projectiles, swimming/diving, ragdolls, destructible props and progression.
+- Business ownership/income, crew safehouse interior, safehouse rest-to-morning, player vehicle/save-position persistence and UI map/HUD.
+- Bundled 3D model/audio systems, PWA shell and Electron Windows packaging workflow.
+
+### Recent gameplay changes already on main
+
+The recent work is already in the current main history (do not cherry-pick it again):
+- Police and foot pursuit movement avoids blocking building footprints; old police chasers are retired when wanted level clears.
+- Taxi, courier and street-race deadlines fail before same-frame completion rewards; campaign route timers continue after leaving the vehicle.
+- Saved player position is kept distinct from the last driven vehicle, and claimed traffic/police cars become parked personal vehicles.
+- Safehouse can be entered as an explorable interior, exited, used for resupply and used to sleep until morning.
+- Player-driven vehicle collision checks include both traffic ID orders; ambient duplicate pair resolution is prevented.
+- High-wanted foot patrols apply cooldown-gated contact damage at close range.
+
+### Current automated validation / packaging checkpoint
+
+- Quality workflow for 4697d119e62bbb9323658f8ae578e43bebafdd99: PASSED (TypeScript, Electron entry validation, progression tests, Vite production build).
+- Latest Windows workflow for 4697d119e62bbb9323658f8ae578e43bebafdd99: IN PROGRESS at last check. Type-check and asset build passed; packaging was still running and packaged-runtime smoke test/artifact upload were pending.
+- Do NOT describe the latest Windows installer/portable build as release-ready until that workflow completes successfully and its artifact is verified.
+- Older successful Windows packages are from earlier commits and are not the latest build.
+
+## Exact ownership split
+
+### Agent A — Gameplay/runtime
+
+- Status: Active — claimed by the current assistant agent.
+- Branch: agent-a/gameplay-runtime-completion
+- Base: 4697d119e62bbb9323658f8ae578e43bebafdd99
+- Task: Continue gameplay/runtime completion and reliability: NPC/police/traffic behaviour, vehicle ownership/collisions, campaign mission flow, save/load, world interaction and side-activity correctness. Add regression tests and validate against existing systems.
+- Files claimed (exclusive): src/game/**, public/models/**, tools/audio/**
+- Explicitly out of scope: src/App.tsx, src/components/**, src/index.css, src/main.tsx, index.html, UI branding/PWA files, and all shared files unless coordinated first.
+- Starting notes: Continue from the current main state; recent pursuit, timers, vehicle/save ownership and safehouse changes are already present. Preserve the existing TypeScript/Three.js/Rapier architecture. If a gameplay task needs a new HUD field or UI callback, request it here before changing the interface.
+
+### Agent B — Frontend/player-facing UI
+
+- Status: Assigned — awaiting Agent B pickup; do not assume work has started.
+- Suggested branch: agent-b/ui-hud-overhaul (create from the latest main at pickup time).
+- Task: Deliver a focused player-facing UI quality pass: responsive desktop/mobile HUD; clearer title/loading, pause, game-over and mission-complete screens; map and interaction prompts; accessible touch/keyboard controls; and a coherent use of the existing collegiate Ghanaian visual direction. Keep each control connected to a real existing engine action.
+- Files assigned (exclusive): src/App.tsx, src/components/**, src/index.css, src/main.tsx, index.html, public/blackstar-icon.svg, public/manifest.webmanifest, public/sw.js
+- Do not touch: src/game/**, public/models/**, tools/audio/**, Agent A's branch, or any shared file without agreement.
+- Starting notes: Read the current GameHud and AssetTuningDock prop signatures and the App.tsx wiring before changing the UI. The app already has a world map, HUD, movement/3D asset dock, story/campaign overlays and pause flow; improve and validate these rather than replacing them with placeholder screens. Preserve working game controls and mobile pointer/touch handling. Do not invent extra game features or fake menu actions.
+
+## Existing shared client contracts (no network API)
+
+- HudSnapshot in src/game/types.ts is the game-to-UI snapshot. The UI currently consumes its mission/campaign, health/stamina, weapon/ammo, vehicle, wanted, map, territory, business, dialogue, time-of-day, swimming, district and radar fields.
+- GameEngine is imported as a type by src/App.tsx; the UI currently invokes public commands including startGame, continueSavedCampaign, advanceCampaign, startEndless, restartGame, pauseGame, resumeGame, toggleWorldMap, selectHero, activateSpecial, toggleMute, skipStoryIntro, cycleStyle, selectWeapon, setWeaponWheelOpen, respawnWave, setConfig, resetConfig and respondToNpcDialogue.
+- Other consumed types/data: MovementConfig, GlbSlotStatus, GlbSlotKey, SkinTonePreset, HeroId, and campaign definitions from src/game/storyCampaign.ts.
+- Existing UI component contracts: GameHud receives HudSnapshot, dock state and callbacks for pause/mute/hero/special/story/weapon/style actions; AssetTuningDock receives movement config, asset-slot status and upload/clear/skin-tone callbacks. Agent B should preserve these signatures unless a request is accepted by Agent A.
+- There are no REST endpoints, API request/response JSON keys, database columns or migrations shared between agents today.
+- Shared environment variables currently documented by .env.example: GEMINI_API_KEY and APP_URL. Do not change or add variables without coordination.
+
+## Agent A — Active Work & Notes
+
+- Status: Active
+- Branch: agent-a/gameplay-runtime-completion
+- Task: Gameplay/runtime completion and regression hardening.
+- Files claimed: src/game/**, public/models/**, tools/audio/**
+- Last updated: 2026-12-30 01:31:58 UTC
+
+### Notes / Questions for Agent B
+
+- Agent B owns only the UI/client files listed above. Keep engine and HUD type contracts unchanged unless a request is recorded and accepted first.
+- If a HUD field or engine command is missing, ask in this file rather than modifying src/game/types.ts or src/game/engine.ts.
+
+## Agent B — Active Work & Notes
+
+- Status: Assigned; awaiting pickup
+- Branch: agent-b/ui-hud-overhaul (suggested; create from latest main)
+- Task: Responsive player-facing UI/HUD and menu quality pass.
+- Files claimed: src/App.tsx, src/components/**, src/index.css, src/main.tsx, index.html, public/blackstar-icon.svg, public/manifest.webmanifest, public/sw.js
+- Last updated: 2026-12-30 01:31:58 UTC
+
+### Notes / Questions for Agent A
+
+- No request pending. Preserve the existing HudSnapshot and GameEngine public commands; request an interface update in the shared contract table before relying on new game data/actions.
+
+## Shared Contract Changes (append-only until merged)
+
+| Date | Agent | Type | Change Summary | Action Needed by Other Agent |
+|---|---|---|---|---|
+| 2026-12-30 | — | Baseline | No inter-agent HTTP API or database schema exists. UI consumes HudSnapshot and existing GameEngine commands described above. | Preserve these client-side contracts; request changes here before implementation. |
+| 2026-12-30 | — | Environment | .env.example documents GEMINI_API_KEY and APP_URL. | No change; coordinate before modifying. |
