@@ -264,7 +264,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
             <h2 id="blackstar-world-map-title" className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-[#f3f0e8]">GHANA · WORLD MAP</h2>
             <p id="blackstar-world-map-description" className="text-[10px] text-[rgba(243,240,232,0.55)] mt-0.5">Regional roads · Story destinations · Crew territory</p>
           </div>
-          <button type="button" onClick={onClose} className="px-4 py-2 border border-[rgba(255,255,255,0.2)] text-xs font-semibold uppercase tracking-wider text-[#f3f0e8] hover:border-[#f6bd45] hover:text-[#f6bd45]">
+          <button type="button" onClick={onClose} aria-keyshortcuts="Escape" className="px-4 py-2 border border-[rgba(255,255,255,0.2)] text-xs font-semibold uppercase tracking-wider text-[#f3f0e8] hover:border-[#f6bd45] hover:text-[#f6bd45]">
             Return to game
           </button>
         </div>
@@ -1033,6 +1033,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => engineRef.current?.respondToNpcDialogue(true)}
+            aria-keyshortcuts="Y"
             className="min-h-11 px-4 py-2 bg-[#14532d] text-[#f0fdf4] border border-[#4ade80] text-xs font-bold uppercase tracking-wide hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#86efac]"
             aria-label="Accept NPC dialogue choice"
           >
@@ -1041,6 +1042,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => engineRef.current?.respondToNpcDialogue(false)}
+            aria-keyshortcuts="N"
             className="min-h-11 px-4 py-2 bg-[#7f1d1d] text-[#fef2f2] border border-[#f87171] text-xs font-bold uppercase tracking-wide hover:bg-[#991b1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fca5a5]"
             aria-label="Decline NPC dialogue choice"
           >
@@ -1140,6 +1142,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmRestart(false)}
+                    aria-keyshortcuts="Escape"
                     className="flex-1 min-h-11 py-2.5 bg-[rgba(255,255,255,0.07)] text-[#f3f0e8] text-sm font-semibold border border-[rgba(255,255,255,0.16)] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
                   >
                     Keep Playing
@@ -1166,6 +1169,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setPauseView('main')}
+                    aria-keyshortcuts="Escape"
                     className="min-h-10 px-3 border border-[rgba(255,255,255,0.18)] text-xs font-semibold text-[#f3f0e8] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
                   >
                     Back
@@ -1245,6 +1249,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => engineRef.current?.resumeGame()}
+                    aria-keyshortcuts="Escape"
                     className="w-full min-h-11 py-2.5 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
                   >
                     Resume
