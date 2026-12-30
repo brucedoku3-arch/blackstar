@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, VoiceDuckCoordinator } from './phase5NpcSystem';
 import { GameAudio } from './audio';
 
 test('pedestrian crime heat scales with victim role', () => {
@@ -125,4 +125,32 @@ test('voice shutdown stops synthetic cadence already in progress', () => {
 
   assert.equal(stoppedSources, 6);
   assert.equal(internals.voiceCadenceSources.size, 0);
+});
+
+
+test('overlapping voice playback keeps audio ducked until the final utterance ends', () => {
+  const coordinator = new VoiceDuckCoordinator();
+  const changes: boolean[] = [];
+  const onDuck = (active: boolean) => changes.push(active);
+  const releaseFirst = coordinator.acquire(onDuck);
+  const releaseSecond = coordinator.acquire(onDuck);
+
+  releaseFirst();
+  assert.deepEqual(changes, [true, true]);
+  releaseSecond();
+  assert.deepEqual(changes, [true, true, false]);
+  releaseFirst();
+  assert.deepEqual(changes, [true, true, false]);
+});
+
+test('voice shutdown releases each active duck callback exactly once', () => {
+  const coordinator = new VoiceDuckCoordinator();
+  const changes: boolean[] = [];
+  const onDuck = (active: boolean) => changes.push(active);
+  coordinator.acquire(onDuck);
+  coordinator.acquire(onDuck);
+
+  coordinator.clear();
+
+  assert.deepEqual(changes, [true, true, false]);
 });
