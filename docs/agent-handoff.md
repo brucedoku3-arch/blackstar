@@ -72,7 +72,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 ## Agent A — Active Work & Notes
 
 - Status: Active — continuing gameplay/runtime correctness, long-session stability and release integration.
-- Latest reviewed base: `1dfeef337cce825b2dd48f6542244af379594e6c` (main).
+- Latest reviewed base: `67afeaec3f3d05f18a1c2f44123c8e3df05e209a` (main at start of this workstream).
 - Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
 - Earlier merged runtime work remains in main: PRs #3, #6, #8–#10, #12–#15, #17–#22. This includes save/restore validation, interrupted-dialogue protection, side-activity input validation, business/economy bounds, resource lifecycle fixes, save-preserving Return to Title and police pursuit obstruction handling.
 - Recent merged runtime fixes:
