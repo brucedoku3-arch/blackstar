@@ -97,7 +97,7 @@ import {
 } from './types';
 import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
-import { tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
@@ -2644,6 +2644,23 @@ export class GameEngine {
     const nextIndex = this.campaignMissionIndex + 1;
     const mission = CAMPAIGN_MISSIONS[nextIndex];
     if (!mission || !this.playerBody) return;
+
+    // Optional activities can be started from the mission-complete screen.
+    // They must not leak into the next story chapter or compete for its marker.
+    const activityState = cancelActivitiesForCampaignAdvance({
+      taxiJobActive: this.taxiJobActive,
+      courierJobActive: this.courierJobActive,
+      streetRaceActive: this.streetRaceActive,
+      territoryWarActive: this.territoryWarActive,
+    });
+    this.taxiJobActive = activityState.taxiJobActive;
+    this.courierJobActive = activityState.courierJobActive;
+    this.streetRaceActive = activityState.streetRaceActive;
+    this.streetRaceRoute = null;
+    this.territoryWarActive = activityState.territoryWarActive;
+    this.territoryWarSite = null;
+    this.territoryWarWave = 0;
+    this.territoryWarTimer = 0;
 
     this.campaignMissionIndex = nextIndex;
     this.campaignCheckpointIndex = 0;
