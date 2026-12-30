@@ -75,7 +75,7 @@ export function AssetTuningDock({
         onClick={onToggleOpen}
         className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium bg-[rgba(14,20,27,0.88)] text-[rgba(243,240,232,0.86)] border border-[rgba(255,255,255,0.16)] border-b-0 hover:text-[#f59e0b] transition-colors cursor-pointer"
         aria-expanded={open}
-        aria-controls="blackstar-asset-dock-panel"
+        aria-controls={open ? "blackstar-asset-dock-panel" : undefined}
       >
         {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
         <span>{open ? 'Hide Lab' : 'Physics & 3D Assets'}</span>
