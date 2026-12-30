@@ -104,6 +104,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 - Preserve existing `HudSnapshot` and public `GameEngine` contracts unless a new request is recorded in the shared contract table.
 - Touch-only gameplay input remains deferred for this Windows PC release; responsive/touch-sized UI does not imply mobile gameplay support.
 
+- Runtime audio follow-up: corrected `getVoiceFallbackDurationMs()` to mirror the actual seven-word synthetic cadence (85 ms base + 24 ms per character, capped at seven, punctuation-aware inter-word gaps, and the final 20 ms tail). The prior estimate released voice ducking substantially before longer fallback lines finished. Regression tests cover ordinary, max-length and punctuation-heavy lines.
 ## Agent B — Active Work & Notes
 
 - Status: Active — ongoing ownership of the complete frontend/player-facing scope.
