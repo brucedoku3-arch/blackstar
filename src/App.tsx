@@ -940,6 +940,14 @@ export default function App() {
               </button>
             </div>
 
+            <p className="max-w-lg text-xs text-[rgba(243,240,232,0.76)] tracking-wide">
+              {hasCompletedCampaign
+                ? 'Campaign completed. Replay Full Campaign is available.'
+                : hasSavedCampaign
+                  ? 'Saved story available. Continue Saved Story resumes your progress.'
+                  : 'No saved story to continue yet. Start Story to begin.'}
+            </p>
+
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
               Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · F Vehicle · T Taxi Fare · O Cargo Delivery · M Map · U Fighting Style · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
             </div>
