@@ -209,3 +209,31 @@ test('pending browser speech is skipped rather than queued behind a fallback gua
     Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
   }
 });
+
+
+test('paused active browser speech is resumed before a new line is skipped', () => {
+  const originalWindow = globalThis.window;
+  let resumeCalls = 0;
+  let fallbackCalls = 0;
+  const fakeSpeechSynthesis = {
+    speaking: true,
+    pending: false,
+    paused: true,
+    resume: () => { resumeCalls++; },
+    speak: () => { throw new Error('busy speech must not enqueue'); },
+    cancel: () => undefined,
+  } as unknown as SpeechSynthesis;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { speechSynthesis: fakeSpeechSynthesis },
+  });
+  try {
+    const bank = new NPCVoiceBank();
+    bank.setAudioBridge(() => { fallbackCalls++; }, () => undefined);
+    bank.speakText('The existing paused line should resume.', 1, 1, true);
+    assert.equal(resumeCalls, 1);
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+  }
+});
