@@ -146,6 +146,69 @@ const INITIAL_HUD: HudSnapshot = {
 };
 
 function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => void }) {
+  const mapDialogRef = useRef<HTMLDivElement | null>(null);
+  const closeMapRef = useRef(onClose);
+
+  useEffect(() => {
+    closeMapRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = mapDialogRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+
+    (getFocusable()[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeMapRef.current();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (
+        document.activeElement === first ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (
+        document.activeElement === last ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, []);
   const mapX = (x: number) => 360 + x * 0.4;
   const mapY = (z: number) => 360 + z * 0.4;
   const pointList = (points: Array<[number, number]>) =>
@@ -185,13 +248,21 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
   const targetY = hasTarget ? mapY(hud.campaignTargetZ!) : 0;
 
   return (
-    <div className="blackstar-world-map fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
+    <div
+      ref={mapDialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="blackstar-world-map-title"
+      aria-describedby="blackstar-world-map-description"
+      tabIndex={-1}
+      className="blackstar-world-map fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6"
+    >
       <div className="w-full max-w-7xl max-h-[96vh] h-full flex flex-col bg-[#101820] border border-[rgba(245,158,11,0.48)] shadow-2xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[rgba(255,255,255,0.12)]">
           <div>
             <div className="text-[9px] uppercase tracking-[0.34em] text-[#e8ad45]">Blackstar navigation</div>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-[#f3f0e8]">GHANA · WORLD MAP</h2>
-            <p className="text-[10px] text-[rgba(243,240,232,0.55)] mt-0.5">Regional roads · Story destinations · Crew territory</p>
+            <h2 id="blackstar-world-map-title" className="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-[#f3f0e8]">GHANA · WORLD MAP</h2>
+            <p id="blackstar-world-map-description" className="text-[10px] text-[rgba(243,240,232,0.55)] mt-0.5">Regional roads · Story destinations · Crew territory</p>
           </div>
           <button type="button" onClick={onClose} className="px-4 py-2 border border-[rgba(255,255,255,0.2)] text-xs font-semibold uppercase tracking-wider text-[#f3f0e8] hover:border-[#f6bd45] hover:text-[#f6bd45]">
             Return to game
