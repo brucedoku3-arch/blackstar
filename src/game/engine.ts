@@ -97,7 +97,7 @@ import {
 } from './types';
 import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
-import { cancelActivitiesForCampaignAdvance, tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
@@ -2879,7 +2879,7 @@ export class GameEngine {
 
   /** Return to the title without discarding the current campaign save. */
   public returnToTitle(): void {
-    if (this.phase === 'loading' || this.phase === 'title') return;
+    if (!shouldPersistCampaignProfile(this.phase, this.missionStage)) return;
     this.saveCampaignProfile();
     this.phase = 'title';
     this.mapOpen = false;
