@@ -345,6 +345,14 @@ export function createVehicleEntity(
         })
       : null;
 
+  // GLB clone geometries are owned by WorldAssets and shared across vehicle
+  // instances. Mark the clone meshes so per-vehicle cleanup leaves those
+  // source geometries alive while still releasing procedural vehicle geometry.
+  glbModel?.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh) mesh.userData.sharedWorldGeometry = true;
+  });
+
   if (glbModel) {
     bodyPivot.add(glbModel);
     if (kind === 'heli') {
@@ -725,15 +733,16 @@ export function claimVehicleForPlayer(
 }
 
 /**
- * Dispose per-vehicle materials when a vehicle leaves the world. GLB clones
- * share source geometries/textures but clone their materials, so materials are
- * safe to release while geometry and texture ownership remains with WorldAssets.
+ * Dispose per-vehicle materials and procedural geometry when a vehicle leaves
+ * the world. GLB clone geometry and shared textures remain owned by WorldAssets.
  */
 export function disposeVehicleMaterials(root: THREE.Object3D): void {
   const materials = new Set<THREE.Material>();
+  const geometries = new Set<THREE.BufferGeometry>();
   root.traverse((object) => {
     if (!(object as THREE.Mesh).isMesh) return;
     const mesh = object as THREE.Mesh;
+    if (!mesh.userData.sharedWorldGeometry) geometries.add(mesh.geometry);
     if (Array.isArray(mesh.material)) {
       for (const material of mesh.material) materials.add(material);
     } else if (mesh.material) {
@@ -741,4 +750,5 @@ export function disposeVehicleMaterials(root: THREE.Object3D): void {
     }
   });
   for (const material of materials) material.dispose();
+  for (const geometry of geometries) geometry.dispose();
 }
