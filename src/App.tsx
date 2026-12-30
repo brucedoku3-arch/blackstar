@@ -772,7 +772,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#0e141b]" aria-busy={hud.phase === 'loading' && !hud.webglError}>
       {/* Isolated full-viewport WebGL canvas mount */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
@@ -803,7 +803,7 @@ export default function App() {
 
       {/* Loading screen while Rapier WASM initializes */}
       {hud.phase === 'loading' && !hud.webglError && (
-        <div className="blackstar-loading-screen fixed inset-0 z-40 flex items-center justify-center bg-[#0e141b]">
+        <div role="status" aria-live="polite" aria-atomic="true" aria-label="Loading Blackstar game" className="blackstar-loading-screen fixed inset-0 z-40 flex items-center justify-center bg-[#0e141b]">
           <div className="flex flex-col items-center gap-3">
             <span className="font-display text-4xl font-extrabold tracking-widest text-[#f3f0e8]">BLACK STAR</span>
             <span className="text-xs text-[rgba(243,240,232,0.6)]">Loading Accra · Makola Market...</span>
