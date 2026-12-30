@@ -95,7 +95,7 @@ import {
   type VehicleKind,
   type WeaponDef,
 } from './types';
-import { claimVehicleForPlayer, createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
+import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
@@ -4279,6 +4279,7 @@ export class GameEngine {
     // Clear any existing vehicles first
     for (const v of this.vehicles) {
       this.scene.remove(v.root);
+      disposeVehicleMaterials(v.root);
     }
     this.vehicles = [];
     this.activeVehicle = null;
@@ -7496,6 +7497,11 @@ export class GameEngine {
     this.unsubGlb?.();
     this.exitPointerLockSafe();
     this.ragdolls?.clearAll();
+    for (const vehicle of this.vehicles) {
+      this.scene.remove(vehicle.root);
+      disposeVehicleMaterials(vehicle.root);
+    }
+    this.vehicles = [];
     this.voiceBank.stop();
     for (const material of this.sparkMaterials.values()) material.dispose();
     this.sparkMaterials.clear();

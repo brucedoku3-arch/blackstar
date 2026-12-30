@@ -723,3 +723,22 @@ export function claimVehicleForPlayer(
   vehicle.isPoliceChaser = false;
   vehicle.sirenOn = false;
 }
+
+/**
+ * Dispose per-vehicle materials when a vehicle leaves the world. GLB clones
+ * share source geometries/textures but clone their materials, so materials are
+ * safe to release while geometry and texture ownership remains with WorldAssets.
+ */
+export function disposeVehicleMaterials(root: THREE.Object3D): void {
+  const materials = new Set<THREE.Material>();
+  root.traverse((object) => {
+    if (!(object as THREE.Mesh).isMesh) return;
+    const mesh = object as THREE.Mesh;
+    if (Array.isArray(mesh.material)) {
+      for (const material of mesh.material) materials.add(material);
+    } else if (mesh.material) {
+      materials.add(mesh.material);
+    }
+  });
+  for (const material of materials) material.dispose();
+}
