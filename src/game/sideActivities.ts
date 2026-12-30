@@ -26,11 +26,19 @@ export function chooseTaxiFareDestination(
 ): TaxiFareChoice | null {
   if (!Number.isFinite(origin.x) || !Number.isFinite(origin.z)) return null;
   const candidates = destinations
+    .filter((destination) =>
+      destination !== null &&
+      Number.isFinite(destination.x) &&
+      Number.isFinite(destination.z) &&
+      typeof destination.label === 'string' &&
+      destination.label.trim().length > 0
+    )
     .map((destination) => ({
       ...destination,
+      label: destination.label.trim(),
       distance: Math.hypot(origin.x - destination.x, origin.z - destination.z),
     }))
-    .filter((destination) => destination.distance > 90)
+    .filter((destination) => Number.isFinite(destination.distance) && destination.distance > 90)
     .sort((a, b) => a.distance - b.distance);
   if (candidates.length === 0) return null;
 
