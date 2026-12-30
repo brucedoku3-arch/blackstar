@@ -3253,7 +3253,12 @@ export class GameEngine {
       if (code === 'F4') { e.preventDefault(); this.selectHero('kweku'); }
       if (code === 'KeyB') this.activateSpecial();
       if (code === 'Tab') {
-        if (this.missionStage === 'intro_hangout') {
+        const playerPosition = this.playerBody?.translation();
+        const safehouseInteraction = this.insideSafehouse ||
+          (!this.activeVehicle && playerPosition !== undefined && Boolean(this.getSafehousePrompt(playerPosition)));
+        if (safehouseInteraction) {
+          this.tryUseSafehouse();
+        } else if (this.missionStage === 'intro_hangout') {
           this.beginNaaDedeWarning();
         } else if (this.missionStage === 'naa_dede_warning' && !this.naaDedeTalkStarted) {
           this.triggerNaaDedeDialogue();
