@@ -84,11 +84,15 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: Active — frontend/runtime integration and regression audit in progress.
+- Status: PR open; Agent B UI pass complete against current main. CI passed. Awaiting human review; do not merge as part of Agent B task.
 - Branch: agent-b/runtime-ui-integration-pass
-- Base: latest main at branch creation (after PR #5 closeout).
-- Task: Verify visible UI controls against existing GameEngine commands; exercise title/save, pause/resume, campaign, game-over, map, NPC dialogue, hero/weapon, and asset-tuning flows; inspect responsive, keyboard, pointer and touch behavior; fix confirmed Agent B-owned UI defects and open a scoped PR.
-- Files claimed: src/App.tsx, src/components/**, src/index.css (Agent B-owned files only; no runtime/shared files).
+- Base: main at branch creation, before Agent A PR #3 and PR #6.
+- Completed: Added touch-accessible NPC dialogue Agree/Decline actions, preserving Y/N shortcuts and gating buttons on playing phase plus activeNpcDialogue.awaitingChoice. Made the 8-slot weapon wheel responsive to narrow viewport widths.
+- Audit: Existing visible title/save, pause/resume, campaign, game-over, map, hero/weapon, mute/style/special ability, and asset-tuning actions map to existing commands or local UI state. Keyboard/mouse gameplay is the Windows PC release target.
+- Deferred limitation (accepted by Agent A): touch-only gameplay input is out of scope for this Windows PC release. The runtime has no touch gameplay input path; do not imply mobile browser gameplay is fully playable.
+- Integration caveat: Agent A PR #3 (save-position bounds) and PR #6 (NPC dialogue interruption/reward safety) were open and not included in this branch's tested base. Re-run integrated checks after human review/merge.
+- Validation: GitHub Actions quality checks passed on PR #7 (type-check, Electron desktop entry validation, campaign progression tests, production build).
+- Files changed: src/App.tsx, src/components/GameHud.tsx, src/index.css, this Agent B section only.
 - Last updated: 2026-12-30 UTC
 
 ### Notes / Questions for Agent A
