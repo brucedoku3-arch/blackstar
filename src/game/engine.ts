@@ -15,7 +15,7 @@ import {
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
 import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
-import { sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
+import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
 import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
@@ -437,6 +437,7 @@ export class GameEngine {
   private cityBoxes: Array<{ x: number; z: number; hw: number; hd: number; h: number }> = [];
   private vehicles: VehicleEntity[] = [];
   private activeVehicle: VehicleEntity | null = null;
+  private lastDrivenVehicleId: number | null = null;
   private nearestVehicle: VehicleEntity | null = null;
   private vehicleInteraction: {
     vehicle: VehicleEntity;
@@ -2361,11 +2362,12 @@ export class GameEngine {
     let savedStreetRaceRecords: Record<string, number> = {};
     let savedGarageTuning: Partial<Record<VehicleKind, number>> = {};
     let savedPlayerPosition: { x: number; z: number } | null = null;
+    let savedWasDriving = false;
     let savedVehicle: ReturnType<typeof sanitizeSavedVehicleProfile> = null;
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown; vehicleGarageTuning?: unknown; playerPosition?: unknown; vehicle?: unknown };
+        const saved = JSON.parse(raw) as { unlockedMission?: number; cash?: number; respect?: number; territories?: string[]; heroId?: string; weaponIndex?: number; weaponAmmo?: number[]; weaponReserve?: number[]; weaponSkillXp?: number[]; businesses?: unknown; businessLevels?: unknown; businessWorldHours?: number; businessPaidThroughDay?: number; streetRaceRecords?: unknown; vehicleGarageTuning?: unknown; playerPosition?: unknown; playerWasDriving?: boolean; vehicle?: unknown };
         hasSavedProfile = true;
         if (Number.isFinite(saved.unlockedMission)) {
           unlockedMission = Math.max(1, Math.min(CAMPAIGN_MISSIONS.length, Math.floor(saved.unlockedMission!)));
@@ -2388,6 +2390,11 @@ export class GameEngine {
         savedGarageTuning = sanitizeGarageTuning(saved.vehicleGarageTuning);
         savedPlayerPosition = sanitizeSavedPlayerPosition(saved.playerPosition);
         savedVehicle = sanitizeSavedVehicleProfile(saved.vehicle);
+        // Backward compatibility: historical saves stored the car's position as
+        // the player's position whenever a vehicle was occupied.
+        savedWasDriving = typeof saved.playerWasDriving === 'boolean'
+          ? saved.playerWasDriving
+          : Boolean(savedVehicle);
       }
     } catch {
       unlockedMission = 1;
@@ -2421,12 +2428,12 @@ export class GameEngine {
       vehicle.isTraffic = false;
       vehicle.isPoliceChaser = false;
       this.garageTuning[vehicle.kind] = savedVehicle.tuningLevel;
+      this.lastDrivenVehicleId = vehicle.id;
     }
-    if (savedPlayerPosition && this.playerBody) {
+    const restorePosition = getSavedPlayerRestorePosition(savedPlayerPosition, savedVehicle, savedWasDriving);
+    if (restorePosition && this.playerBody) {
       const current = this.playerBody.translation();
-      const savedX = savedVehicle ? savedVehicle.x + Math.cos(savedVehicle.yaw) * 2 : savedPlayerPosition.x;
-      const savedZ = savedVehicle ? savedVehicle.z - Math.sin(savedVehicle.yaw) * 2 : savedPlayerPosition.z;
-      this.playerBody.setTranslation({ x: savedX, y: current.y, z: savedZ }, true);
+      this.playerBody.setTranslation({ x: restorePosition.x, y: current.y, z: restorePosition.z }, true);
       this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
     }
     if (savedHeroId) this.heroIndex = HERO_DEFS.findIndex((hero) => hero.id === savedHeroId);
@@ -2719,10 +2726,14 @@ export class GameEngine {
         CAMPAIGN_MISSIONS.length,
         this.campaignMissionIndex + (this.missionStage === 'mission_complete' ? 2 : 1),
       ));
+      const savedVehicleEntity = this.activeVehicle && !this.activeVehicle.destroyed
+        ? this.activeVehicle
+        : this.vehicles.find((vehicle) => vehicle.id === this.lastDrivenVehicleId && !vehicle.destroyed) ?? null;
       const savePosition = this.activeVehicle?.pos ?? this.playerBody?.translation();
       localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
         playerPosition: savePosition ? { x: savePosition.x, z: savePosition.z } : null,
-        vehicle: this.activeVehicle ? { kind: this.activeVehicle.kind, x: this.activeVehicle.pos.x, z: this.activeVehicle.pos.z, yaw: this.activeVehicle.yaw, hp: this.activeVehicle.hp, tuningLevel: this.activeVehicle.tuningLevel, poppedTires: this.activeVehicle.poppedTires } : null,
+        playerWasDriving: Boolean(this.activeVehicle && !this.activeVehicle.destroyed),
+        vehicle: savedVehicleEntity ? { kind: savedVehicleEntity.kind, x: savedVehicleEntity.pos.x, z: savedVehicleEntity.pos.z, yaw: savedVehicleEntity.yaw, hp: savedVehicleEntity.hp, tuningLevel: savedVehicleEntity.tuningLevel, poppedTires: savedVehicleEntity.poppedTires } : null,
         unlockedMission,
         completed: this.campaignFinished,
         cash: this.cash,
@@ -4112,6 +4123,7 @@ export class GameEngine {
     }
     this.vehicles = [];
     this.activeVehicle = null;
+    this.lastDrivenVehicleId = null;
     this.nearestVehicle = null;
     this.vehicleInteraction = null;
     this.heroRideDriver = null;
@@ -4687,6 +4699,7 @@ export class GameEngine {
 
     if (mode === 'enter') {
       this.activeVehicle = vehicle;
+      this.lastDrivenVehicleId = vehicle.id;
       this.playerBody.setTranslation(
         { x: interaction.finish.x, y: interaction.finish.y, z: interaction.finish.z },
         true

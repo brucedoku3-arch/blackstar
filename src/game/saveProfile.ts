@@ -24,3 +24,29 @@ export function sanitizeSavedVehicleProfile(value: unknown, worldLimit = 860): S
   const integerInRange = (input: unknown, max: number) => typeof input === 'number' && Number.isFinite(input) ? Math.max(0, Math.min(max, Math.floor(input))) : 0;
   return { ...position, kind: candidate.kind as VehicleKind, yaw: Math.max(-Math.PI * 100, Math.min(Math.PI * 100, candidate.yaw)), hp: Math.max(0, Math.min(10000, candidate.hp)), tuningLevel: integerInRange(candidate.tuningLevel, 3), poppedTires: integerInRange(candidate.poppedTires, 4) };
 }
+
+/**
+ * Restore the character at the saved on-foot position unless the save was
+ * captured while driving. Older saves stored the vehicle position in both
+ * fields, so a saved vehicle still gets the historical seat-side offset.
+ */
+export function getSavedPlayerRestorePosition(
+  playerPosition: SavedPlayerPosition | null,
+  vehicle: SavedVehicleProfile | null,
+  wasDriving: boolean,
+): SavedPlayerPosition | null {
+  if (wasDriving && vehicle) {
+    return {
+      x: vehicle.x + Math.cos(vehicle.yaw) * 2,
+      z: vehicle.z - Math.sin(vehicle.yaw) * 2,
+    };
+  }
+  if (playerPosition) return { x: playerPosition.x, z: playerPosition.z };
+  if (vehicle) {
+    return {
+      x: vehicle.x + Math.cos(vehicle.yaw) * 2,
+      z: vehicle.z - Math.sin(vehicle.yaw) * 2,
+    };
+  }
+  return null;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
+import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 
 test('saved world positions round-trip finite coordinates without changing them', () => assert.deepEqual(sanitizeSavedPlayerPosition({ x: 125.5, z: -420 }), { x: 125.5, z: -420 }));
 test('saved world positions are clamped to playable world bounds', () => assert.deepEqual(sanitizeSavedPlayerPosition({ x: 1200, z: -1200 }), { x: 860, z: -860 }));
@@ -21,4 +21,20 @@ test('vehicle snapshots reject invalid kinds, coordinates, yaw and health', () =
   assert.equal(sanitizeSavedVehicleProfile({ kind: 'taxi', x: Number.NaN, z: 2, yaw: 0, hp: 10 }), null);
   assert.equal(sanitizeSavedVehicleProfile({ kind: 'taxi', x: 1, z: 2, yaw: Infinity, hp: 10 }), null);
   assert.equal(sanitizeSavedVehicleProfile({ kind: 'taxi', x: 1, z: 2, yaw: 0, hp: NaN }), null);
+});
+
+
+test('restoring on foot preserves the actual player position beside a parked vehicle', () => {
+  const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
+  assert.deepEqual(getSavedPlayerRestorePosition({ x: 18.5, z: 30 }, vehicle, false), { x: 18.5, z: 30 });
+});
+
+test('restoring a save captured while driving places the player beside the saved vehicle', () => {
+  const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
+  assert.deepEqual(getSavedPlayerRestorePosition({ x: 20, z: 30 }, vehicle, true), { x: 20, z: 28 });
+});
+
+test('old vehicle saves without a separate player position still restore beside the car', () => {
+  const vehicle = { kind: 'taxi', x: 20, z: 30, yaw: 0, hp: 100, tuningLevel: 0, poppedTires: 0 } as const;
+  assert.deepEqual(getSavedPlayerRestorePosition(null, vehicle, false), { x: 20, z: 28 });
 });
