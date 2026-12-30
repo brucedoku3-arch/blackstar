@@ -408,3 +408,10 @@ export function getVehiclePedestrianImpactDamage(speed: number): number {
   if (!Number.isFinite(speed) || speed <= 4.5) return 0;
   return speed * 2.2;
 }
+
+
+/** Close-range officer pressure scales with wanted heat and stays non-lethal at low tiers. */
+export function getPoliceContactDamage(wantedLevel: number): number {
+  if (!Number.isFinite(wantedLevel) || wantedLevel < 2) return 0;
+  return Math.min(12, 4 + Math.floor(wantedLevel) * 2);
+}

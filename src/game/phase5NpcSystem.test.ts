@@ -29,3 +29,22 @@ test('vehicle pedestrian impact damage has a safe low-speed threshold', () => {
   assert.equal(getVehiclePedestrianImpactDamage(Number.NaN), 0);
   assert.equal(getVehiclePedestrianImpactDamage(Number.POSITIVE_INFINITY), 0);
 });
+
+
+import { getPoliceContactDamage } from './phase5NpcSystem';
+
+test('police only strike at wanted tier two and above', () => {
+  assert.equal(getPoliceContactDamage(0), 0);
+  assert.equal(getPoliceContactDamage(1), 0);
+  assert.equal(getPoliceContactDamage(1.9), 0);
+  assert.equal(getPoliceContactDamage(2), 8);
+  assert.equal(getPoliceContactDamage(3), 10);
+  assert.equal(getPoliceContactDamage(4), 12);
+  assert.equal(getPoliceContactDamage(6), 12);
+});
+
+test('invalid wanted levels never produce police contact damage', () => {
+  assert.equal(getPoliceContactDamage(Number.NaN), 0);
+  assert.equal(getPoliceContactDamage(Number.POSITIVE_INFINITY), 0);
+  assert.equal(getPoliceContactDamage(-1), 0);
+});

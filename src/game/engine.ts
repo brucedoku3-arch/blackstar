@@ -45,6 +45,7 @@ import {
   getNpcCrimeCallout,
   getNpcCrimeWantedHeat,
   getVehiclePedestrianImpactDamage,
+  getPoliceContactDamage,
   NPCVoiceBank,
   PoliceScannerStitcher,
   WANTED_TIERS,
@@ -465,6 +466,7 @@ export class GameEngine {
   private radioIndex = 0;
   private wantedLevel = 0;
   private wantedHeat = 0;
+  private policeContactCooldown = 0;
   private wantedCooling = false;
   private policeSpawnTimer = 0;
   private timeOfDay: TimeOfDayMode = 'sunset';
@@ -4549,6 +4551,7 @@ export class GameEngine {
   }
 
   private updateNpcs(dt: number): void {
+    this.policeContactCooldown = Math.max(0, this.policeContactCooldown - dt);
     const pPos = this.playerBody ? this.playerBody.translation() : { x: 0, y: 0, z: 0 };
     let closest: PedestrianAgent | null = null;
     let closestDist = 4.0;
@@ -4633,6 +4636,16 @@ export class GameEngine {
           dt,
         );
         n.driver?.poseStory(this.simTime + n.seed, 'panicked');
+        // At higher wanted tiers officers close distance and use a controlled
+        // close-range takedown. Dodge and block continue to mitigate the hit.
+        if (!this.activeVehicle && this.policeContactCooldown <= 0) {
+          const contactDamage = getPoliceContactDamage(this.wantedLevel);
+          if (contactDamage > 0) {
+            this.policeContactCooldown = 1.45;
+            this.damagePlayer(contactDamage);
+            this.setStatusNote('Police close in · Break away or defend yourself', 1.25);
+          }
+        }
       } else if (n.state === 'fleePanic') {
         n.stateTimer -= dt;
         const fleeSpeed = 5.6;
@@ -5869,6 +5882,7 @@ export class GameEngine {
     }
     if (this.wantedLevel <= 0) {
       this.wantedCooling = false;
+      this.policeContactCooldown = 0;
       this.retirePoliceChasers();
       return;
     }
