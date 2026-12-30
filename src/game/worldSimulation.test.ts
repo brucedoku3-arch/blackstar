@@ -183,3 +183,52 @@ test('invalid vehicle identifiers are ignored by collision-pair selection', () =
   assert.equal(shouldResolveVehicleCollisionPair(Number.NaN, 4, true), false);
   assert.equal(shouldResolveVehicleCollisionPair(4, Number.POSITIVE_INFINITY, true), false);
 });
+
+
+test('police dispatch skips malformed road segments and keeps the fallback finite', () => {
+  const spawn = choosePoliceSpawnPosition(
+    { x: 0, z: 0 },
+    [
+      [[Number.NaN, 0], [10, 0], [10, 10]],
+      [[-100, 0], [100, 0], [100, 100], [-100, 100]],
+    ],
+    () => 0.25,
+  );
+  assert.ok(Number.isFinite(spawn.x));
+  assert.ok(Number.isFinite(spawn.z));
+  assert.ok(Number.isFinite(spawn.yaw));
+});
+
+test('police dispatch recovers safely from invalid player coordinates and map extent', () => {
+  const spawn = choosePoliceSpawnPosition(
+    { x: Number.NaN, z: Number.POSITIVE_INFINITY },
+    [],
+    () => 0,
+    Number.NaN,
+  );
+  assert.ok(Number.isFinite(spawn.x));
+  assert.ok(Number.isFinite(spawn.z));
+  assert.ok(Number.isFinite(spawn.yaw));
+  assert.ok(Math.abs(spawn.x) <= 880 && Math.abs(spawn.z) <= 880);
+});
+
+
+import { getPoliceIncidentPosition } from './worldSimulation';
+
+test('police incident position follows the active vehicle instead of the parked foot capsule', () => {
+  assert.deepEqual(
+    getPoliceIncidentPosition({ x: 12, z: 18 }, { x: 420, z: -75 }),
+    { x: 420, z: -75 },
+  );
+});
+
+test('police incident position falls back safely when vehicle coordinates are invalid', () => {
+  assert.deepEqual(
+    getPoliceIncidentPosition({ x: 12, z: 18 }, { x: Number.NaN, z: 0 }),
+    { x: 12, z: 18 },
+  );
+  assert.deepEqual(
+    getPoliceIncidentPosition({ x: Number.NaN, z: Number.POSITIVE_INFINITY }, null),
+    { x: 0, z: 0 },
+  );
+});

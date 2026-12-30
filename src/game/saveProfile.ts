@@ -34,19 +34,22 @@ export function getSavedPlayerRestorePosition(
   playerPosition: SavedPlayerPosition | null,
   vehicle: SavedVehicleProfile | null,
   wasDriving: boolean,
+  worldLimit = 860,
 ): SavedPlayerPosition | null {
-  if (wasDriving && vehicle) {
+  if (!Number.isFinite(worldLimit) || worldLimit <= 0) return null;
+  const besideVehicle = (savedVehicle: SavedVehicleProfile): SavedPlayerPosition => ({
+    // A seat-side exit offset must not place the player outside the playable
+    // world when a saved vehicle is parked against the map boundary.
+    x: Math.max(-worldLimit, Math.min(worldLimit, savedVehicle.x + Math.cos(savedVehicle.yaw) * 2)),
+    z: Math.max(-worldLimit, Math.min(worldLimit, savedVehicle.z - Math.sin(savedVehicle.yaw) * 2)),
+  });
+  if (wasDriving && vehicle) return besideVehicle(vehicle);
+  if (playerPosition) {
     return {
-      x: vehicle.x + Math.cos(vehicle.yaw) * 2,
-      z: vehicle.z - Math.sin(vehicle.yaw) * 2,
+      x: Math.max(-worldLimit, Math.min(worldLimit, playerPosition.x)),
+      z: Math.max(-worldLimit, Math.min(worldLimit, playerPosition.z)),
     };
   }
-  if (playerPosition) return { x: playerPosition.x, z: playerPosition.z };
-  if (vehicle) {
-    return {
-      x: vehicle.x + Math.cos(vehicle.yaw) * 2,
-      z: vehicle.z - Math.sin(vehicle.yaw) * 2,
-    };
-  }
+  if (vehicle) return besideVehicle(vehicle);
   return null;
 }

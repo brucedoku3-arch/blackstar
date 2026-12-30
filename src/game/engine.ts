@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
+import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
 import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -5888,6 +5888,13 @@ export class GameEngine {
     }
 
     const pPos = this.playerBody.translation();
+    // The on-foot body is parked while driving; dispatch and wanted cooling
+    // must track the moving vehicle or police can spawn far from the incident
+    // and stars can cool while a chaser is right beside the player's car.
+    const incidentPos = getPoliceIncidentPosition(
+      { x: pPos.x, z: pPos.z },
+      this.activeVehicle?.pos ?? null,
+    );
     const activeChasers = this.vehicles.filter((v) => v.isPoliceChaser && !v.destroyed);
     const tier = WANTED_TIERS[Math.max(0, this.wantedLevel - 1)] ?? WANTED_TIERS[0];
 
@@ -5895,7 +5902,7 @@ export class GameEngine {
     this.policeSpawnTimer -= dt;
     if (activeChasers.length < tier.maxChasers && this.policeSpawnTimer <= 0) {
       this.policeSpawnTimer = tier.spawnInterval;
-      const spawn = choosePoliceSpawnPosition({ x: pPos.x, z: pPos.z }, this.accraCity.roadLoops);
+      const spawn = choosePoliceSpawnPosition(incidentPos, this.accraCity.roadLoops);
       const pCar = createVehicleEntity(this.nextVehicleId++, tier.vehicleKind, spawn.x, 0, spawn.z, spawn.yaw, this.textures.contactShadow, this.worldAssets);
       pCar.isPoliceChaser = true;
       pCar.sirenOn = true;
@@ -5909,7 +5916,7 @@ export class GameEngine {
       this.activeVehicle.pos.y > 16
     );
     const chaserClose = !inAircraftHigh && activeChasers.some(
-      (c) => Math.hypot(c.pos.x - pPos.x, c.pos.z - pPos.z) < 30
+      (c) => Math.hypot(c.pos.x - incidentPos.x, c.pos.z - incidentPos.z) < 30
     );
     this.wantedCooling = !chaserClose;
     if (!chaserClose) {
