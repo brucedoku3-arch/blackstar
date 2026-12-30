@@ -345,7 +345,7 @@ export class GameEngine {
   private readonly safehouseInteriorPos = new THREE.Vector3(820, 0, -820);
   private readonly safehouseExitPos = new THREE.Vector3(820, 0, -814.1);
   private readonly safehouseSupplyPos = new THREE.Vector3(825.6, 0, -824.6);
-  private readonly safehouseRestPos = new THREE.Vector3(824.7, 0, -821.9);
+  private readonly safehouseRestPos = new THREE.Vector3(822.2, 0, -818.4);
   private safehouseGroup: THREE.Group | null = null;
   private safehouseInteriorGroup: THREE.Group | null = null;
   private insideSafehouse = false;
@@ -2269,9 +2269,9 @@ export class GameEngine {
     for (const [x, z] of [[-2.45, -1.72], [-0.45, -1.72], [-2.45, -0.58], [-0.45, -0.58]] as Array<[number, number]>) {
       addSolidBox(0.07, 0.43, 0.07, x, 0.48, z, frame);
     }
-    addSolidBox(1.65, 0.22, 2.05, 4.7, 0.3, -1.9, wood);
-    addSolidBox(1.55, 0.16, 1.92, 4.7, 0.66, -1.9, fabric);
-    addVisualBox(0.72, 0.14, 0.58, 4.12, 0.83, -3.25, fabric);
+    addSolidBox(1.65, 0.22, 2.05, 4.7, 0.3, 1.6, wood);
+    addSolidBox(1.55, 0.16, 1.92, 4.7, 0.66, 1.6, fabric);
+    addVisualBox(0.72, 0.14, 0.58, 4.12, 0.83, 0.25, fabric);
     addSolidBox(1.65, 0.46, 0.42, 0, 0.48, -6.45, wood);
     addVisualBox(2.7, 1.55, 0.16, 0, 2.15, -6.95, metal);
     addVisualBox(2.42, 1.28, 0.05, 0, 2.16, -6.84, screen);
