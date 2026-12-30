@@ -44,6 +44,7 @@ import {
   DIALOGUE_TREES,
   getNpcCrimeCallout,
   getNpcCrimeWantedHeat,
+  getVehiclePedestrianImpactDamage,
   NPCVoiceBank,
   PoliceScannerStitcher,
   WANTED_TIERS,
@@ -3749,11 +3750,12 @@ export class GameEngine {
     shotDir: THREE.Vector3,
     hitPoint: THREE.Vector3,
     cause: 'gunfire' | 'melee' | 'vehicle' = 'gunfire',
+    reportCrime = true,
   ): void {
     if (npc.state === 'defeated' || npc.state === 'falling') return;
     // Report the first assault on each pedestrian, not every subsequent hit.
     // The dispatch category reflects gunfire, a fistfight or a collision.
-    if (!npc.crimeReported) {
+    if (reportCrime && !npc.crimeReported) {
       npc.crimeReported = true;
       this.addWantedHeat(getNpcCrimeWantedHeat(npc.role, cause));
       this.alertNearbyNpcs(hitPoint.x, hitPoint.z, 26, 'panic');
@@ -5359,6 +5361,9 @@ export class GameEngine {
     // Ram enemies & smash wooden crates cleanly when driving fast!
     if (isPlayerVehicle && !isAircraft) {
       const spd = Math.hypot(v.vel.x, v.vel.z);
+      // Player-driven vehicles must share the same pedestrian contact resolver
+      // as ambient traffic, otherwise high-speed player impacts pass through NPCs.
+      this.resolveVehicleNpcContacts(v, true);
       if (spd > 5.0) {
         for (const e of this.enemies) {
           if (!e.alive) continue;
@@ -5398,7 +5403,7 @@ export class GameEngine {
     }
   }
 
-  private resolveVehicleNpcContacts(vehicle: VehicleEntity): void {
+  private resolveVehicleNpcContacts(vehicle: VehicleEntity, playerResponsible = false): void {
     const speed = Math.hypot(vehicle.vel.x, vehicle.vel.z);
     if (speed < 0.8) return;
     const sin = Math.sin(vehicle.yaw);
@@ -5419,9 +5424,19 @@ export class GameEngine {
       if (body) {
         body.applyImpulse({ x: nx * Math.min(8, speed * 0.48), y: speed > 8 ? 1.8 : 0.35, z: nz * Math.min(8, speed * 0.48) }, true);
       }
-      if (speed > 4.5 && npc.state !== 'fleePanic') {
+      const impactDamage = getVehiclePedestrianImpactDamage(speed);
+      if (impactDamage > 0 && (
+        npc.state !== 'fleePanic' || (playerResponsible && !npc.crimeReported)
+      )) {
         const contact = new THREE.Vector3(npc.root.position.x, 0.9, npc.root.position.z);
-        this.damageNpc(npc, speed * 2.2, new THREE.Vector3(nx, 0.18, nz), contact, 'vehicle');
+        this.damageNpc(
+          npc,
+          impactDamage,
+          new THREE.Vector3(nx, 0.18, nz),
+          contact,
+          'vehicle',
+          playerResponsible,
+        );
       } else if (npc.state !== 'fleePanic') {
         npc.fleeDirX = nx;
         npc.fleeDirZ = nz;
