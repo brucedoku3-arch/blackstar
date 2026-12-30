@@ -1061,7 +1061,7 @@ export default function App() {
             aria-labelledby="blackstar-mission-complete-title"
             aria-describedby="blackstar-mission-complete-description"
             tabIndex={-1}
-            className="w-full max-w-md bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4"
+            className="w-full max-w-md max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4"
           >
             <div className="flex flex-col gap-1">
               <div className="text-xs font-bold tracking-widest uppercase text-[#f59e0b]">
@@ -1302,7 +1302,7 @@ export default function App() {
             aria-labelledby="blackstar-gameover-title"
             aria-describedby="blackstar-gameover-summary"
             tabIndex={-1}
-            className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5"
+            className="w-full max-w-sm max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5"
           >
             <div className="flex flex-col gap-1">
               <h2 id="blackstar-gameover-title" className="font-display text-4xl font-bold text-[#ef4444] leading-none">Down</h2>
