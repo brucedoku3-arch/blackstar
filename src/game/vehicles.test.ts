@@ -42,3 +42,30 @@ test('vehicle cleanup disposes each unique material once and keeps shared geomet
   assert.equal(secondaryDisposed, 1);
   assert.equal(geometryDisposed, 0);
 });
+
+
+import { disposeObject3DResources } from './worldAssets';
+
+test('cached GLB resource disposal releases shared geometry, material and texture once', () => {
+  const geometry = new THREE.BoxGeometry();
+  const texture = new THREE.Texture();
+  const material = new THREE.MeshStandardMaterial({ map: texture });
+  const first = new THREE.Mesh(geometry, material);
+  const second = new THREE.Mesh(geometry, material);
+  const firstRoot = new THREE.Group();
+  const secondRoot = new THREE.Group();
+  firstRoot.add(first);
+  secondRoot.add(second);
+  let geometryDisposals = 0;
+  let materialDisposals = 0;
+  let textureDisposals = 0;
+  geometry.addEventListener('dispose', () => { geometryDisposals += 1; });
+  material.addEventListener('dispose', () => { materialDisposals += 1; });
+  texture.addEventListener('dispose', () => { textureDisposals += 1; });
+
+  disposeObject3DResources([firstRoot, secondRoot]);
+
+  assert.equal(geometryDisposals, 1);
+  assert.equal(materialDisposals, 1);
+  assert.equal(textureDisposals, 1);
+});
