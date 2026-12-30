@@ -40,25 +40,14 @@ export interface CampaignActivityState {
  * activities. Clear their active flags together so they cannot keep awarding
  * rewards or spawning combat during the next campaign chapter.
  */
-export interface CampaignActivityCancellation extends CampaignActivityState {
-  /** True when advancing the story must remove the active district battle's enemies. */
-  clearTerritoryWarEnemies: boolean;
-}
-
-/**
- * Starting the next story mission supersedes optional driving and district
- * activities. Report whether the active district battle has spawned enemies
- * so the engine can remove their physics bodies and visuals as well.
- */
 export function cancelActivitiesForCampaignAdvance(
   state: CampaignActivityState,
-): CampaignActivityCancellation {
+): CampaignActivityState {
   return {
     ...state,
     taxiJobActive: false,
     courierJobActive: false,
     streetRaceActive: false,
     territoryWarActive: false,
-    clearTerritoryWarEnemies: state.territoryWarActive,
   };
 }
