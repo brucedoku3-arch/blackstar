@@ -92,7 +92,7 @@ test('voice shutdown stops synthetic cadence already in progress', () => {
   const makeNode = () => ({
     connect: () => undefined,
     start: () => undefined,
-    stop: () => { stoppedSources++; },
+    stop: (...args: unknown[]) => { if (args.length === 0) stoppedSources++; },
     frequency: makeParam(),
     gain: makeParam(),
     Q: { value: 0 },
