@@ -323,7 +323,17 @@ export function GameHud({
                 </>
               )}
             </div>
-            <div className="h-0.5 w-28 bg-[rgba(255,255,255,0.12)] overflow-hidden"><div className="h-full bg-[#38bdf8]" style={{ width: `${hud.weaponSkillProgress}%` }} /></div>
+            <div
+              role="progressbar"
+              aria-label={`${hud.weaponName} weapon skill progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.max(0, Math.min(100, hud.weaponSkillProgress))}
+              aria-valuetext={`${Math.round(hud.weaponSkillProgress)}% weapon skill progress`}
+              className="h-0.5 w-28 bg-[rgba(255,255,255,0.12)] overflow-hidden"
+            >
+              <div className="h-full bg-[#38bdf8]" style={{ width: `${hud.weaponSkillProgress}%` }} />
+            </div>
             <div className="flex items-center gap-3 text-[10px] text-[rgba(243,240,232,0.62)] font-mono-num">
               <span className="text-[#f6bd45]">GH₵ {hud.cash.toLocaleString()}</span>
               <span>RESPECT {hud.respect.toLocaleString()}</span>
@@ -336,7 +346,15 @@ export function GameHud({
               <span>+{hud.rankHealthBonus} HP</span>
               {hud.rankNextRespect !== null ? <span>{Math.max(0, hud.rankNextRespect - hud.respect)} respect to next rank</span> : <span>Top rank reached</span>}
             </div>
-            <div className="h-1 w-40 max-w-full bg-[rgba(255,255,255,0.12)] overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label="Street rank respect progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.max(0, Math.min(100, hud.rankProgress))}
+              aria-valuetext={`${Math.round(hud.rankProgress)}% progress to next rank`}
+              className="h-1 w-40 max-w-full bg-[rgba(255,255,255,0.12)] overflow-hidden"
+            >
               <div className="h-full bg-[#f6bd45] transition-[width] duration-300" style={{ width: `${hud.rankProgress}%` }} />
             </div>
           </>
@@ -345,7 +363,7 @@ export function GameHud({
             Mission {hud.campaignMissionNumber} · {hud.campaignMissionTitle}
           </div>
         )}
-        <div className="text-[11px] font-medium text-[#fbbf24] pt-0.5">
+        <div role="status" aria-live="polite" aria-atomic="true" className="text-[11px] font-medium text-[#fbbf24] pt-0.5">
           {hud.missionObjective}
         </div>
         <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.62)] uppercase tracking-wider">
@@ -514,7 +532,15 @@ export function GameHud({
 
         {/* Reload progress micro-bar under reticle */}
         {hud.reloading && (
-          <div className="absolute left-1/2 -translate-x-1/2 top-7 w-14 h-1 bg-[rgba(14,20,27,0.75)]">
+          <div
+            role="progressbar"
+            aria-label="Weapon reload progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.max(0, Math.min(100, Math.round(hud.reloadProgress * 100)))}
+            aria-valuetext={`${Math.max(0, Math.min(100, Math.round(hud.reloadProgress * 100)))}% reloaded`}
+            className="absolute left-1/2 -translate-x-1/2 top-7 w-14 h-1 bg-[rgba(14,20,27,0.75)]"
+          >
             <div
               className="h-full bg-[#f59e0b]"
               style={{ width: `${Math.round(hud.reloadProgress * 100)}%` }}
@@ -838,7 +864,7 @@ export function GameHud({
                   : 'bg-[rgba(255,255,255,0.03)] text-[rgba(243,240,232,0.45)] border-[rgba(255,255,255,0.08)] cursor-not-allowed'
             }`}
             style={hud.specialActive ? { backgroundColor: hud.heroAccent } : undefined}
-            aria-label={`Activate ${hud.heroSpecialName}. ${hud.specialActive ? 'Currently active' : hud.specialReady ? 'Ready' : 'On cooldown'}`}
+            aria-label={`Activate ${hud.heroSpecialName}. ${hud.specialActive ? 'Currently active' : hud.specialReady ? 'Ready' : `On cooldown, ${Math.ceil(hud.specialCooldownRatio * 100)}% remaining`}`}
             aria-pressed={hud.specialActive}
             aria-keyshortcuts="B"
           >
