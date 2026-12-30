@@ -428,7 +428,15 @@ export function GameHud({
             <span>{hud.bossName}</span>
             <span className="text-[#ef4444] font-mono-num">{Math.round(hud.bossHpRatio * 100)}%</span>
           </div>
-          <div className="w-full h-2 bg-[rgba(255,255,255,0.12)] overflow-hidden">
+          <div
+            role="progressbar"
+            aria-label={`${hud.bossName} health`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.max(0, Math.min(100, Math.round(hud.bossHpRatio * 100)))}
+            aria-valuetext={`${Math.round(hud.bossHpRatio * 100)}% health remaining`}
+            className="w-full h-2 bg-[rgba(255,255,255,0.12)] overflow-hidden"
+          >
             <div
               className="h-full bg-[#ef4444] transition-[width] duration-100"
               style={{ width: `${Math.round(hud.bossHpRatio * 100)}%` }}
@@ -439,7 +447,7 @@ export function GameHud({
 
       {/* Wave banner flash */}
       {hud.waveBanner && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-6 py-1.5 bg-[rgba(14,20,27,0.78)] border border-[rgba(245,158,11,0.5)]">
+        <div role="status" aria-live="polite" aria-atomic="true" className="fixed top-20 left-1/2 -translate-x-1/2 px-6 py-1.5 bg-[rgba(14,20,27,0.78)] border border-[rgba(245,158,11,0.5)]">
           <div className="font-display text-2xl font-bold tracking-wide text-[#f59e0b]">
             {hud.waveBanner}
           </div>
@@ -448,7 +456,7 @@ export function GameHud({
 
       {/* Brief contextual status note (weapon switch, camera preset, action hint) */}
       {hud.statusNote && !hud.waveBanner && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 px-4 py-1 bg-[rgba(14,20,27,0.76)] border border-[rgba(255,255,255,0.14)]">
+        <div role="status" aria-live="polite" aria-atomic="true" className="fixed top-20 left-1/2 -translate-x-1/2 px-4 py-1 bg-[rgba(14,20,27,0.76)] border border-[rgba(255,255,255,0.14)]">
           <div className="text-xs font-medium tracking-wide text-[#f3f0e8] capitalize">
             {hud.statusNote}
           </div>
@@ -723,7 +731,15 @@ export function GameHud({
               {hud.health}/{hud.maxHealth}
             </span>
           </div>
-          <div className="w-full h-2 bg-[rgba(255,255,255,0.14)] overflow-hidden">
+          <div
+            role="progressbar"
+            aria-label={`${hud.heroName} health`}
+            aria-valuemin={0}
+            aria-valuemax={Math.max(1, hud.maxHealth)}
+            aria-valuenow={Math.max(0, Math.min(Math.max(1, hud.maxHealth), hud.health))}
+            aria-valuetext={`${hud.health} of ${hud.maxHealth} health`}
+            className="w-full h-2 bg-[rgba(255,255,255,0.14)] overflow-hidden"
+          >
             <div
               className="h-full transition-[width] duration-100"
               style={{
@@ -749,7 +765,15 @@ export function GameHud({
             </span>
             <span>{hud.stamina}%</span>
           </div>
-          <div className="w-full h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden">
+          <div
+            role="progressbar"
+            aria-label="Stamina"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={stamPct}
+            aria-valuetext={`${Math.round(stamPct)}% stamina`}
+            className="w-full h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden"
+          >
             <div
               className="h-full transition-[width] duration-75"
               style={{
@@ -767,7 +791,15 @@ export function GameHud({
               <span>{hud.isDiving ? 'Diving O2' : 'Oxygen'}</span>
               <span>{hud.oxygen}%</span>
             </div>
-            <div className="w-full h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label={hud.isDiving ? 'Diving oxygen' : 'Oxygen'}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.max(0, Math.min(100, hud.oxygen))}
+              aria-valuetext={`${Math.round(hud.oxygen)}% oxygen remaining`}
+              className="w-full h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden"
+            >
               <div
                 className="h-full transition-[width] duration-75"
                 style={{
@@ -860,7 +892,15 @@ export function GameHud({
                   <span className="text-[11px] text-[#38bdf8] ml-2">ALT {hud.vehicleAltitude}m</span>
                 )}
               </div>
-              <div className="w-24 h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden">
+              <div
+                role="progressbar"
+                aria-label="Vehicle health"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={hud.vehicleMaxHp > 0 ? Math.max(0, Math.min(100, Math.round((hud.vehicleHp / hud.vehicleMaxHp) * 100))) : 0}
+                aria-valuetext={`${hud.vehicleMaxHp > 0 ? Math.max(0, Math.min(100, Math.round((hud.vehicleHp / hud.vehicleMaxHp) * 100))) : 0}% vehicle health`}
+                className="w-24 h-1.5 bg-[rgba(255,255,255,0.14)] overflow-hidden"
+              >
                 <div
                   className="h-full transition-[width] duration-100"
                   style={{
@@ -873,7 +913,15 @@ export function GameHud({
             {hud.vehicleKind !== 'heli' && hud.vehicleKind !== 'plane' && hud.vehicleKind !== 'bmx' && (
               <div className="w-full flex items-center gap-2 font-mono-num text-[10px] text-[#38bdf8]">
                 <span>NOS</span>
-                <div className="flex-1 h-1 bg-[rgba(255,255,255,0.14)] overflow-hidden">
+                <div
+                  role="progressbar"
+                  aria-label="Vehicle nitro"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.max(0, Math.min(100, hud.vehicleNitro))}
+                  aria-valuetext={`${Math.round(hud.vehicleNitro)}% nitro`}
+                  className="flex-1 h-1 bg-[rgba(255,255,255,0.14)] overflow-hidden"
+                >
                   <div className="h-full bg-[#38bdf8]" style={{ width: `${hud.vehicleNitro}%` }} />
                 </div>
                 <span>{hud.vehicleNitro}%</span>
