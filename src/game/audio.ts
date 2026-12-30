@@ -40,6 +40,7 @@ export class GameAudio {
   private oceanSource: AudioBufferSourceNode | null = null;
   private oceanFilter: BiquadFilterNode | null = null;
   private oceanGain: GainNode | null = null;
+  private scannerStaticSource: AudioBufferSourceNode | null = null;
 
   // AERadioTrackManager
   private radio = new AERadioTrackManager();
@@ -509,13 +510,30 @@ export class GameAudio {
     }
   }
 
+  /** Stop speech-adjacent scanner audio when leaving gameplay or shutting down. */
+  public stopVoiceAudio(): void {
+    if (this.scannerStaticSource) {
+      try { this.scannerStaticSource.stop(); } catch { /* already stopped */ }
+      this.scannerStaticSource = null;
+    }
+    this.setVoiceDucking(false);
+  }
+
   /** Plays a soft filtered police radio static crackle bed behind stitched scanner callouts */
   public playScannerStaticBed(durationSec = 4.2): void {
     const out = this.getOutput();
     if (!out || !this.ctx || !this.noiseBuffer) return;
+    if (this.scannerStaticSource) {
+      try { this.scannerStaticSource.stop(); } catch { /* already stopped */ }
+      this.scannerStaticSource = null;
+    }
     this.playPoliceRadioSquelch();
     const now = this.ctx.currentTime;
     const n = this.ctx.createBufferSource();
+    this.scannerStaticSource = n;
+    n.onended = () => {
+      if (this.scannerStaticSource === n) this.scannerStaticSource = null;
+    };
     n.buffer = this.noiseBuffer;
     n.loop = true;
     const bp = this.ctx.createBiquadFilter();
@@ -1433,6 +1451,7 @@ export class GameAudio {
   }
 
   public dispose(): void {
+    this.stopVoiceAudio();
     this.radio.dispose();
     const stopNode = (n: { stop: () => void } | null) => {
       if (!n) return;
