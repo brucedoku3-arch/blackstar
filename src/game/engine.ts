@@ -571,6 +571,7 @@ export class GameEngine {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.setAttribute('tabindex', '0');
+    canvas.setAttribute('aria-label', 'BLACKSTAR game canvas');
     this.container.appendChild(canvas);
 
     canvas.addEventListener('webglcontextlost', this.onWebglContextLost);
