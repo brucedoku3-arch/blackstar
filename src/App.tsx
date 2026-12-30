@@ -801,7 +801,17 @@ export default function App() {
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
-      <div ref={mountRef} aria-busy={hud.phase === 'loading' && !hud.webglError} className="absolute inset-0 w-full h-full" />
+      <p id="blackstar-keyboard-controls" className="sr-only">
+        Keyboard and mouse controls: W, A, S and D move or steer; Space sprints; Shift jumps; C crouches; left mouse or Ctrl fires; right mouse or Delete aims; J performs light melee; K performs heavy melee or territory-war interaction; L blocks or parries; Z dodges; 1 through 8 select weapons; Q opens the weapon wheel; F enters or exits vehicles; Tab interacts, talks or uses; R reloads or changes the vehicle radio; E cycles weapons on foot; V changes camera; H uses the horn or police siren; G accesses the garage or aircraft landing gear; T starts taxi jobs; O starts courier jobs; P purchases businesses; I starts street races; M opens the world map; Escape pauses; F1 through F4 switch crew members; B activates the special ability; U changes fighting style; Y accepts dialogue choices or taunts; N declines dialogue choices or changes time of day. The full control reference is available under Pause, Settings and Controls.
+      </p>
+      <div
+        ref={mountRef}
+        role="region"
+        aria-label="BLACKSTAR game view"
+        aria-describedby="blackstar-keyboard-controls"
+        aria-busy={hud.phase === 'loading' && !hud.webglError}
+        className="absolute inset-0 w-full h-full"
+      />
 
       {/* Error fallback if WebGL is unavailable */}
       {hud.webglError && (
