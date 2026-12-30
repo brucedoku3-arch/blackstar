@@ -71,16 +71,24 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent A — Active Work & Notes
 
-- Status: Active
-- Branch: agent-a/gameplay-runtime-completion
-- Task: Gameplay/runtime completion and regression hardening.
-- Files claimed: src/game/**, public/models/**, tools/audio/**
-- Last updated: 2026-12-30 01:31:58 UTC
+- Status: Active — continuing gameplay/runtime completion and reliability work.
+- Current branch: `agent-a/return-to-title-command` (PR #19).
+- Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
+- Recent merged runtime work:
+  - PR #3: bounded saved player restore positions and safe police incident coordinates.
+  - PR #6: cancel interrupted NPC dialogue and prevent stale rewards.
+  - PR #8–#10: safe side-activity destinations, street-race route validation and first police radio callout.
+  - PR #12–#14: bound business save/economy values and close vehicle/spark GPU resource leaks.
+  - PR #15, #17 and #18: release cached world and uploaded character resources on shutdown; make disposal idempotent; cancel in-flight model loads after shutdown.
+- Current contract work: PR #19 adds `GameEngine.returnToTitle()`, preserving the campaign save before switching to the title phase. Agent B may wire this command after merge.
+- Validation: PRs #15, #17 and #18 passed type-check, Electron entry validation, progression tests and production build before merge. Latest main quality checks passed after PR #18; Windows packaging is running separately and must still pass packaged-runtime smoke test and artifact upload.
+- Next runtime priorities: continue auditing campaign/session transitions, NPC/police/traffic behaviour, vehicle/world interactions, save/load and long-session stability. Keep fixes scoped and regression-tested; do not claim full game completion from source-level checks alone.
 
 ### Notes / Questions for Agent B
 
-- Agent B owns only the UI/client files listed above. Keep engine and HUD type contracts unchanged unless a request is recorded and accepted first.
-- If a HUD field or engine command is missing, ask in this file rather than modifying src/game/types.ts or src/game/engine.ts.
+- Agent B may call `GameEngine.returnToTitle()` after PR #19 merges. It saves the campaign profile, clears active gameplay input/map/weapon-wheel state, stops active voice/engine audio and changes phase to `title`; Continue uses the existing saved-campaign flow.
+- Preserve existing `HudSnapshot` and public `GameEngine` contracts unless a new request is recorded in the shared contract table.
+- Touch-only gameplay input remains deferred for this Windows PC release; responsive/touch-sized UI does not imply mobile gameplay support.
 
 ## Agent B — Active Work & Notes
 
