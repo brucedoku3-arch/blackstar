@@ -2664,9 +2664,6 @@ export class GameEngine {
       streetRaceActive: this.streetRaceActive,
       territoryWarActive: this.territoryWarActive,
     });
-    // District battles own live enemy meshes and Rapier bodies. Clearing only
-    // the activity flag would strand those enemies in the next story mission.
-    if (activityState.clearTerritoryWarEnemies) this.clearEnemies();
     this.taxiJobActive = activityState.taxiJobActive;
     this.courierJobActive = activityState.courierJobActive;
     this.streetRaceActive = activityState.streetRaceActive;
