@@ -6152,10 +6152,29 @@ export class GameEngine {
         // Tactical pursuit: close distance when the player is visible, strafe at close range,
         // and return to patrol when a building blocks line of sight.
         const flatDist = Math.hypot(dx, dz);
+        const hiddenTargetWaypoint = !hasLos && flatDist > 4.0
+          ? getPursuitAvoidanceWaypoint(
+              ePos,
+              { x: playerPos.x, z: playerPos.z },
+              this.cityBoxes,
+              ENEMY_RADIUS + 0.75,
+            )
+          : null;
         if (hasLos && flatDist > 5.8) {
           const chaseSpeed = e.windupTimer > 0 ? 1.8 : (e.isBoss ? 3.5 : 4.0);
           moveX = (dx / Math.max(0.01, flatDist)) * chaseSpeed;
           moveZ = (dz / Math.max(0.01, flatDist)) * chaseSpeed;
+        } else if (hiddenTargetWaypoint) {
+          // Enemies investigate Bruce's last visible position around cover rather
+          // than abandoning the encounter and walking back to their spawn patrol.
+          const routeX = hiddenTargetWaypoint.x - ePos.x;
+          const routeZ = hiddenTargetWaypoint.z - ePos.z;
+          const routeLength = Math.max(0.01, Math.hypot(routeX, routeZ));
+          const investigateSpeed = e.windupTimer > 0 ? 1.5 : (e.isBoss ? 2.8 : 3.1);
+          moveX = (routeX / routeLength) * investigateSpeed;
+          moveZ = (routeZ / routeLength) * investigateSpeed;
+          faceX = routeX;
+          faceZ = routeZ;
         } else if (hasLos && flatDist > 0.1) {
           const strafeSign = e.id % 2 === 0 ? 1 : -1;
           const strafeSpeed = e.windupTimer > 0 ? 0.8 : 1.55;
