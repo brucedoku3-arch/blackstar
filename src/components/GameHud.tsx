@@ -2,6 +2,18 @@ import { useEffect, useRef } from 'react';
 import { Volume2, VolumeX, Pause, SlidersHorizontal, Star, Radio } from 'lucide-react';
 import { HERO_DEFS, WEAPON_DEFS, type HeroId, type HudSnapshot } from '../game/types';
 
+const WAYPOINT_RELATIVE_DIRECTIONS = [
+  'ahead',
+  'ahead-right',
+  'right',
+  'behind-right',
+  'behind',
+  'behind-left',
+  'left',
+  'ahead-left',
+] as const;
+
+
 function MinimapCanvas({ hud }: { hud: HudSnapshot }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -228,6 +240,9 @@ export function GameHud({
   const waypointDz = hasCampaignWaypoint ? hud.campaignTargetZ! - hud.playerZ : 0;
   const waypointDistance = Math.round(Math.hypot(waypointDx, waypointDz));
   const waypointBearing = Math.atan2(waypointDx, waypointDz) - hud.playerYaw;
+  const normalizedWaypointBearing = (waypointBearing % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  const waypointDirection =
+    WAYPOINT_RELATIVE_DIRECTIONS[Math.round(normalizedWaypointBearing / (Math.PI / 4)) % 8] ?? 'ahead';
 
   return (
     <div className="blackstar-game-hud pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -281,7 +296,8 @@ export function GameHud({
           <span
             className="text-[#f6bd45] text-2xl leading-none transition-transform"
             style={{ transform: `rotate(${waypointBearing}rad)` }}
-            aria-label="Waypoint direction"
+            role="img"
+            aria-label={`Waypoint direction: ${waypointDirection} relative to your facing`}
           >
             ▲
           </span>
