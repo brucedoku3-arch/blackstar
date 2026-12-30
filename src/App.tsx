@@ -387,6 +387,7 @@ export default function App() {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const campaignDialogRef = useRef<HTMLDivElement | null>(null);
   const endOfRunDialogRef = useRef<HTMLDivElement | null>(null);
+  const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
@@ -476,6 +477,58 @@ export default function App() {
       setConfirmRestart(false);
     }
   }, [hud.phase]);
+
+  useEffect(() => {
+    if (!hud.webglError) return;
+
+    const dialog = rendererErrorDialogRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+
+    (getFocusable()[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (
+        document.activeElement === first ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (
+        document.activeElement === last ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [hud.webglError]);
 
   useEffect(() => {
     const isMissionComplete = hud.phase === 'playing' && hud.missionStage === 'mission_complete';
@@ -726,9 +779,17 @@ export default function App() {
       {/* Error fallback if WebGL is unavailable */}
       {hud.webglError && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e141b] p-6">
-          <div className="max-w-md border border-[rgba(255,255,255,0.16)] bg-[#141c25] p-6 text-center">
-            <h1 className="font-display text-3xl font-bold text-[#f3f0e8] mb-2">3D Renderer Unavailable</h1>
-            <p className="text-sm text-[rgba(243,240,232,0.72)]">{hud.webglError}</p>
+          <div
+            ref={rendererErrorDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="blackstar-renderer-error-title"
+            aria-describedby="blackstar-renderer-error-description"
+            tabIndex={-1}
+            className="max-w-md border border-[rgba(255,255,255,0.16)] bg-[#141c25] p-6 text-center"
+          >
+            <h1 id="blackstar-renderer-error-title" className="font-display text-3xl font-bold text-[#f3f0e8] mb-2">3D Renderer Unavailable</h1>
+            <p id="blackstar-renderer-error-description" className="text-sm text-[rgba(243,240,232,0.72)]">{hud.webglError}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
