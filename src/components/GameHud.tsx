@@ -649,6 +649,9 @@ export function GameHud({
           className="blackstar-hud-prompts fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]"
           role="region"
           aria-label="Contextual game prompts"
+          aria-live="polite"
+          aria-atomic="false"
+          aria-relevant="additions text"
         >
           {hud.vehiclePrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.9)] border border-[#f59e0b] text-xs font-semibold text-[#fbbf24]">
@@ -686,12 +689,7 @@ export function GameHud({
             </div>
           )}
           {hud.activeNpcDialogue && (
-            <div
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              className="px-5 py-2.5 bg-[rgba(10,14,20,0.9)] border border-[rgba(56,189,248,0.45)] text-center"
-            >
+            <div className="px-5 py-2.5 bg-[rgba(10,14,20,0.9)] border border-[rgba(56,189,248,0.45)] text-center">
               <div
                 className="text-[11px] font-bold uppercase tracking-wider mb-0.5"
                 style={{ color: hud.activeNpcDialogue.color }}
@@ -720,12 +718,7 @@ export function GameHud({
             </div>
           )}
           {hud.dialogue && (
-            <div
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              className="px-5 py-2.5 bg-[rgba(10,14,20,0.86)] border border-[rgba(255,255,255,0.16)] text-center"
-            >
+            <div className="px-5 py-2.5 bg-[rgba(10,14,20,0.86)] border border-[rgba(255,255,255,0.16)] text-center">
               <div
                 className="text-[11px] font-bold uppercase tracking-wider mb-0.5"
                 style={{ color: hud.dialogue.color }}
