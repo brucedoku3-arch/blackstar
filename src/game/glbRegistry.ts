@@ -525,6 +525,7 @@ export class GlbAssetRegistry {
         if (this.entries.has(item.slot)) return;
         try {
           const entry = await loadEntry(item.slot, item);
+          if (this.disposed) return;
           if (item.url === realisticCharacterUrl) realisticSquadEntry = entry;
           if (!this.entries.has(item.slot)) {
             this.entries.set(item.slot, entry);
