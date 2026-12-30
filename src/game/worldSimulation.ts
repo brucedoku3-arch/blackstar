@@ -316,8 +316,10 @@ export function getPursuitAvoidanceWaypoint(
         !Number.isFinite(other.hw) || !Number.isFinite(other.hd) ||
         other.hw <= 0 || other.hd <= 0
       ) continue;
-      const otherHalfX = other.hw + clearance;
-      const otherHalfZ = other.hd + clearance;
+      // Use the same safety margin as direct-path blockage checks so a
+      // waypoint cannot be accepted through the buffer zone of a nearby building.
+      const otherHalfX = other.hw + margin;
+      const otherHalfZ = other.hd + margin;
       if (
         Math.abs(candidate.x - other.x) < otherHalfX &&
         Math.abs(candidate.z - other.z) < otherHalfZ
