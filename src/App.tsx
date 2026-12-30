@@ -386,6 +386,7 @@ export default function App() {
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
   const [confirmRestart, setConfirmRestart] = useState(false);
   const campaignDialogRef = useRef<HTMLDivElement | null>(null);
+  const endOfRunDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
@@ -475,6 +476,60 @@ export default function App() {
       setConfirmRestart(false);
     }
   }, [hud.phase]);
+
+  useEffect(() => {
+    const isMissionComplete = hud.phase === 'playing' && hud.missionStage === 'mission_complete';
+    const isGameOver = hud.phase === 'gameover';
+    if (!isMissionComplete && !isGameOver) return;
+
+    const dialog = endOfRunDialogRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+
+    (getFocusable()[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (
+        document.activeElement === first ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (
+        document.activeElement === last ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [hud.phase, hud.missionStage]);
 
   useEffect(() => {
     if (!campaignOpen || hud.phase !== 'title') return;
@@ -926,15 +981,23 @@ export default function App() {
       {/* Mission 1 Complete Overlay */}
       {hud.phase === 'playing' && hud.missionStage === 'mission_complete' && (
         <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.74)] p-6">
-          <div className="w-full max-w-md bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4">
+          <div
+            ref={endOfRunDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="blackstar-mission-complete-title"
+            aria-describedby="blackstar-mission-complete-description"
+            tabIndex={-1}
+            className="w-full max-w-md bg-[#121a22] border border-[#f59e0b] p-6 flex flex-col gap-4"
+          >
             <div className="flex flex-col gap-1">
               <div className="text-xs font-bold tracking-widest uppercase text-[#f59e0b]">
                 {hud.campaignMissionNumber < hud.campaignTotalMissions ? `Mission ${String(hud.campaignMissionNumber).padStart(2, '0')} Complete` : 'Campaign Complete'}
               </div>
-              <h2 className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">
+              <h2 id="blackstar-mission-complete-title" className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">
                 {hud.campaignMissionTitle}
               </h2>
-              <p className="text-xs text-[rgba(243,240,232,0.76)] pt-1 leading-relaxed">
+              <p id="blackstar-mission-complete-description" className="text-xs text-[rgba(243,240,232,0.76)] pt-1 leading-relaxed">
                 {hud.campaignMissionNumber === 1
                   ? 'Raxen was only the street muscle. Naa Dede’s files expose Project Eclipse, a planned network of blackouts and forced land transfers. The crew now has to follow the money beyond Accra.'
                   : hud.campaignMissionNumber === hud.campaignTotalMissions
@@ -1152,10 +1215,18 @@ export default function App() {
       {/* Game Over Modal */}
       {hud.phase === 'gameover' && (
         <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.68)] p-6">
-          <div className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5">
+          <div
+            ref={endOfRunDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="blackstar-gameover-title"
+            aria-describedby="blackstar-gameover-summary"
+            tabIndex={-1}
+            className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5"
+          >
             <div className="flex flex-col gap-1">
-              <h2 className="font-display text-4xl font-bold text-[#ef4444] leading-none">Down</h2>
-              <div className="flex items-center gap-2 text-xs text-[rgba(243,240,232,0.72)] font-mono-num">
+              <h2 id="blackstar-gameover-title" className="font-display text-4xl font-bold text-[#ef4444] leading-none">Down</h2>
+              <div id="blackstar-gameover-summary" className="flex items-center gap-2 text-xs text-[rgba(243,240,232,0.72)] font-mono-num">
                 <span>Score {hud.score.toLocaleString()}</span>
                 <span aria-hidden="true">·</span>
                 <span>Wave {hud.wave}</span>
