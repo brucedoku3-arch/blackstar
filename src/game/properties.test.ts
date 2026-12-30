@@ -7,6 +7,14 @@ test('daily income includes only owned properties',()=>{assert.equal(getDailyBus
 test('payouts occur once per completed in-game day',()=>{assert.deepEqual(getBusinessPayout(23.99,0,900),{currentDay:0,daysDue:0,amount:0});assert.deepEqual(getBusinessPayout(24,0,900),{currentDay:1,daysDue:1,amount:900});assert.deepEqual(getBusinessPayout(72.5,1,900),{currentDay:3,daysDue:2,amount:1800});assert.deepEqual(getBusinessPayout(72.5,3,900),{currentDay:3,daysDue:0,amount:0});});
 test('invalid save values cannot create non-finite payouts',()=>{assert.deepEqual(getBusinessPayout(NaN,-4,-10),{currentDay:0,daysDue:0,amount:0});assert.equal(GHANA_BUSINESSES.length,7);});
 
+test('extreme finite economy saves are capped to a playable lifetime and valid fleet income', () => {
+  const payout = getBusinessPayout(Number.MAX_VALUE, 0, Number.MAX_VALUE);
+  assert.equal(payout.currentDay, 36500);
+  assert.equal(payout.daysDue, 36500);
+  assert.equal(payout.amount, 36500 * 6280);
+  assert.ok(Number.isFinite(payout.amount));
+});
+
 test('business upgrades improve income and become more expensive at higher levels', () => {
   const business = GHANA_BUSINESSES[0];
   assert.equal(getBusinessIncomeAtLevel(business, 1), business.dailyIncome);
