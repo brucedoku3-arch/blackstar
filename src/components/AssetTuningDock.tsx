@@ -243,7 +243,7 @@ export function AssetTuningDock({
                     </div>
 
                     {slot.error && (
-                      <div className="text-[11px] text-[#f87171] truncate">{slot.error}</div>
+                      <div role="alert" aria-live="assertive" className="text-[11px] text-[#f87171] truncate">{slot.error}</div>
                     )}
 
                     <label className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] text-[#f3f0e8] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#f6bd45]">
