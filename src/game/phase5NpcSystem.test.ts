@@ -31,7 +31,7 @@ test('vehicle pedestrian impact damage has a safe low-speed threshold', () => {
 });
 
 
-import { getPoliceContactDamage } from './phase5NpcSystem';
+import { getPoliceContactDamage, canResolveNpcDialogue } from './phase5NpcSystem';
 
 test('police only strike at wanted tier two and above', () => {
   assert.equal(getPoliceContactDamage(0), 0);
