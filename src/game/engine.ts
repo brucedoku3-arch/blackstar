@@ -526,6 +526,7 @@ export class GameEngine {
     }
 
     this.init().catch((err) => {
+      if (this.disposed) return;
       console.error('Failed to initialize engine:', err);
       this.webglError = err instanceof Error ? err.message : 'Unable to initialize 3D engine';
       this.emitHud();
