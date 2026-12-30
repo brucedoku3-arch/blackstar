@@ -385,6 +385,7 @@ export default function App() {
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const campaignDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
@@ -474,6 +475,65 @@ export default function App() {
       setConfirmRestart(false);
     }
   }, [hud.phase]);
+
+  useEffect(() => {
+    if (!campaignOpen || hud.phase !== 'title') return;
+
+    const dialog = campaignDialogRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+
+    (getFocusable()[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setCampaignOpen(false);
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (
+        document.activeElement === first ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (
+        document.activeElement === last ||
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      )) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [campaignOpen, hud.phase]);
 
   useEffect(() => {
     if (hud.phase !== 'title') return;
@@ -750,12 +810,20 @@ export default function App() {
 
       {campaignOpen && hud.phase === 'title' && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(4,8,12,0.88)] p-3 sm:p-6">
-          <div className="w-full max-w-6xl max-h-[94vh] overflow-hidden bg-[#111922] border border-[rgba(245,158,11,0.48)] flex flex-col">
+          <div
+            ref={campaignDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="blackstar-campaign-title"
+            aria-describedby="blackstar-campaign-description"
+            tabIndex={-1}
+            className="w-full max-w-6xl max-h-[94vh] overflow-hidden bg-[#111922] border border-[rgba(245,158,11,0.48)] flex flex-col"
+          >
             <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-[rgba(255,255,255,0.1)]">
               <div>
                 <div className="text-[10px] uppercase tracking-[0.32em] text-[#f6bd45]">Original Blackstar campaign</div>
-                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#f3f0e8] mt-1">{CAMPAIGN_TITLE}</h2>
-                <p className="text-sm text-[rgba(243,240,232,0.68)] mt-2 max-w-2xl">{CAMPAIGN_TAGLINE}</p>
+                <h2 id="blackstar-campaign-title" className="font-display text-3xl sm:text-4xl font-extrabold text-[#f3f0e8] mt-1">{CAMPAIGN_TITLE}</h2>
+                <p id="blackstar-campaign-description" className="text-sm text-[rgba(243,240,232,0.68)] mt-2 max-w-2xl">{CAMPAIGN_TAGLINE}</p>
               </div>
               <button type="button" onClick={() => setCampaignOpen(false)} className="px-3 py-2 text-xs border border-[rgba(255,255,255,0.18)] text-[#f3f0e8] hover:border-[#f6bd45]">Close</button>
             </div>
