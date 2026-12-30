@@ -254,3 +254,12 @@ test('pursuit does not fall back to a corner blocked by neighbouring buildings',
     null,
   );
 });
+
+import { isPursuitPathBlocked } from './worldSimulation';
+
+test('pursuit path blockage distinguishes a clear line from an obstructed line', () => {
+  const building = { x: 0, z: 0, hw: 2, hd: 4 };
+  assert.equal(isPursuitPathBlocked({ x: -10, z: 0 }, { x: 10, z: 0 }, [building], 1.2), true);
+  assert.equal(isPursuitPathBlocked({ x: -10, z: 10 }, { x: 10, z: 10 }, [building], 1.2), false);
+  assert.equal(isPursuitPathBlocked({ x: Number.NaN, z: 0 }, { x: 10, z: 0 }, [building]), false);
+});
