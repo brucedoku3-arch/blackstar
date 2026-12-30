@@ -239,10 +239,11 @@ test('paused active browser speech is resumed before a new line is skipped', () 
 });
 
 
-test('synthetic voice fallback duration estimates the spoken words, not escaped text', () => {
+test('synthetic voice fallback duration matches the actual seven-word cadence timing', () => {
   assert.equal(getVoiceFallbackDurationMs('hello'), 900);
-  assert.equal(getVoiceFallbackDurationMs('one two three four five six seven'), 1050);
-  assert.equal(getVoiceFallbackDurationMs('supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic'), 2100);
+  assert.equal(getVoiceFallbackDurationMs('one two three four five six seven'), 1503);
+  assert.equal(getVoiceFallbackDurationMs('supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic'), 2031);
+  assert.equal(getVoiceFallbackDurationMs('longword, longword, longword, longword, longword, longword, longword!'), 2361);
   assert.equal(getVoiceFallbackDurationMs(''), 900);
 });
 
