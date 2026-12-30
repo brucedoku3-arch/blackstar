@@ -424,7 +424,8 @@ export function GameHud({
           type="button"
           onClick={onToggleMute}
           className="p-2 bg-[rgba(14,20,27,0.72)] text-[#f3f0e8] border border-[rgba(255,255,255,0.14)] hover:bg-[rgba(26,35,45,0.9)] transition-colors cursor-pointer"
-          aria-label={hud.muted ? 'Unmute audio' : 'Mute audio'}
+          aria-label="Master audio mute"
+          aria-pressed={hud.muted}
           title={hud.muted ? 'Unmute audio' : 'Mute audio'}
         >
           {hud.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
