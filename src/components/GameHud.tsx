@@ -375,17 +375,14 @@ export function GameHud({
 
       {/* Top-right Wanted Stars & compact icon controls (pointer-events-auto) */}
       <div className="blackstar-hud-actions pointer-events-auto fixed top-5 right-5 flex items-center gap-2">
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {hud.wantedLevel > 0
+            ? `Wanted level ${hud.wantedLevel} of 6. ${hud.wantedCooling ? 'Police search is cooling down.' : 'Police are actively pursuing you.'} ${hud.wantedLabel ? `${hud.wantedLabel}.` : ''}`
+            : ''}
+        </div>
         {hud.wantedLevel > 0 && (
-          <div
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="pointer-events-none flex items-center gap-1.5 px-2.5 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(239,68,68,0.45)] mr-1"
-          >
-            <span className="sr-only">
-              Wanted level {hud.wantedLevel} of 6. {hud.wantedCooling ? 'Police search is cooling down.' : 'Police are actively pursuing you.'} {hud.wantedLabel ? `${hud.wantedLabel}.` : ''}
-            </span>
-            <div aria-hidden="true" className="flex items-center gap-0.5">
+          <div aria-hidden="true" className="pointer-events-none flex items-center gap-1.5 px-2.5 py-2 bg-[rgba(14,20,27,0.82)] border border-[rgba(239,68,68,0.45)] mr-1">
+            <div className="flex items-center gap-0.5">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <Star
                   key={n}
