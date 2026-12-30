@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, VoiceDuckCoordinator } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, NPCVoiceBank, VoiceDuckCoordinator } from './phase5NpcSystem';
 import { GameAudio } from './audio';
 
 test('pedestrian crime heat scales with victim role', () => {
@@ -155,4 +155,57 @@ test('voice shutdown releases each active duck callback exactly once', () => {
   releaseSecond();
 
   assert.deepEqual(changes, [true, true, false]);
+});
+
+
+test('overlapping browser speech is skipped without firing a duplicate fallback', () => {
+  const originalWindow = globalThis.window;
+  const duckChanges: boolean[] = [];
+  let fallbackCalls = 0;
+  const fakeSpeechSynthesis = {
+    speaking: true,
+    pending: false,
+    paused: false,
+    resume: () => undefined,
+    speak: () => { throw new Error('busy speech must not enqueue'); },
+    cancel: () => undefined,
+  } as unknown as SpeechSynthesis;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { speechSynthesis: fakeSpeechSynthesis },
+  });
+  try {
+    const bank = new NPCVoiceBank();
+    bank.setAudioBridge(() => { fallbackCalls++; }, (active) => duckChanges.push(active));
+    bank.speakText('A second line while the first is still playing.', 1, 1, true);
+    assert.equal(fallbackCalls, 0);
+    assert.deepEqual(duckChanges, [true, false]);
+  } finally {
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+  }
+});
+
+test('pending browser speech is skipped rather than queued behind a fallback guard', () => {
+  const originalWindow = globalThis.window;
+  let fallbackCalls = 0;
+  const fakeSpeechSynthesis = {
+    speaking: false,
+    pending: true,
+    paused: false,
+    resume: () => undefined,
+    speak: () => { throw new Error('pending speech must not enqueue'); },
+    cancel: () => undefined,
+  } as unknown as SpeechSynthesis;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { speechSynthesis: fakeSpeechSynthesis },
+  });
+  try {
+    const bank = new NPCVoiceBank();
+    bank.setAudioBridge(() => { fallbackCalls++; }, () => undefined);
+    bank.speakText('A line while the browser queue is already pending.', 1, 1, true);
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+  }
 });
