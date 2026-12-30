@@ -22,25 +22,35 @@ test('claiming an already parked vehicle leaves it parked', () => {
 });
 
 
-test('vehicle cleanup disposes each unique material once and keeps shared geometry alive', () => {
+test('vehicle cleanup disposes per-instance geometry and materials but preserves shared GLB geometry', () => {
   const root = new THREE.Group();
   const shared = new THREE.MeshBasicMaterial();
   const secondary = new THREE.MeshStandardMaterial();
   let sharedDisposed = 0;
   let secondaryDisposed = 0;
-  let geometryDisposed = 0;
+  let sharedGeometryDisposals = 0;
+  let localGeometryDisposals = 0;
   shared.addEventListener('dispose', () => { sharedDisposed += 1; });
   secondary.addEventListener('dispose', () => { secondaryDisposed += 1; });
   const sharedGeometry = new THREE.BoxGeometry();
-  sharedGeometry.addEventListener('dispose', () => { geometryDisposed += 1; });
-  root.add(new THREE.Mesh(sharedGeometry, shared));
-  root.add(new THREE.Mesh(new THREE.SphereGeometry(), [shared, secondary]));
+  const localGeometry = new THREE.SphereGeometry();
+  sharedGeometry.addEventListener('dispose', () => { sharedGeometryDisposals += 1; });
+  localGeometry.addEventListener('dispose', () => { localGeometryDisposals += 1; });
+  const sharedMesh = new THREE.Mesh(sharedGeometry, shared);
+  sharedMesh.userData.sharedWorldGeometry = true;
+  root.add(sharedMesh);
+  const secondSharedMesh = new THREE.Mesh(sharedGeometry, shared);
+  secondSharedMesh.userData.sharedWorldGeometry = true;
+  root.add(secondSharedMesh);
+  root.add(new THREE.Mesh(localGeometry, [shared, secondary]));
+  root.add(new THREE.Mesh(localGeometry, secondary));
 
   disposeVehicleMaterials(root);
 
   assert.equal(sharedDisposed, 1);
   assert.equal(secondaryDisposed, 1);
-  assert.equal(geometryDisposed, 0);
+  assert.equal(sharedGeometryDisposals, 0);
+  assert.equal(localGeometryDisposals, 1);
 });
 
 
