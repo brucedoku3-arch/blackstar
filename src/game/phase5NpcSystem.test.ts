@@ -147,10 +147,12 @@ test('voice shutdown releases each active duck callback exactly once', () => {
   const coordinator = new VoiceDuckCoordinator();
   const changes: boolean[] = [];
   const onDuck = (active: boolean) => changes.push(active);
-  coordinator.acquire(onDuck);
-  coordinator.acquire(onDuck);
+  const releaseFirst = coordinator.acquire(onDuck);
+  const releaseSecond = coordinator.acquire(onDuck);
 
   coordinator.clear();
+  releaseFirst();
+  releaseSecond();
 
   assert.deepEqual(changes, [true, true, false]);
 });
