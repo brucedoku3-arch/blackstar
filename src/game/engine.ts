@@ -96,7 +96,7 @@ import {
   type WeaponDef,
 } from './types';
 import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
-import { WorldAssets, type WorldAssetKey } from './worldAssets';
+import { WorldAssets, disposeObject3DResources, type WorldAssetKey } from './worldAssets';
 import { tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
@@ -7489,6 +7489,7 @@ export class GameEngine {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.saveCampaignProfile();
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
@@ -7502,10 +7503,14 @@ export class GameEngine {
       disposeVehicleMaterials(vehicle.root);
     }
     this.vehicles = [];
+    // Cached GLB source roots own shared geometry/material/texture resources used
+    // by cloned world objects. The renderer is shutting down, so release them now.
+    this.worldAssets?.dispose();
     this.voiceBank.stop();
     for (const material of this.sparkMaterials.values()) material.dispose();
     this.sparkMaterials.clear();
     this.textures?.dispose();
+    this.world?.free();
     this.audio.dispose();
     if (this.renderer) {
       this.renderer.dispose();
