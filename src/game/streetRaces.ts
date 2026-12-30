@@ -26,10 +26,24 @@ export const GHANA_STREET_RACES: readonly StreetRaceRoute[] = [
   { id:'tamale-northern-dash', name:'Northern Market Dash', city:'Tamale', start:{x:160,z:690},
     checkpoints:[{x:290,z:690},{x:290,z:820},{x:30,z:820},{x:30,z:560},{x:160,z:560},{x:160,z:690}],entryFee:110,reward:1300,timeLimitSeconds:190 },
 ] as const;
+export function isValidStreetRaceRoute(route: StreetRaceRoute): boolean {
+  return Boolean(
+    route &&
+    typeof route.id === 'string' && route.id.trim() &&
+    typeof route.name === 'string' && route.name.trim() &&
+    typeof route.city === 'string' && route.city.trim() &&
+    Number.isFinite(route.start?.x) && Number.isFinite(route.start?.z) &&
+    Array.isArray(route.checkpoints) && route.checkpoints.length > 0 &&
+    route.checkpoints.every((point) => Number.isFinite(point?.x) && Number.isFinite(point?.z)) &&
+    Number.isFinite(route.entryFee) && route.entryFee >= 0 &&
+    Number.isFinite(route.reward) && route.reward >= 0 &&
+    Number.isFinite(route.timeLimitSeconds) && route.timeLimitSeconds > 0
+  );
+}
 export function findNearbyStreetRace(position:WorldPoint,radius=26,routes:readonly StreetRaceRoute[]=GHANA_STREET_RACES):NearbyStreetRace|null {
   if(!Number.isFinite(position.x)||!Number.isFinite(position.z)||!Number.isFinite(radius)||radius<0)return null;
   let nearest:NearbyStreetRace|null=null;
-  for(const route of routes){const distance=Math.hypot(position.x-route.start.x,position.z-route.start.z);if(distance<=radius&&(!nearest||distance<nearest.distance))nearest={route,distance};}
+  for(const route of routes){if(!isValidStreetRaceRoute(route))continue;const distance=Math.hypot(position.x-route.start.x,position.z-route.start.z);if(Number.isFinite(distance)&&distance<=radius&&(!nearest||distance<nearest.distance))nearest={route,distance};}
   return nearest;
 }
 export function getStreetRaceCheckpointProgress(index:number,count:number):{nextIndex:number;complete:boolean}{
@@ -40,7 +54,8 @@ export function getStreetRaceCheckpointProgress(index:number,count:number):{next
 }
 export function getStreetRacePayout(route:StreetRaceRoute,remainingSeconds:number):number{
   const safeTime=Number.isFinite(remainingSeconds)?Math.max(0,remainingSeconds):0;
-  return Math.max(0,Math.floor(route.reward))+Math.min(500,Math.floor(safeTime/10)*25);
+  const safeReward=Number.isFinite(route?.reward)?Math.max(0,Math.floor(route.reward)):0;
+  return safeReward+Math.min(500,Math.floor(safeTime/10)*25);
 }
 
 export type StreetRaceRecordBook = Record<string, number>;
