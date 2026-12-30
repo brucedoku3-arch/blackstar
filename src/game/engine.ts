@@ -96,7 +96,7 @@ import {
   type WeaponDef,
 } from './types';
 import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RADIO_STATIONS, type VehicleEntity } from './vehicles';
-import { WorldAssets, disposeObject3DResources, type WorldAssetKey } from './worldAssets';
+import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
