@@ -2879,7 +2879,7 @@ export class GameEngine {
 
   /** Return to the title without discarding the current campaign save. */
   public returnToTitle(): void {
-    if (!shouldPersistCampaignProfile(this.phase, this.missionStage)) return;
+    if (this.phase === 'loading' || this.phase === 'title') return;
     this.saveCampaignProfile();
     this.phase = 'title';
     this.mapOpen = false;
@@ -2915,7 +2915,7 @@ export class GameEngine {
   }
 
   private saveCampaignProfile(): void {
-    if (this.phase === 'loading' || this.phase === 'title') return;
+    if (!shouldPersistCampaignProfile(this.phase, this.missionStage)) return;
     try {
       const unlockedMission = Math.max(1, Math.min(
         CAMPAIGN_MISSIONS.length,
