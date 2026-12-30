@@ -639,7 +639,7 @@ export default function App() {
       )}
 
       {hud.phase === 'playing' && hud.activeNpcDialogue?.awaitingChoice && (
-        <div className="blackstar-dialogue-actions fixed left-1/2 -translate-x-1/2 z-20 flex items-center justify-center gap-2 pointer-events-auto">
+        <div className="blackstar-dialogue-actions fixed left-1/2 -translate-x-1/2 z-40 flex items-center justify-center gap-2 pointer-events-auto">
           <button
             type="button"
             onClick={() => engineRef.current?.respondToNpcDialogue(true)}
