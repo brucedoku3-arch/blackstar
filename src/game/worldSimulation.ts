@@ -328,10 +328,9 @@ export function getPursuitAvoidanceWaypoint(
   }
 
   if (best) return best;
-  return candidates.reduce((nearest, candidate) =>
-    Math.hypot(candidate.x - from.x, candidate.z - from.z) <
-    Math.hypot(nearest.x - from.x, nearest.z - from.z) ? candidate : nearest
-  );
+  // If every corner is blocked by another footprint, do not return an
+  // unchecked waypoint that sends the pursuer through a second building.
+  return null;
 }
 
 

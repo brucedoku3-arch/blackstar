@@ -232,3 +232,25 @@ test('police incident position falls back safely when vehicle coordinates are in
     { x: 0, z: 0 },
   );
 });
+
+test('pursuit does not fall back to a corner blocked by neighbouring buildings', () => {
+  const primary = { x: 0, z: 0, hw: 2, hd: 4 };
+  const margin = 1.2 + 0.35;
+  const halfX = primary.hw + margin;
+  const halfZ = primary.hd + margin;
+  const cornerBlockers = [
+    { x: -halfX, z: -halfZ, hw: 2, hd: 2 },
+    { x: halfX, z: -halfZ, hw: 2, hd: 2 },
+    { x: halfX, z: halfZ, hw: 2, hd: 2 },
+    { x: -halfX, z: halfZ, hw: 2, hd: 2 },
+  ];
+  assert.equal(
+    getPursuitAvoidanceWaypoint(
+      { x: -10, z: 0 },
+      { x: 10, z: 0 },
+      [primary, ...cornerBlockers],
+      1.2,
+    ),
+    null,
+  );
+});
