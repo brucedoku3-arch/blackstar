@@ -72,7 +72,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 ## Agent A — Active Work & Notes
 
 - Status: Active — continuing gameplay/runtime correctness, long-session stability and release integration.
-- Latest reviewed base: `1dfeef337cce825b2dd48f6542244af379594e6c` (main).
+- Latest reviewed base: `67afeaec3f3d05f18a1c2f44123c8e3df05e209a` (main at start of this workstream).
 - Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
 - Earlier merged runtime work remains in main: PRs #3, #6, #8–#10, #12–#15, #17–#22. This includes save/restore validation, interrupted-dialogue protection, side-activity input validation, business/economy bounds, resource lifecycle fixes, save-preserving Return to Title and police pursuit obstruction handling.
 - Recent merged runtime fixes:
@@ -108,6 +108,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 - Asset provenance audit: added `public/models/ASSET-LICENSES.md` documenting verified CC0 1.0 sources for workflow-imported Mint and Grab3D models. The older stylised model folders were all present in the initial commit without source/licence metadata, so their commercial-release clearance remains unverified and must be confirmed or those assets replaced before claiming a fully cleared release.
 - Focus-loss safety fix: active gameplay now enters the existing save-preserving pause path when the desktop window loses focus, preventing combat, vehicle motion and timed missions from continuing while the player is alt-tabbed. A pure phase predicate is covered by progression tests; title/loading/paused/game-over phases are unaffected.
 - Pause audio lifecycle: `pauseGame()` now cancels active/queued NPC and police speech plus synthetic voice cadence/scanner static before applying the pause mix. This prevents SpeechSynthesis and fallback audio—which are not controlled by the ambience pause mix—from continuing after Escape or window focus loss.
+- Explosion mixer lifecycle: tracked the delayed 820 ms radio un-duck timer so pausing clears it, and the callback rechecks pause state before restoring radio volume. This prevents a recent explosion's delayed callback from undoing the paused audio mix. Added a regression test for timer cancellation and stale callback safety.
 ## Agent B — Active Work & Notes
 
 - Status: Active — ongoing ownership of the complete frontend/player-facing scope.

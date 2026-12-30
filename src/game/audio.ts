@@ -41,6 +41,8 @@ export class GameAudio {
   private oceanFilter: BiquadFilterNode | null = null;
   private oceanGain: GainNode | null = null;
   private scannerStaticSource: AudioBufferSourceNode | null = null;
+  private explosionDuckTimer: number | null = null;
+  private paused = false;
   private readonly voiceCadenceSources = new Set<OscillatorNode>();
 
   // AERadioTrackManager
@@ -162,6 +164,11 @@ export class GameAudio {
   }
 
   public setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (paused && this.explosionDuckTimer !== null) {
+      window.clearTimeout(this.explosionDuckTimer);
+      this.explosionDuckTimer = null;
+    }
     if (!this.ctx) return;
     this.radio.setDucked(this.ctx, paused);
     this.radio.setMuffled(this.ctx, paused);
@@ -506,9 +513,11 @@ export class GameAudio {
       this.filterNode.frequency.cancelScheduledValues(now);
       this.filterNode.frequency.setValueAtTime(muffleHz, now);
       this.filterNode.frequency.setTargetAtTime(18000, now + 0.14, 0.32);
+      if (this.explosionDuckTimer !== null) window.clearTimeout(this.explosionDuckTimer);
       this.radio.setDucked(this.ctx, true);
-      window.setTimeout(() => {
-        this.radio.setDucked(this.ctx, false);
+      this.explosionDuckTimer = window.setTimeout(() => {
+        this.explosionDuckTimer = null;
+        if (this.ctx && !this.paused) this.radio.setDucked(this.ctx, false);
       }, 820);
     }
   }
@@ -1459,6 +1468,11 @@ export class GameAudio {
 
   public dispose(): void {
     this.stopVoiceAudio();
+    if (this.explosionDuckTimer !== null) {
+      window.clearTimeout(this.explosionDuckTimer);
+      this.explosionDuckTimer = null;
+    }
+    this.paused = true;
     this.radio.dispose();
     const stopNode = (n: { stop: () => void } | null) => {
       if (!n) return;
