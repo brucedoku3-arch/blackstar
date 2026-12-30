@@ -2969,6 +2969,9 @@ export class GameEngine {
       this.lookBehindHeld = false;
       this.weaponWheelOpen = false;
       this.audio.setSlowMo(false);
+      // Speech synthesis and scanner static are not governed by the ambience pause mix.
+      this.voiceBank.stop();
+      this.audio.stopVoiceAudio();
       this.audio.setPaused(true);
       this.audio.setEngineLoop(false, 0);
       this.exitPointerLockSafe();
