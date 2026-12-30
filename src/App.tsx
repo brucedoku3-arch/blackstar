@@ -167,6 +167,18 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
     { name: 'TAKORADI', x: -760, z: 292, kind: 'coast', territory: 'Western Coast' },
   ];
   const hasTarget = hud.campaignTargetX !== null && hud.campaignTargetZ !== null;
+  const waypointLabel = hud.taxiJobActive
+    ? 'TAXI DESTINATION'
+    : hud.courierJobActive
+      ? 'CARGO DESTINATION'
+      : hud.streetRaceActive
+        ? 'RACE CHECKPOINT'
+        : hud.missionStage === 'campaign_checkpoint'
+          ? 'NEXT CHECKPOINT'
+          : hud.missionStage === 'campaign_recover'
+            ? 'EVIDENCE CASE'
+            : 'NEXT STORY';
+  const isSideActivity = hud.taxiJobActive || hud.courierJobActive || hud.streetRaceActive;
   const playerX = mapX(hud.playerX);
   const playerY = mapY(hud.playerZ);
   const targetX = hasTarget ? mapX(hud.campaignTargetX!) : 0;
@@ -236,7 +248,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
                   <circle cx={targetX} cy={targetY} r="17" fill="none" stroke="#f6bd45" strokeWidth="2" />
                   <path d={`M ${targetX} ${targetY - 9} L ${targetX + 8} ${targetY} L ${targetX} ${targetY + 9} L ${targetX - 8} ${targetY} Z`} fill="#f6bd45" />
                   <text x={targetX + 14} y={targetY + 24} fill="#f6bd45" fontSize="10" fontWeight="700">
-                    {hud.missionStage === 'campaign_checkpoint' ? 'NEXT CHECKPOINT' : hud.missionStage === 'campaign_recover' ? 'EVIDENCE CASE' : 'NEXT MISSION'}
+                    {waypointLabel}
                   </text>
                 </g>
               )}
@@ -255,12 +267,12 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
               <div className="text-[11px] text-[rgba(243,240,232,0.54)] mt-1">Player marker · Blue</div>
             </section>
             <section className="border-t border-[rgba(255,255,255,0.1)] pt-4">
-              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45]">Story destination</div>
+              <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45]">{isSideActivity ? 'Active destination' : 'Story destination'}</div>
               <div className="font-display text-xl font-bold text-[#f3f0e8] mt-1">{hud.campaignLocation}</div>
-              <div className="text-xs leading-relaxed text-[rgba(243,240,232,0.64)] mt-2">{hud.campaignMissionTitle}</div>
+              <div className="text-xs leading-relaxed text-[rgba(243,240,232,0.64)] mt-2">{isSideActivity ? hud.missionObjective : hud.campaignMissionTitle}</div>
               {hasTarget ? (
                 <div className="mt-3 text-sm font-mono-num font-bold text-[#f6bd45]">
-                  {Math.round(Math.hypot(hud.campaignTargetX! - hud.playerX, hud.campaignTargetZ! - hud.playerZ)).toLocaleString()} m away
+                  {Math.round(Math.hypot(hud.campaignTargetX! - hud.playerX, hud.campaignTargetZ! - hud.playerZ)).toLocaleString()} m straight-line
                 </div>
               ) : (
                 <div className="mt-3 text-xs text-[rgba(243,240,232,0.5)]">No active travel marker.</div>
@@ -279,7 +291,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
             </section>
             <section className="mt-auto border-t border-[rgba(255,255,255,0.1)] pt-4">
               <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.55)]"><span className="w-2 h-2 rounded-full bg-sky-400" /> Bruce · Player</div>
-              <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.55)] mt-2"><span className="w-2 h-2 rotate-45 bg-[#f6bd45]" /> Next mission</div>
+              {hasTarget && <div className="flex items-center gap-2 text-[10px] text-[rgba(243,240,232,0.55)] mt-2"><span className="w-2 h-2 rotate-45 bg-[#f6bd45]" /> {waypointLabel}</div>}
               <div className="text-[10px] leading-relaxed text-[rgba(243,240,232,0.42)] mt-4">Press M or Esc to return to the game. The gold road lines connect the story regions.</div>
             </section>
           </aside>
