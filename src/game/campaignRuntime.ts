@@ -51,3 +51,9 @@ export function cancelActivitiesForCampaignAdvance(
     territoryWarActive: false,
   };
 }
+
+
+/** Endless mode is a separate run and must never overwrite the story campaign save. */
+export function shouldPersistCampaignProfile(phase: string, missionStage: string): boolean {
+  return phase !== 'loading' && phase !== 'title' && missionStage !== 'endless';
+}

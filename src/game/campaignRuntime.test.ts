@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cancelActivitiesForCampaignAdvance, tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 
 test('campaign route timer remains dormant until the player enters a vehicle', () => {
   assert.deepEqual(tickCampaignRouteTimer(95, 4, false, false), {
@@ -46,4 +46,19 @@ test('advancing the campaign cancels optional activities while preserving unrela
     territoryWarActive: false,
     campaignMissionIndex: 4,
   });
+});
+
+
+test('endless mode never writes over a saved story campaign', () => {
+  assert.equal(shouldPersistCampaignProfile('playing', 'endless'), false);
+  assert.equal(shouldPersistCampaignProfile('paused', 'endless'), false);
+  assert.equal(shouldPersistCampaignProfile('gameover', 'endless'), false);
+});
+
+test('story campaign saves remain enabled during active and paused story play', () => {
+  assert.equal(shouldPersistCampaignProfile('playing', 'campaign_travel'), true);
+  assert.equal(shouldPersistCampaignProfile('paused', 'campaign_combat'), true);
+  assert.equal(shouldPersistCampaignProfile('gameover', 'campaign_checkpoint'), true);
+  assert.equal(shouldPersistCampaignProfile('title', 'campaign_travel'), false);
+  assert.equal(shouldPersistCampaignProfile('loading', 'campaign_travel'), false);
 });
