@@ -415,6 +415,7 @@ export default function App() {
     }
   });
   const [titleSaveStateReady, setTitleSaveStateReady] = useState(false);
+  const [titleSaveStateError, setTitleSaveStateError] = useState(false);
 
   useEffect(() => {
     const handleWindowBlur = () => {
@@ -440,8 +441,13 @@ export default function App() {
       if (!raw) {
         setHasSavedCampaign(false);
         setHasCompletedCampaign(false);
+        setTitleSaveStateError(false);
       } else {
-        const saved = JSON.parse(raw) as {
+        const parsed: unknown = JSON.parse(raw);
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          throw new Error('Invalid campaign save data');
+        }
+        const saved = parsed as {
           unlockedMission?: number;
           completed?: boolean;
           heroId?: string;
@@ -455,10 +461,12 @@ export default function App() {
           Boolean(saved.heroId) ||
           Number(saved.cash ?? 2500) !== 2500 ||
           Number(saved.respect ?? 0) > 0);
+        setTitleSaveStateError(false);
       }
     } catch {
       setHasSavedCampaign(false);
       setHasCompletedCampaign(false);
+      setTitleSaveStateError(true);
     }
 
     setTitleSaveStateReady(true);
@@ -966,13 +974,15 @@ export default function App() {
             {titleSaveStateReady && (
               <p
                 id="blackstar-title-save-status"
-                className="max-w-lg text-xs text-[rgba(243,240,232,0.76)] tracking-wide"
+                className={`max-w-lg text-xs tracking-wide ${titleSaveStateError ? 'text-[#fbbf24]' : 'text-[rgba(243,240,232,0.76)]'}`}
               >
-                {hasCompletedCampaign
-                  ? 'Campaign completed. Replay Full Campaign is available.'
-                  : hasSavedCampaign
-                    ? 'Saved story available. Continue Saved Story resumes your progress.'
-                    : 'No saved story to continue yet. Start Story to begin.'}
+                {titleSaveStateError
+                  ? 'Saved progress could not be read. Your previous story may be unavailable.'
+                  : hasCompletedCampaign
+                    ? 'Campaign completed. Replay Full Campaign is available.'
+                    : hasSavedCampaign
+                      ? 'Saved story available. Continue Saved Story resumes your progress.'
+                      : 'No saved story to continue yet. Start Story to begin.'}
               </p>
             )}
 
