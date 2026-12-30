@@ -330,7 +330,11 @@ export function shouldResolveVehicleCollisionPair(
   vehicleId: number,
   otherVehicleId: number,
   isPlayerVehicle: boolean,
+  otherIsPlayerVehicle = false,
 ): boolean {
   if (!Number.isFinite(vehicleId) || !Number.isFinite(otherVehicleId) || vehicleId === otherVehicleId) return false;
+  // The player vehicle owns its contact pass. Prevent an ambient vehicle with
+  // a lower ID from resolving the same pair again later in the frame.
+  if (otherIsPlayerVehicle) return false;
   return isPlayerVehicle || otherVehicleId > vehicleId;
 }

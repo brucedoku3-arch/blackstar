@@ -170,6 +170,15 @@ test('ambient vehicle pairs are resolved once by the lower id', () => {
   assert.equal(shouldResolveVehicleCollisionPair(5, 5, false), false);
 });
 
+test('ambient traffic does not resolve a player vehicle pair already handled by the driver', () => {
+  // Player vehicle has the higher id: it owns the pair; ambient must skip it.
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, true, false), true);
+  assert.equal(shouldResolveVehicleCollisionPair(5, 20, false, true), false);
+  // Player vehicle has the lower id: the ambient higher-id pass skips it too.
+  assert.equal(shouldResolveVehicleCollisionPair(5, 20, true, false), true);
+  assert.equal(shouldResolveVehicleCollisionPair(20, 5, false, true), false);
+});
+
 test('invalid vehicle identifiers are ignored by collision-pair selection', () => {
   assert.equal(shouldResolveVehicleCollisionPair(Number.NaN, 4, true), false);
   assert.equal(shouldResolveVehicleCollisionPair(4, Number.POSITIVE_INFINITY, true), false);
