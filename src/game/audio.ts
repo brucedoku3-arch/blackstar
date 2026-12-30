@@ -43,6 +43,8 @@ export class GameAudio {
   private scannerStaticSource: AudioBufferSourceNode | null = null;
   private explosionDuckTimer: number | null = null;
   private explosionDuckGeneration = 0;
+  private explosionDucked = false;
+  private voiceDucked = false;
   private paused = false;
   private readonly voiceCadenceSources = new Set<OscillatorNode>();
 
@@ -164,9 +166,15 @@ export class GameAudio {
     this.radio.setMuffled(this.ctx, active);
   }
 
+  private syncRadioDucking(): void {
+    if (!this.ctx) return;
+    this.radio.setDucked(this.ctx, this.paused || this.voiceDucked || this.explosionDucked);
+  }
+
   public setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) {
+      this.explosionDucked = false;
       // Invalidate even a callback that was already queued before clearTimeout.
       this.explosionDuckGeneration += 1;
       if (this.explosionDuckTimer !== null) {
@@ -175,7 +183,7 @@ export class GameAudio {
       }
     }
     if (!this.ctx) return;
-    this.radio.setDucked(this.ctx, paused);
+    this.syncRadioDucking();
     this.radio.setMuffled(this.ctx, paused);
     if (this.sirenGain) {
       this.sirenGain.gain.setTargetAtTime(paused ? 0 : this.sirenGain.gain.value, this.ctx.currentTime, 0.08);
@@ -190,9 +198,10 @@ export class GameAudio {
 
   /** Smoothly ducks radio, siren & ambience whenever a character or police scanner speaks */
   public setVoiceDucking(active: boolean): void {
+    this.voiceDucked = active;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.radio.setDucked(this.ctx, active);
+    this.syncRadioDucking();
     if (this.sirenBus) {
       this.sirenBus.gain.setTargetAtTime(active ? 0.14 : 0.42, now, active ? 0.05 : 0.25);
     }
@@ -520,11 +529,13 @@ export class GameAudio {
       this.filterNode.frequency.setTargetAtTime(18000, now + 0.14, 0.32);
       if (this.explosionDuckTimer !== null) window.clearTimeout(this.explosionDuckTimer);
       const generation = ++this.explosionDuckGeneration;
-      this.radio.setDucked(this.ctx, true);
+      this.explosionDucked = true;
+      this.syncRadioDucking();
       const timer = window.setTimeout(() => {
         if (generation !== this.explosionDuckGeneration) return;
         this.explosionDuckTimer = null;
-        if (this.ctx && !this.paused) this.radio.setDucked(this.ctx, false);
+        this.explosionDucked = false;
+        this.syncRadioDucking();
       }, 820);
       this.explosionDuckTimer = timer;
     }
@@ -1482,6 +1493,8 @@ export class GameAudio {
       this.explosionDuckTimer = null;
     }
     this.paused = true;
+    this.explosionDucked = false;
+    this.voiceDucked = false;
     this.radio.dispose();
     const stopNode = (n: { stop: () => void } | null) => {
       if (!n) return;
