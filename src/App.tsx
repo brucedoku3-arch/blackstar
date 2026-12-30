@@ -895,6 +895,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCampaignOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={campaignOpen}
+                aria-controls={campaignOpen ? "blackstar-campaign-dialog" : undefined}
                 className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.2)] hover:border-[#f59e0b] transition-colors cursor-pointer"
               >
                 Story & Chapters
@@ -911,6 +914,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDockOpen((p) => !p)}
+                aria-expanded={dockOpen}
+                aria-controls={dockOpen ? "blackstar-asset-dock-panel" : undefined}
                 className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.2)] hover:border-[#f59e0b] transition-colors cursor-pointer"
               >
                 3D Assets
@@ -928,6 +933,7 @@ export default function App() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(4,8,12,0.88)] p-3 sm:p-6">
           <div
             ref={campaignDialogRef}
+            id="blackstar-campaign-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="blackstar-campaign-title"
@@ -1262,6 +1268,8 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setDockOpen((p) => !p)}
+                    aria-expanded={dockOpen}
+                    aria-controls={dockOpen ? "blackstar-asset-dock-panel" : undefined}
                     className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.05)] text-[rgba(243,240,232,0.88)] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
                   >
                     {dockOpen ? 'Hide Tuning & GLB Assets' : 'Open Tuning & GLB Assets'}
