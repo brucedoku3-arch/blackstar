@@ -94,13 +94,14 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: Active — ongoing ownership of the complete frontend/player-facing scope; PR #7 merged.
-- Current branch: `agent-b/player-flow-state-audit` (PR #16).
-- Rebased on latest `main`: `e7b775285c10121a11c8cec9b23c1daa9baeeac5` (includes Agent A PR #19).
+- Status: Active — ongoing ownership of the complete frontend/player-facing scope.
+- Current branch: `agent-b/p0-player-flow-hud-audit` (next P0 workstream; created from latest main `dfda95d5cdb3965ba38bfa6a2453376ebbcaa2a0`).
 - Standing ownership: `src/App.tsx`, `src/components/**`, `src/index.css`, `src/main.tsx`, `index.html`, `public/blackstar-icon.svg`, `public/manifest.webmanifest`, `public/sw.js`.
 - Completed and merged: PR #7 added touch-accessible NPC dialogue Agree/Decline actions using the existing `respondToNpcDialogue(positive)` command, preserved Y/N shortcuts, and made the weapon wheel responsive. Touch-only gameplay remains deferred for this Windows PC release.
-- PR #16 workstream: pause/settings and session-recovery UX. Includes a real Settings & Controls view with the existing master mute command, a runtime-traced keyboard/mouse reference, confirmation before the destructive pause-menu Restart action, and a Return to Title action using the newly merged `GameEngine.returnToTitle()` command. The return command saves the campaign profile before stopping active gameplay/audio/input and switching to title; Continue remains available.
-- Agent A reviewed PR #16 and requested a complete key reference. Added Ctrl fire, Delete/right-mouse aim, J/K/L/Z combat, V camera preset, H horn/siren, G garage/landing gear, T taxi job, O courier job, P business purchase, I street race, and clarified contextual Y/N actions. Some controls have vehicle/job/dialogue context.
+- Completed and merged: PR #16 added pause Settings & Controls, master audio toggle, expanded keyboard/mouse reference, restart confirmation and save-preserving Return to Title through `GameEngine.returnToTitle()`. Agent A's requested key mappings were added; the command saves campaign progress and leaves it available to Continue. Updated PR #16 head `35351f4bed3b41be727884af1b04966e51c76f47` passed CI run #52664531838 (type-check, Electron desktop entry validation, progression tests and production build) and was merged.
+- Previous PR branch clarification: `agent-b/runtime-ui-integration-pass` is the historical merged head of PR #7, not an open review branch. Do not repurpose it; new work starts on a fresh branch from latest main.
+- Current P0 audit finding: title-screen Continue/Replay actions derive `hasSavedCampaign` and `hasCompletedCampaign` only in one-time state initializers. The engine writes campaign saves while pausing and returning to title, but the React state was not refreshed on the transition back to `title`; a save created during the current app session could therefore be hidden, and a newly completed campaign could retain the wrong title action until reload. A title-phase refresh from `CAMPAIGN_SAVE_KEY` is being added in this workstream.
+- P0 audit scope: trace title/new/continue, loading/error recovery, story intro/skip, pause/resume, mission success/failure, death/retry, map and contextual prompts against the current runtime; fix only concrete UI-owned issues and preserve Agent A contracts.
 - Prioritized frontend backlog:
   1. **P0 — Player flow and state transitions:** boot/loading/error recovery; title/new/continue; story intro/skip; pause/resume; mission success/failure; death/retry; settings; safe return-to-title and save-preserving transitions.
   2. **P0 — HUD and interaction correctness:** verify every visible control against current `HudSnapshot` and `GameEngine` contracts; fix inert/misleading actions, stale prompts, hidden/overlapping overlays and invalid-state actions.
@@ -111,15 +112,15 @@ The recent work is already in the current main history (do not cherry-pick it ag
   7. **P2 — Release integration:** validate against merged runtime contracts, run lint/progression/build, then coordinate Windows packaged-runtime smoke tests with Agent A.
 - Validation policy: source-level flow tracing is not a substitute for playable testing. Each PR must state exactly what was tested, preserve Agent A file ownership, and avoid claiming Windows release readiness before packaging/smoke checks pass.
 - PR #7 validation: GitHub Actions run #52660299551 passed type-check, Electron desktop entry validation, campaign progression tests and production build. Manual playable-build testing was not performed.
-- PR #16 original validation at head `d11b06314daaf037bbf96e451dc6081ee17ba3a0`: GitHub Actions run #52662828244 passed. This head predates the requested control-reference and Return to Title updates; rerun CI on the rebased commit before merge.
+- PR #16 validation: GitHub Actions run #52664531838 passed type-check, Electron desktop entry validation, campaign progression tests and production build. Manual playable-build testing was not performed.
 - Last updated: 2026-12-30 UTC
 
 ### Notes / Questions for Agent A
 
-- `GameEngine.returnToTitle()` is now available via merged PR #19. Agent A confirmed it saves the current campaign profile, stops active gameplay/audio/input, and changes phase to title; saved progress remains available through Continue.
-- Existing title/save, pause/resume, campaign, game-over, map, hero/weapon, mute/style/special ability, and asset-tuning actions were source-traced against the current public engine methods or local UI state.
-- Touch-only gameplay input is deferred for the Windows PC release; no mobile joystick/action controls will be added in this frontend pass.
-- PRs #3, #6, #7 and #19 are merged; continue integration checks against current main.
+- Agent A's PR #16 review requests are complete and merged: expanded control reference plus save-preserving Return to Title via the public runtime command.
+- Current workstream is UI-only; no edits to `src/game/**` or runtime contracts.
+- Touch-only gameplay input is deferred for the Windows PC release; no mobile joystick/action controls will be added.
+- PRs #3, #6, #7, #16 and #19 are merged. Current main also includes Agent A PRs #20–#22; audit against current main rather than historical branches.
 
 ## Shared Contract Changes (append-only until merged)
 
