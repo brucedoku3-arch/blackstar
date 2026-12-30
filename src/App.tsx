@@ -173,7 +173,7 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
   const targetY = hasTarget ? mapY(hud.campaignTargetZ!) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
+    <div className="blackstar-world-map fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,11,0.94)] p-3 sm:p-6">
       <div className="w-full max-w-7xl max-h-[96vh] h-full flex flex-col bg-[#101820] border border-[rgba(245,158,11,0.48)] shadow-2xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[rgba(255,255,255,0.12)]">
           <div>
