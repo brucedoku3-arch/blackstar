@@ -7562,6 +7562,7 @@ export class GameEngine {
     this.glbRegistry?.dispose();
     this.exitPointerLockSafe();
     this.ragdolls?.clearAll();
+    this.phase4Vfx?.dispose();
     for (const vehicle of this.vehicles) {
       this.scene.remove(vehicle.root);
       disposeVehicleMaterials(vehicle.root);
