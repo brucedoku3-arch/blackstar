@@ -417,6 +417,8 @@ export class GameEngine {
   private tracers: BulletTracer[] = [];
   private projectiles: EnemyProjectile[] = [];
   private particles: Particle[] = [];
+  // Sparks share one material per colour; transient particle cleanup must not leak one material per impact.
+  private sparkMaterials = new Map<number, THREE.MeshBasicMaterial>();
   private sharedTracerGeo!: THREE.CylinderGeometry;
   private sharedParticleGeo!: THREE.OctahedronGeometry;
   private sharedDustGeo = new THREE.SphereGeometry(0.11, 7, 5);
@@ -4185,7 +4187,11 @@ export class GameEngine {
   }
 
   private spawnSparks(pos: THREE.Vector3, count: number, colorHex: number, speed: number): void {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    let mat = this.sparkMaterials.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this.sparkMaterials.set(colorHex, mat);
+    }
     for (let i = 0; i < count; i++) {
       if (this.particles.length > 90) break;
       const m = new THREE.Mesh(this.sharedParticleGeo, mat);
@@ -7491,6 +7497,8 @@ export class GameEngine {
     this.exitPointerLockSafe();
     this.ragdolls?.clearAll();
     this.voiceBank.stop();
+    for (const material of this.sparkMaterials.values()) material.dispose();
+    this.sparkMaterials.clear();
     this.textures?.dispose();
     this.audio.dispose();
     if (this.renderer) {
