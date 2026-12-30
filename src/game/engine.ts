@@ -341,7 +341,14 @@ export class GameEngine {
   private storyBeaconGroup: THREE.Group | null = null;
   private campaignMarkerGroup: THREE.Group | null = null;
   private readonly safehousePos = new THREE.Vector3(-18, 0, -18);
+  private readonly safehouseInteriorPos = new THREE.Vector3(820, 0, -820);
+  private readonly safehouseExitPos = new THREE.Vector3(820, 0, -814.1);
+  private readonly safehouseSupplyPos = new THREE.Vector3(825.6, 0, -824.6);
   private safehouseGroup: THREE.Group | null = null;
+  private safehouseInteriorGroup: THREE.Group | null = null;
+  private insideSafehouse = false;
+  private safehouseReturnPosition = new THREE.Vector3(-18, PLAYER_FOOT_OFFSET, -18);
+  private safehouseReturnYaw = Math.PI;
   private ownedBusinesses = new Set<string>();
   private businessLevels = new Map<string, number>();
   private businessWorldHours = 0;
@@ -692,6 +699,7 @@ export class GameEngine {
 
     // 4. Build Test Level Geometry + Matching Rapier Static Colliders
     this.buildLevelGeometry();
+    this.buildSafehouseInterior();
     this.scene.add(this.propsGroup);
     this.rebuildProps();
 
@@ -2214,6 +2222,98 @@ export class GameEngine {
     return marker;
   }
 
+  private buildSafehouseInterior(): void {
+    const origin = this.safehouseInteriorPos;
+    const group = new THREE.Group();
+    const wall = new THREE.MeshStandardMaterial({ color: 0x313e49, roughness: 0.88 });
+    const floor = new THREE.MeshStandardMaterial({ color: 0x77746c, roughness: 0.94 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x684b35, roughness: 0.84 });
+    const sofa = new THREE.MeshStandardMaterial({ color: 0x263e4b, roughness: 0.92 });
+    const fabric = new THREE.MeshStandardMaterial({ color: 0x9a8064, roughness: 1 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x52616d, metalness: 0.48, roughness: 0.5 });
+    const screen = new THREE.MeshStandardMaterial({ color: 0x102b3b, emissive: 0x164b62, emissiveIntensity: 0.9, roughness: 0.35 });
+    const addSolidBox = (hx: number, hy: number, hz: number, x: number, y: number, z: number, material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2), material);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+      const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed().setTranslation(origin.x + x, y, origin.z + z));
+      this.world.createCollider(this.rapier.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.86).setCollisionGroups(WORLD_GROUPS), body);
+      return mesh;
+    };
+    const addVisualBox = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
+    };
+
+    // Roof-open safehouse with fixed Rapier colliders and a real doorway.
+    addSolidBox(8.6, 0.15, 7.45, 0, -0.15, 0, floor);
+    const hh = 2.25;
+    addSolidBox(0.22, hh, 7.45, -8.6, hh, 0, wall);
+    addSolidBox(0.22, hh, 7.45, 8.6, hh, 0, wall);
+    addSolidBox(8.6, hh, 0.22, 0, hh, -7.45, wall);
+    addSolidBox(3.55, hh, 0.22, -5.05, hh, 7.45, wall);
+    addSolidBox(3.55, hh, 0.22, 5.05, hh, 7.45, wall);
+    const frame = new THREE.MeshStandardMaterial({ color: 0x75543a, roughness: 0.72 });
+    addSolidBox(0.16, hh, 0.32, -1.62, hh, 7.35, frame);
+    addSolidBox(0.16, hh, 0.32, 1.62, hh, 7.35, frame);
+    addVisualBox(3.45, 0.18, 0.24, 0, 4.48, 7.38, frame);
+
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 5.6), new THREE.MeshStandardMaterial({ color: 0x9a5b35, roughness: 1, side: THREE.DoubleSide }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(-0.6, 0.012, -0.3); group.add(rug);
+    addSolidBox(1.45, 0.34, 0.65, -4.35, 0.39, -1.4, sofa);
+    addSolidBox(1.45, 0.52, 0.18, -4.35, 0.95, -1.86, sofa);
+    addSolidBox(0.17, 0.5, 0.68, -5.73, 0.53, -1.38, sofa);
+    addSolidBox(0.17, 0.5, 0.68, -2.97, 0.53, -1.38, sofa);
+    addSolidBox(1.25, 0.1, 0.72, -1.45, 0.95, -1.15, wood);
+    for (const [x, z] of [[-2.45, -1.72], [-0.45, -1.72], [-2.45, -0.58], [-0.45, -0.58]] as Array<[number, number]>) {
+      addSolidBox(0.07, 0.43, 0.07, x, 0.48, z, frame);
+    }
+    addSolidBox(1.65, 0.22, 2.05, 4.7, 0.3, -1.9, wood);
+    addSolidBox(1.55, 0.16, 1.92, 4.7, 0.66, -1.9, fabric);
+    addVisualBox(0.72, 0.14, 0.58, 4.12, 0.83, -3.25, fabric);
+    addSolidBox(1.65, 0.46, 0.42, 0, 0.48, -6.45, wood);
+    addVisualBox(2.7, 1.55, 0.16, 0, 2.15, -6.95, metal);
+    addVisualBox(2.42, 1.28, 0.05, 0, 2.16, -6.84, screen);
+
+    // Resupply locker and the separate EXIT threshold.
+    addSolidBox(0.72, 1.05, 0.62, 6.85, 1.05, -4.75, metal);
+    addVisualBox(0.08, 1.45, 0.08, 6.2, 1.05, -4.75, frame);
+    addVisualBox(0.08, 0.48, 0.42, 6.1, 1.1, -4.75, new THREE.MeshStandardMaterial({ color: 0x1c2c39, emissive: 0xb97728, emissiveIntensity: 0.65, metalness: 0.5 }));
+    const ring = (color: number, x: number, z: number, radius: number) => {
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.065, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0.08, z); group.add(mesh);
+    };
+    ring(0xf6bd45, 5.6, -4.25, 0.82);
+    ring(0x38bdf8, 0, 5.85, 1.15);
+
+    const signCanvas = document.createElement('canvas'); signCanvas.width = 640; signCanvas.height = 160;
+    const ctx = signCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(10,16,23,0.94)'; ctx.fillRect(0, 0, 640, 160);
+      ctx.strokeStyle = '#f6bd45'; ctx.lineWidth = 7; ctx.strokeRect(4, 4, 632, 152);
+      ctx.fillStyle = '#f6bd45'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 40px sans-serif';
+      ctx.fillText('MAKOLA CREW HIDEOUT', 320, 57);
+      ctx.fillStyle = '#f3f0e8'; ctx.font = '28px sans-serif'; ctx.fillText('REST · RESUPPLY · REGROUP', 320, 111);
+    }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.45), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas), side: THREE.DoubleSide }));
+    sign.position.set(0, 3.05, 7.67); group.add(sign);
+    const warm = new THREE.PointLight(0xffbd78, 1.8, 24, 1.7); warm.position.set(-2.6, 3.65, 0.2); group.add(warm);
+    const cool = new THREE.PointLight(0x7ab4cf, 1.15, 18, 1.8); cool.position.set(5.5, 3.1, -3.5); group.add(cool);
+    const tvGlow = new THREE.PointLight(0x3c9bc2, 0.45, 8, 2); tvGlow.position.set(0, 2.1, -6.2); group.add(tvGlow);
+    group.position.copy(origin);
+    this.scene.add(group);
+    this.safehouseInteriorGroup = group;
+  }
+
+  private getSafehousePrompt(position: { x: number; z: number }): string | null {
+    if (!this.insideSafehouse) {
+      return Math.hypot(position.x - this.safehousePos.x, position.z - this.safehousePos.z) <= 5.2
+        ? '[TAB] Enter the Makola crew hideout' : null;
+    }
+    if (Math.hypot(position.x - this.safehouseExitPos.x, position.z - this.safehouseExitPos.z) <= 3.0) return '[TAB] Exit the crew hideout';
+    if (Math.hypot(position.x - this.safehouseSupplyPos.x, position.z - this.safehouseSupplyPos.z) <= 2.8) return '[TAB] Resupply and save · GH₵500';
+    return null;
+  }
+
   private applyStreetRankUpgrade(previousRespect: number): void {
     const previousRank = getStreetRank(previousRespect);
     const currentRank = getStreetRank(this.respect);
@@ -2227,32 +2327,52 @@ export class GameEngine {
   }
 
   private tryUseSafehouse(): boolean {
-    if (!this.playerBody || this.activeVehicle) return false;
+    if (!this.playerBody || this.activeVehicle || this.vehicleInteraction) return false;
     const p = this.playerBody.translation();
-    if (Math.hypot(p.x - this.safehousePos.x, p.z - this.safehousePos.z) > 5.2) return false;
-    const serviceCost = 500;
-    if (this.cash < serviceCost) {
-      this.setStatusNote('Crew hideout: GH₵500 needed for resupply', 2.0);
-      return true;
+    if (!this.insideSafehouse) {
+      if (Math.hypot(p.x - this.safehousePos.x, p.z - this.safehousePos.z) > 5.2) return false;
+      this.safehouseReturnPosition.set(p.x, p.y, p.z);
+      this.safehouseReturnYaw = this.heroYaw;
+      this.insideSafehouse = true;
+      this.playerBody.setTranslation({ x: this.safehouseExitPos.x, y: PLAYER_FOOT_OFFSET + 0.02, z: this.safehouseExitPos.z + 1.0 }, true);
+      this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      this.playerVel = { x: 0, y: 0, z: 0 };
+      this.heroYaw = Math.PI; this.camYaw = Math.PI; this.camPitch = 0.08;
+      this.wantedLevel = 0; this.wantedHeat = 0; this.wantedCooling = false;
+      this.retirePoliceChasers();
+      this.saveCampaignProfile(); this.audio.playWaveClear();
+      this.setStatusNote('Makola crew hideout · You are off the street. Resupply at the locker or return through EXIT.', 3.6);
+      this.queueDialogue([{ speaker: 'Slimboy', text: 'Chale, you made it home. Drop your bag and catch your breath.', color: '#f59e0b', duration: 3.4 }]);
+      this.emitHud(); return true;
     }
 
-    this.cash -= serviceCost;
-    this.health = this.maxHealth;
-    this.stamina = 100;
-    this.weaponAmmo = WEAPON_DEFS.map((weapon) => weapon.magSize);
-    this.weaponReserve = WEAPON_DEFS.map((weapon) => weapon.maxReserve);
-    this.reloading = false;
-    this.reloadTimer = 0;
-    const previousRespect = this.respect;
-    this.respect += 2;
-    this.applyStreetRankUpgrade(previousRespect);
+    const exitDistance = Math.hypot(p.x - this.safehouseExitPos.x, p.z - this.safehouseExitPos.z);
+    if (exitDistance <= 3.0) {
+      this.insideSafehouse = false;
+      this.playerBody.setTranslation({ x: this.safehouseReturnPosition.x, y: Math.max(PLAYER_FOOT_OFFSET, this.safehouseReturnPosition.y), z: this.safehouseReturnPosition.z }, true);
+      this.playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      this.playerVel = { x: 0, y: 0, z: 0 };
+      this.heroYaw = this.safehouseReturnYaw; this.camYaw = this.safehouseReturnYaw + Math.PI;
+      this.saveCampaignProfile();
+      this.setStatusNote('Back on the streets · Keep your head down, Bruce.', 2.4);
+      this.emitHud(); return true;
+    }
 
-    this.saveCampaignProfile();
-
-    this.audio.playWaveClear();
-    this.setStatusNote('Crew hideout · Health and ammo restored · GH₵500 spent · Respect +2', 2.6);
-    this.queueDialogue([{ speaker: 'Slimboy', text: 'Take a breather, Bruce. We kept this corner safe for a reason.', color: '#f59e0b', duration: 3.2 }]);
-    this.emitHud();
+    const supplyDistance = Math.hypot(p.x - this.safehouseSupplyPos.x, p.z - this.safehouseSupplyPos.z);
+    if (supplyDistance <= 2.8) {
+      const serviceCost = 500;
+      if (this.cash < serviceCost) { this.setStatusNote('Supply locker · GH₵500 needed for health and ammunition', 2.4); return true; }
+      this.cash -= serviceCost; this.health = this.maxHealth; this.stamina = 100;
+      this.weaponAmmo = WEAPON_DEFS.map((weapon) => weapon.magSize);
+      this.weaponReserve = WEAPON_DEFS.map((weapon) => weapon.maxReserve);
+      this.reloading = false; this.reloadTimer = 0;
+      const previousRespect = this.respect; this.respect += 2; this.applyStreetRankUpgrade(previousRespect);
+      this.saveCampaignProfile(); this.audio.playWaveClear();
+      this.setStatusNote('Crew hideout · Health and ammo restored · GH₵500 spent · Respect +2', 2.8);
+      this.queueDialogue([{ speaker: 'Slimboy', text: 'Take a breather, Bruce. We kept this corner safe for a reason.', color: '#f59e0b', duration: 3.2 }]);
+      this.emitHud(); return true;
+    }
+    this.setStatusNote('Use the marked EXIT or the supply locker inside the hideout', 2.4);
     return true;
   }
 
@@ -2729,7 +2849,7 @@ export class GameEngine {
       const savedVehicleEntity = this.activeVehicle && !this.activeVehicle.destroyed
         ? this.activeVehicle
         : this.vehicles.find((vehicle) => vehicle.id === this.lastDrivenVehicleId && !vehicle.destroyed) ?? null;
-      const savePosition = this.activeVehicle?.pos ?? this.playerBody?.translation();
+      const savePosition = this.activeVehicle?.pos ?? (this.insideSafehouse ? this.safehouseReturnPosition : this.playerBody?.translation());
       localStorage.setItem(CAMPAIGN_SAVE_KEY, JSON.stringify({
         playerPosition: savePosition ? { x: savePosition.x, z: savePosition.z } : null,
         playerWasDriving: Boolean(this.activeVehicle && !this.activeVehicle.destroyed),
@@ -2877,6 +2997,9 @@ export class GameEngine {
     this.campaignCheckpointIndex = 0;
     this.campaignTimerRemaining = null;
     this.campaignTimerStarted = false;
+    this.insideSafehouse = false;
+    this.safehouseReturnPosition.set(this.safehousePos.x, PLAYER_FOOT_OFFSET, this.safehousePos.z);
+    this.safehouseReturnYaw = Math.PI;
     this.taxiJobActive = false;
     this.streetRaceActive = false;
     this.streetRaceRoute = null;
@@ -7200,7 +7323,7 @@ export class GameEngine {
         !this.activeNpcTree && !vActive && this.nearestNpc && !this.storyPrompt && !this.driveNearby
           ? `[Tab] Talk to ${this.nearestNpc.name}`
           : null,
-      safehouseNearby: !vActive && Math.hypot(pPos.x - this.safehousePos.x, pPos.z - this.safehousePos.z) <= 5.2,
+      safehousePrompt: !vActive ? this.getSafehousePrompt(pPos) : null,
       streetRacePrompt: (() => {
         if (this.streetRaceActive && this.streetRaceRoute) return `RACE · CHECKPOINT ${this.streetRaceCheckpointIndex + 1}/${this.streetRaceRoute.checkpoints.length} · [I] Cancel`;
         if (!vActive || !this.canUseStreetRaceVehicle(vActive.kind)) return null;

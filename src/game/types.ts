@@ -514,7 +514,7 @@ export interface HudSnapshot {
   wantedCooling: boolean;
   wantedLabel: string | null;
   npcTalkPrompt: string | null;
-  safehouseNearby: boolean;
+  safehousePrompt: string | null;
   propertyPrompt: string | null;
   ownedBusinessCount: number;
   dailyBusinessIncome: number;

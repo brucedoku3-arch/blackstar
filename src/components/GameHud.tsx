@@ -572,7 +572,7 @@ export function GameHud({
       )}
 
       {/* Bottom-center Vehicle prompt, NPC talk prompt, Story prompt, Flash Drive prompt & Dialogues */}
-      {(hud.vehiclePrompt || hud.npcTalkPrompt || hud.safehouseNearby || hud.propertyPrompt || hud.streetRacePrompt || hud.garagePrompt || hud.territoryWarPrompt || hud.activeNpcDialogue || hud.storyPrompt || hud.driveNearby || hud.dialogue) && (
+      {(hud.vehiclePrompt || hud.npcTalkPrompt || hud.safehousePrompt || hud.propertyPrompt || hud.streetRacePrompt || hud.garagePrompt || hud.territoryWarPrompt || hud.activeNpcDialogue || hud.storyPrompt || hud.driveNearby || hud.dialogue) && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]">
           {hud.vehiclePrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.9)] border border-[#f59e0b] text-xs font-semibold text-[#fbbf24]">
@@ -584,9 +584,9 @@ export function GameHud({
               {hud.npcTalkPrompt}
             </div>
           )}
-          {hud.safehouseNearby && (
+          {hud.safehousePrompt && (
             <div className="px-4 py-1.5 bg-[rgba(14,20,27,0.92)] border border-[#f6bd45] text-xs font-semibold text-[#f6bd45]">
-              [TAB] Crew Hideout · Resupply GH₵500 · Save Progress
+              {hud.safehousePrompt}
             </div>
           )}
           {hud.propertyPrompt && (

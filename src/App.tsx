@@ -123,7 +123,7 @@ const INITIAL_HUD: HudSnapshot = {
   wantedCooling: false,
   wantedLabel: null,
   npcTalkPrompt: null,
-  safehouseNearby: false,
+  safehousePrompt: null,
   propertyPrompt: null,
   ownedBusinessCount: 0,
   dailyBusinessIncome: 0,
