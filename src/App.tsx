@@ -331,7 +331,12 @@ function CampaignWorldMap({ hud, onClose }: { hud: HudSnapshot; onClose: () => v
             </svg>
           </div>
 
-          <aside className="border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.12)] p-5 flex flex-col gap-5 overflow-y-auto">
+          <aside
+            role="region"
+            aria-label="Map position and objective details"
+            tabIndex={0}
+            className="blackstar-scroll-region border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.12)] p-5 flex flex-col gap-5 overflow-y-auto"
+          >
             <section>
               <div className="text-[9px] uppercase tracking-[0.28em] text-[#e8ad45]">Current position</div>
               <div className="font-display text-xl font-bold text-[#f3f0e8] mt-1">{hud.districtName}</div>
@@ -1014,7 +1019,12 @@ export default function App() {
               <button type="button" onClick={() => setCampaignOpen(false)} className="px-3 py-2 text-xs border border-[rgba(255,255,255,0.18)] text-[#f3f0e8] hover:border-[#f6bd45]">Close</button>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] min-h-0 overflow-hidden">
-              <div className="p-5 sm:p-7 overflow-y-auto max-h-[65vh]">
+              <div
+                role="region"
+                aria-label="Campaign acts and missions"
+                tabIndex={0}
+                className="blackstar-scroll-region p-5 sm:p-7 overflow-y-auto max-h-[65vh]"
+              >
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45]">{CAMPAIGN_ACTS.length} acts · {CAMPAIGN_MISSIONS.length} missions</h3>
                   <span className="text-[10px] text-[rgba(243,240,232,0.5)]">Campaign route</span>
@@ -1043,7 +1053,12 @@ export default function App() {
                   ))}
                 </div>
               </div>
-              <aside className="p-5 sm:p-7 border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.1)] overflow-y-auto max-h-[35vh] lg:max-h-[65vh]">
+              <aside
+                role="region"
+                aria-label="Story characters"
+                tabIndex={0}
+                className="blackstar-scroll-region p-5 sm:p-7 border-t lg:border-t-0 lg:border-l border-[rgba(255,255,255,0.1)] overflow-y-auto max-h-[35vh] lg:max-h-[65vh]"
+              >
                 <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f6bd45] mb-4">The people in this story</h3>
                 <div className="flex flex-col gap-3">
                   {CAMPAIGN_CAST.map((person) => (
