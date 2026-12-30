@@ -241,7 +241,8 @@ export class VoiceDuckCoordinator {
     return () => {
       if (released) return;
       released = true;
-      const count = this.active.get(onDuck) ?? 0;
+      const count = this.active.get(onDuck);
+      if (count === undefined) return;
       if (count <= 1) {
         this.active.delete(onDuck);
         onDuck(false);
