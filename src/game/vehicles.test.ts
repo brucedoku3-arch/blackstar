@@ -69,3 +69,45 @@ test('cached GLB resource disposal releases shared geometry, material and textur
   assert.equal(materialDisposals, 1);
   assert.equal(textureDisposals, 1);
 });
+
+
+import { GlbAssetRegistry, type LoadedGlbEntry } from './glbRegistry';
+
+test('GLB registry releases a model that finishes parsing after shutdown', async () => {
+  const registry = new GlbAssetRegistry();
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  const scene = new THREE.Group();
+  scene.add(new THREE.Mesh(geometry, material));
+  const parseGate: { finish?: (entry: LoadedGlbEntry) => void } = {};
+  Object.defineProperty(registry, 'parseAndStore', {
+    configurable: true,
+    value: () => new Promise<LoadedGlbEntry>((resolve) => { parseGate.finish = resolve; }),
+  });
+  const file = {
+    name: 'supply-crate.glb',
+    arrayBuffer: async () => new ArrayBuffer(0),
+  } as File;
+  let geometryDisposals = 0;
+  let materialDisposals = 0;
+  geometry.addEventListener('dispose', () => { geometryDisposals += 1; });
+  material.addEventListener('dispose', () => { materialDisposals += 1; });
+
+  const pendingLoad = registry.loadFromFiles('crate', [file]);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(parseGate.finish);
+  registry.dispose();
+  parseGate.finish({
+    scene,
+    animations: [],
+    size: new THREE.Vector3(1, 1, 1),
+    bottomOffset: 0,
+    fileName: file.name,
+  });
+  await pendingLoad;
+
+  assert.equal(geometryDisposals, 1);
+  assert.equal(materialDisposals, 1);
+  assert.equal(registry.getEntry('crate'), null);
+});

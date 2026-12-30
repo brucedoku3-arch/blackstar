@@ -224,10 +224,13 @@ export class GlbAssetRegistry {
   private enemyEntries: LoadedGlbEntry[] = [];
   private errors = new Map<GlbSlotKey, string>();
   private listeners = new Set<(slot: GlbSlotKey) => void>();
+  private disposed = false;
   private skinTone: SkinTonePreset = readSavedSkinTone();
 
   /** Release registry-owned source models and their shared GPU resources at shutdown. */
   public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     const roots = new Set<THREE.Object3D>();
     for (const entry of this.entries.values()) roots.add(entry.scene);
     for (const entry of this.enemyEntries) roots.add(entry.scene);
@@ -410,8 +413,10 @@ export class GlbAssetRegistry {
   }
 
   public async restoreSavedAssets(): Promise<void> {
+    if (this.disposed) return;
     const db = await this.openDb();
     if (!db) return;
+    if (this.disposed) { db.close(); return; }
     const records = await new Promise<PersistedAssetRecord[]>((resolve) => {
       try {
         const tx = db.transaction(ASSET_STORE_NAME, 'readonly');
@@ -430,6 +435,7 @@ export class GlbAssetRegistry {
       }
     });
 
+    if (this.disposed) return;
     const enemyRecords: Array<{ idx: number; rec: PersistedAssetRecord }> = [];
     for (const rec of records) {
       if (rec.slot === 'enemy' || rec.slot.startsWith('enemy:')) {
@@ -445,6 +451,7 @@ export class GlbAssetRegistry {
           rec.modelBuffer,
           rec.mtlText
         );
+        if (this.disposed) { disposeObject3DResources([entry.scene]); return; }
         this.entries.set(rec.slot as GlbSlotKey, entry);
       } catch {
         // Ignore corrupted cached entry so startup never fails
@@ -462,6 +469,10 @@ export class GlbAssetRegistry {
             item.rec.modelBuffer,
             item.rec.mtlText
           );
+          if (this.disposed) {
+            disposeObject3DResources([entry.scene, ...restoredEnemies.map((restored) => restored.scene)]);
+            return;
+          }
           restoredEnemies.push(entry);
         } catch {
           // Ignore corrupted cached enemy entry
@@ -479,6 +490,7 @@ export class GlbAssetRegistry {
    * the user hasn't already overridden with their own uploaded file.
    */
   public async loadBundledDefaults(): Promise<void> {
+    if (this.disposed) return;
     const realisticCharacterUrl = '/models/realistic/characters/special-forces-soldier-animated.glb';
     const defaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
       { slot: 'bruce', url: realisticCharacterUrl, fileName: 'Bruce — Blackstar Tactical Operative (CC0)' },
@@ -513,6 +525,7 @@ export class GlbAssetRegistry {
         if (this.entries.has(item.slot)) return;
         try {
           const entry = await loadEntry(item.slot, item);
+          if (this.disposed) return;
           if (item.url === realisticCharacterUrl) realisticSquadEntry = entry;
           if (!this.entries.has(item.slot)) {
             this.entries.set(item.slot, entry);
@@ -523,6 +536,13 @@ export class GlbAssetRegistry {
         }
       })
     );
+
+    if (this.disposed) {
+      const settled = await Promise.allSettled([...parsedByUrl.values()]);
+      const roots = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value.scene] : []);
+      disposeObject3DResources(roots);
+      return;
+    }
 
     if (!realisticSquadEntry && ['bruce', 'hero', 'agovi', 'kweku', 'boss'].some((slot) => !this.entries.has(slot as GlbSlotKey))) {
       const legacyDefaults: Array<{ slot: GlbSlotKey; url: string; fileName: string }> = [
@@ -539,6 +559,7 @@ export class GlbAssetRegistry {
           if (!res.ok) return;
           const urlExt = item.url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'glb';
           const entry = await this.parseEntry(item.slot, item.fileName, await res.arrayBuffer(), null, urlExt);
+          if (this.disposed) { disposeObject3DResources([entry.scene]); return; }
           if (!this.entries.has(item.slot)) {
             this.entries.set(item.slot, entry);
             this.emit(item.slot);
@@ -566,7 +587,12 @@ export class GlbAssetRegistry {
             const res = await fetch(item.url);
             if (!res.ok) continue;
             const urlExt = item.url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'glb';
-            loadedEnemies.push(await this.parseEntry('enemy', item.fileName, await res.arrayBuffer(), null, urlExt));
+            const entry = await this.parseEntry('enemy', item.fileName, await res.arrayBuffer(), null, urlExt);
+            if (this.disposed) {
+              disposeObject3DResources([entry.scene, ...loadedEnemies.map((loaded) => loaded.scene)]);
+              return;
+            }
+            loadedEnemies.push(entry);
           } catch {
             // Ignore an individual missing fallback.
           }
@@ -599,6 +625,7 @@ export class GlbAssetRegistry {
   }
 
   public async loadFromFiles(slot: GlbSlotKey, files: File[]): Promise<GlbSlotStatus> {
+    if (this.disposed) return this.getStatuses().find((status) => status.key === slot)!;
     this.errors.delete(slot);
     if (files.length === 0) {
       throw new Error('No file selected');
@@ -625,6 +652,7 @@ export class GlbAssetRegistry {
     if (slot === 'enemy') {
       await this.deleteEnemyKeysFromDb();
       const entry = await this.parseAndStore('enemy', modelFile.name, buffer, mtlText, true, mtlFile?.name ?? null, 'enemy');
+      if (this.disposed) { disposeObject3DResources([entry.scene]); return this.getStatuses().find((s) => s.key === 'enemy')!; }
       this.enemyEntries = [entry];
       this.entries.set('enemy', entry);
       this.emit('enemy');
@@ -632,13 +660,16 @@ export class GlbAssetRegistry {
     }
 
     const entry = await this.parseAndStore(slot, modelFile.name, buffer, mtlText, true, mtlFile?.name ?? null, slot);
+    if (this.disposed) { disposeObject3DResources([entry.scene]); return this.getStatuses().find((s) => s.key === slot)!; }
     this.entries.set(slot, entry);
     this.emit(slot);
     return this.getStatuses().find((s) => s.key === slot)!;
   }
 
   private async replaceEnemyPool(pairs: Array<{ modelFile: File; mtlFile: File | null }>): Promise<void> {
+    if (this.disposed) return;
     await this.deleteEnemyKeysFromDb();
+    if (this.disposed) return;
     const loaded: LoadedGlbEntry[] = [];
     for (let i = 0; i < pairs.length; i++) {
       const { modelFile, mtlFile } = pairs[i];
@@ -654,8 +685,13 @@ export class GlbAssetRegistry {
         mtlFile?.name ?? null,
         dbKey
       );
+      if (this.disposed) {
+        disposeObject3DResources([entry.scene, ...loaded.map((loadedEntry) => loadedEntry.scene)]);
+        return;
+      }
       loaded.push(entry);
     }
+    if (this.disposed) { disposeObject3DResources(loaded.map((entry) => entry.scene)); return; }
     this.enemyEntries = loaded;
     if (loaded[0]) this.entries.set('enemy', loaded[0]);
     else this.entries.delete('enemy');
@@ -667,6 +703,7 @@ export class GlbAssetRegistry {
    * and distributes any remaining character models across Slimboy -> Agovi -> Kweku -> Enemy Pool -> Boss.
    */
   public async loadMultipleAndDistribute(files: File[]): Promise<{ summary: string; assigned: GlbSlotKey[] }> {
+    if (this.disposed) return { summary: '', assigned: [] };
     const pairs = this.pairModelFiles(files);
     if (pairs.length === 0) {
       throw new Error('No 3D model files selected');
@@ -712,6 +749,7 @@ export class GlbAssetRegistry {
     const failed: string[] = [];
 
     for (const [slot, pair] of assignedSingle.entries()) {
+      if (this.disposed) break;
       this.errors.delete(slot);
       try {
         const buffer = await pair.modelFile.arrayBuffer();
@@ -725,6 +763,7 @@ export class GlbAssetRegistry {
           pair.mtlFile?.name ?? null,
           slot
         );
+        if (this.disposed) { disposeObject3DResources([entry.scene]); break; }
         this.entries.set(slot, entry);
         assignedSlots.add(slot);
         this.emit(slot);
@@ -732,6 +771,8 @@ export class GlbAssetRegistry {
         failed.push(pair.modelFile.name);
       }
     }
+
+    if (this.disposed) return { summary: '', assigned: [] };
 
     if (enemyBatch.length > 0) {
       this.errors.delete('enemy');
