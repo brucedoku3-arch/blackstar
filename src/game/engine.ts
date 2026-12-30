@@ -7563,6 +7563,29 @@ export class GameEngine {
     this.exitPointerLockSafe();
     this.ragdolls?.clearAll();
     this.phase4Vfx?.dispose();
+    if (this.scene) {
+      // Remove transient meshes before releasing the shared resources they use.
+      this.clearProjectiles();
+      for (const particle of this.particles) {
+        this.scene.remove(particle.mesh);
+        const material = particle.mesh.material as THREE.Material;
+        if (material.transparent) material.dispose();
+      }
+      this.particles = [];
+      if (this.muzzleFlashMesh) {
+        this.scene.remove(this.muzzleFlashMesh);
+        this.muzzleFlashMesh.geometry.dispose();
+        const material = this.muzzleFlashMesh.material;
+        if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+        else material.dispose();
+      }
+      if (this.muzzleLight) this.scene.remove(this.muzzleLight);
+    }
+    this.sharedTracerGeo?.dispose();
+    this.sharedParticleGeo?.dispose();
+    this.sharedDustGeo?.dispose();
+    this.sharedProjGeo?.dispose();
+    this.sharedProjMat?.dispose();
     for (const vehicle of this.vehicles) {
       this.scene.remove(vehicle.root);
       disposeVehicleMaterials(vehicle.root);
