@@ -53,6 +53,30 @@ test('taxi fare selection safely handles invalid origins and no distant destinat
   ), null);
 });
 
+test('taxi destination selection ignores malformed destination records', () => {
+  const choice = chooseTaxiFareDestination(
+    { x: 0, z: 0 },
+    [
+      { x: Number.NaN, z: 500, label: 'Bad coordinate' },
+      { x: 500, z: Number.POSITIVE_INFINITY, label: 'Infinite coordinate' },
+      { x: 300, z: 0, label: '   ' },
+      { x: 200, z: 0, label: '  Valid depot  ' },
+    ],
+    () => 0,
+  );
+  assert.deepEqual(choice, { x: 200, z: 0, label: 'Valid depot', distance: 200 });
+});
+
+test('taxi destination selection returns null when every destination is malformed', () => {
+  assert.equal(chooseTaxiFareDestination(
+    { x: 0, z: 0 },
+    [
+      { x: Number.NaN, z: 100, label: 'Bad' },
+      { x: 100, z: 100, label: '' },
+    ],
+  ), null);
+});
+
 test('taxi rewards scale with distance and remain whole Ghana cedis', () => {
   assert.equal(getTaxiFareReward(0), 250);
   assert.equal(getTaxiFareReward(100), 365);
@@ -83,7 +107,6 @@ test('courier destinations use the same safe nearest-destination selection rules
   );
   assert.equal(choice?.label, 'Tema Harbour');
 });
-
 
 import { isActivityTimerExpired } from './sideActivities';
 
