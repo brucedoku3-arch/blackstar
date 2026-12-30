@@ -189,7 +189,9 @@ function segmentAabbEntryFraction(
   let exit = 1;
 
   const clipAxis = (origin: number, delta: number, min: number, max: number): boolean => {
-    if (Math.abs(delta) < 1e-8) return origin >= min && origin <= max;
+    // A path that only touches an obstacle boundary is safe; this matters when
+    // an officer is already travelling along a corner waypoint.
+    if (Math.abs(delta) < 1e-8) return origin > min + 1e-7 && origin < max - 1e-7;
     const first = (min - origin) / delta;
     const second = (max - origin) / delta;
     entry = Math.max(entry, Math.min(first, second));
@@ -199,7 +201,9 @@ function segmentAabbEntryFraction(
 
   if (!clipAxis(from.x, dx, minX, maxX) || !clipAxis(from.z, dz, minZ, maxZ)) return null;
   if (exit < 0 || entry > 1) return null;
-  return Math.max(0, entry);
+  const clippedEntry = Math.max(0, entry);
+  // Ignore a single-point corner touch rather than treating it as a blocked road.
+  return exit - clippedEntry <= 1e-8 ? null : clippedEntry;
 }
 
 /**
@@ -254,11 +258,16 @@ export function getPursuitAvoidanceWaypoint(
     { x: obstacle.x + halfX, z: obstacle.z + halfZ },
     { x: obstacle.x - halfX, z: obstacle.z + halfZ },
   ];
-  const startInside = Math.abs(from.x - obstacle.x) < halfX && Math.abs(from.z - obstacle.z) < halfZ;
+  const startInside =
+    Math.abs(from.x - obstacle.x) <= halfX + 1e-6 &&
+    Math.abs(from.z - obstacle.z) <= halfZ + 1e-6;
   let best: WorldPoint | null = null;
   let bestCost = Infinity;
 
   for (const candidate of candidates) {
+    // Do not ask a vehicle already at one corner to steer back to that same
+    // point; the next corner becomes the next waypoint in the turn.
+    if (Math.hypot(candidate.x - from.x, candidate.z - from.z) < 1.25) continue;
     let blockedByOther = false;
     for (let index = 0; index < obstacles.length; index += 1) {
       if (index === blockingIndex) continue;

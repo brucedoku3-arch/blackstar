@@ -144,3 +144,14 @@ test('invalid pursuit geometry never creates a non-finite waypoint', () => {
     null,
   );
 });
+
+
+test('pursuit advances from the first corner to the next instead of stalling on a waypoint', () => {
+  const building = { x: 0, z: 0, hw: 2, hd: 4 };
+  const first = getPursuitAvoidanceWaypoint({ x: -10, z: 0 }, { x: 10, z: 0 }, [building], 1.2);
+  assert.ok(first);
+  const second = getPursuitAvoidanceWaypoint(first, { x: 10, z: 0 }, [building], 1.2);
+  assert.ok(second);
+  assert.ok(Math.hypot(second.x - first.x, second.z - first.z) > 1.25);
+  assert.equal(getPursuitAvoidanceWaypoint(second, { x: 10, z: 0 }, [building], 1.2), null);
+});
