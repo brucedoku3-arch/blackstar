@@ -2849,6 +2849,26 @@ export class GameEngine {
     }
   }
 
+  /** Return to the title without discarding the current campaign save. */
+  public returnToTitle(): void {
+    if (this.phase === 'loading' || this.phase === 'title') return;
+    this.saveCampaignProfile();
+    this.phase = 'title';
+    this.mapOpen = false;
+    this.held.clear();
+    this.pointerDown = false;
+    this.fireKeyHeld = false;
+    this.aimKeyHeld = false;
+    this.lookBehindHeld = false;
+    this.weaponWheelOpen = false;
+    this.audio.setSlowMo(false);
+    this.audio.setPaused(true);
+    this.audio.setEngineLoop(false, 0);
+    this.voiceBank.stop();
+    this.exitPointerLockSafe();
+    this.emitHud();
+  }
+
   public unlockPointer(): void {
     this.exitPointerLockSafe();
   }
