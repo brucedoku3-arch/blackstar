@@ -39,7 +39,9 @@ test('vehicle cleanup disposes per-instance geometry and materials but preserves
   const sharedMesh = new THREE.Mesh(sharedGeometry, shared);
   sharedMesh.userData.sharedWorldGeometry = true;
   root.add(sharedMesh);
-  root.add(new THREE.Mesh(sharedGeometry, shared));
+  const secondSharedMesh = new THREE.Mesh(sharedGeometry, shared);
+  secondSharedMesh.userData.sharedWorldGeometry = true;
+  root.add(secondSharedMesh);
   root.add(new THREE.Mesh(localGeometry, [shared, secondary]));
   root.add(new THREE.Mesh(localGeometry, secondary));
 
