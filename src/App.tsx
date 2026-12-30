@@ -802,7 +802,7 @@ export default function App() {
     <main className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
       <p id="blackstar-keyboard-controls" className="sr-only">
-        BLACKSTAR's interactive game view. Use W, A, S and D to move or steer, the mouse to look, left mouse button or Ctrl to fire, right mouse button or Delete to aim, Space to sprint, Shift to jump, C to crouch, and Escape to pause. Contextual vehicle and activity controls appear in the HUD. The complete keyboard and mouse reference is available in Pause, Settings and Controls.
+        Keyboard and mouse controls: WASD move or steer; Space sprint; Shift jump; C crouch; left mouse or Ctrl fire; right mouse or Delete aim; F enter or exit vehicles; Tab interact; M open the map; Escape pause; F1–F4 switch crew; B special ability; Y/N respond to dialogue. Full combat, weapon, camera and activity mappings are available under Pause, Settings and Controls.
       </p>
       <div
         ref={mountRef}
