@@ -801,7 +801,17 @@ export default function App() {
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
-      <div ref={mountRef} aria-busy={hud.phase === 'loading' && !hud.webglError} className="absolute inset-0 w-full h-full" />
+      <p id="blackstar-keyboard-controls" className="sr-only">
+        BLACKSTAR's interactive game view. Use W, A, S and D to move or steer, the mouse to look, left mouse button or Ctrl to fire, right mouse button or Delete to aim, Space to sprint, Shift to jump, C to crouch, and Escape to pause. Contextual vehicle and activity controls appear in the HUD. The complete keyboard and mouse reference is available in Pause, Settings and Controls.
+      </p>
+      <div
+        ref={mountRef}
+        role="region"
+        aria-label="BLACKSTAR game view"
+        aria-describedby="blackstar-keyboard-controls"
+        aria-busy={hud.phase === 'loading' && !hud.webglError}
+        className="absolute inset-0 w-full h-full"
+      />
 
       {/* Error fallback if WebGL is unavailable */}
       {hud.webglError && (
