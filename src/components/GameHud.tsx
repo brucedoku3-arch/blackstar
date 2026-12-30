@@ -648,6 +648,7 @@ export function GameHud({
         <div
           className="blackstar-hud-prompts fixed bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[min(560px,86vw)]"
           role="region"
+          tabIndex={0}
           aria-label="Contextual game prompts"
           aria-live="polite"
           aria-atomic="false"
