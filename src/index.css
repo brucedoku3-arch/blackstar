@@ -147,7 +147,7 @@ textarea:focus-visible {
     padding: 0.55rem;
   }
 
-  .blackstar-hud-actions > button:first-of-type {
+  .blackstar-hud-actions > button[title="Open Physics Tuning & 3D Asset Slots"] {
     font-size: 0;
     gap: 0;
   }
