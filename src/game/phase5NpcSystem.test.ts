@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, NPCVoiceBank, VoiceDuckCoordinator } from './phase5NpcSystem';
+import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, getVoiceFallbackDurationMs, NPCVoiceBank, VoiceDuckCoordinator } from './phase5NpcSystem';
 import { GameAudio } from './audio';
 
 test('pedestrian crime heat scales with victim role', () => {
@@ -236,4 +236,18 @@ test('paused active browser speech is resumed before a new line is skipped', () 
   } finally {
     Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
   }
+});
+
+
+test('synthetic voice fallback duration estimates the spoken words, not escaped text', () => {
+  assert.equal(getVoiceFallbackDurationMs('hello'), 900);
+  assert.equal(getVoiceFallbackDurationMs('one two three four five six seven'), 1050);
+  assert.equal(getVoiceFallbackDurationMs('supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic supercalifragilistic'), 2100);
+  assert.equal(getVoiceFallbackDurationMs(''), 900);
+});
+
+test('synthetic voice fallback duration follows the same seven-word cap as playback', () => {
+  const seven = getVoiceFallbackDurationMs('one two three four five six seven');
+  const many = getVoiceFallbackDurationMs('one two three four five six seven eight nine ten eleven twelve');
+  assert.equal(many, seven);
 });
