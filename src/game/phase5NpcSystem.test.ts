@@ -1,15 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getNpcAssaultWantedHeat } from './phase5NpcSystem';
+import { getNpcCrimeCallout, getNpcCrimeWantedHeat } from './phase5NpcSystem';
 
-test('assaulting pedestrians generates wanted heat scaled by their role', () => {
-  assert.equal(getNpcAssaultWantedHeat('civilian'), 0.85);
-  assert.equal(getNpcAssaultWantedHeat('vendor'), 0.85);
-  assert.equal(getNpcAssaultWantedHeat('gang'), 0.45);
-  assert.equal(getNpcAssaultWantedHeat('cop'), 1.6);
+test('pedestrian crime heat scales with victim role', () => {
+  assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
+  assert.equal(getNpcCrimeWantedHeat('vendor', 'gunfire'), 0.85);
+  assert.equal(getNpcCrimeWantedHeat('gang', 'gunfire'), 0.45);
+  assert.equal(getNpcCrimeWantedHeat('cop', 'gunfire'), 1.6);
 });
 
-test('police assault produces more heat than other pedestrian assaults', () => {
-  assert.ok(getNpcAssaultWantedHeat('cop') > getNpcAssaultWantedHeat('civilian'));
-  assert.ok(getNpcAssaultWantedHeat('civilian') > getNpcAssaultWantedHeat('gang'));
+test('vehicle and melee crimes have distinct escalation weights', () => {
+  assert.equal(getNpcCrimeWantedHeat('civilian', 'melee'), 0.595);
+  assert.equal(getNpcCrimeWantedHeat('civilian', 'vehicle'), 1.02);
+  assert.ok(getNpcCrimeWantedHeat('cop', 'vehicle') > getNpcCrimeWantedHeat('civilian', 'vehicle'));
+});
+
+test('police scanner reports the correct pedestrian crime category', () => {
+  assert.equal(getNpcCrimeCallout('gunfire'), 'shots');
+  assert.equal(getNpcCrimeCallout('melee'), 'assault');
+  assert.equal(getNpcCrimeCallout('vehicle'), 'hit_and_run');
 });
