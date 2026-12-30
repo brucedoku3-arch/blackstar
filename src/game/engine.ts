@@ -46,6 +46,7 @@ import {
   getNpcCrimeWantedHeat,
   getVehiclePedestrianImpactDamage,
   getPoliceContactDamage,
+  canResolveNpcDialogue,
   NPCVoiceBank,
   PoliceScannerStitcher,
   WANTED_TIERS,
@@ -486,6 +487,7 @@ export class GameEngine {
   private npcMapByCollider = new Map<number, PedestrianAgent>();
   private nearestNpc: PedestrianAgent | null = null;
   private activeNpcTree: DialogueChoiceTree | null = null;
+  private activeNpcId: number | null = null;
   private activeNpcReplyText: string | null = null;
   private activeNpcReplyTimer = 0;
   private npcAwaitingChoice = false;
@@ -4507,6 +4509,7 @@ export class GameEngine {
     const npc = this.nearestNpc;
     const tree = DIALOGUE_TREES[npc.dialogueId] ?? DIALOGUE_TREES.makola_vendor;
     this.activeNpcTree = tree;
+    this.activeNpcId = npc.id;
     this.activeNpcReplyText = tree.prompt;
     this.npcAwaitingChoice = true;
     this.activeNpcReplyTimer = 14.0;
@@ -4518,8 +4521,24 @@ export class GameEngine {
 
   public respondToNpcDialogue(positive: boolean): void {
     if (!this.activeNpcTree || !this.npcAwaitingChoice) return;
+    const npc = this.npcs.find((candidate) => candidate.id === this.activeNpcId);
+    const player = this.playerBody?.translation();
+    const distance = npc && player
+      ? Math.hypot(npc.root.position.x - player.x, npc.root.position.z - player.z)
+      : Number.POSITIVE_INFINITY;
+    if (!npc || !canResolveNpcDialogue(npc.state, distance)) {
+      this.activeNpcTree = null;
+      this.activeNpcId = null;
+      this.activeNpcReplyText = null;
+      this.activeNpcReplyTimer = 0;
+      this.npcAwaitingChoice = false;
+      this.setStatusNote('Conversation interrupted · Stay close to the speaker', 2.2);
+      this.emitHud();
+      return;
+    }
     const tree = this.activeNpcTree;
     this.npcAwaitingChoice = false;
+    this.activeNpcId = null;
     this.activeNpcReplyText = positive ? tree.positiveReply : tree.negativeReply;
     this.activeNpcReplyTimer = 4.2;
 
@@ -4562,8 +4581,23 @@ export class GameEngine {
       this.activeNpcReplyTimer -= dt;
       if (this.activeNpcReplyTimer <= 0) {
         this.activeNpcTree = null;
+        this.activeNpcId = null;
         this.activeNpcReplyText = null;
         this.npcAwaitingChoice = false;
+      }
+    }
+    if (this.npcAwaitingChoice && this.activeNpcId !== null) {
+      const speaker = this.npcs.find((candidate) => candidate.id === this.activeNpcId);
+      const distance = speaker
+        ? Math.hypot(speaker.root.position.x - pPos.x, speaker.root.position.z - pPos.z)
+        : Number.POSITIVE_INFINITY;
+      if (!speaker || !canResolveNpcDialogue(speaker.state, distance)) {
+        this.activeNpcTree = null;
+        this.activeNpcId = null;
+        this.activeNpcReplyText = null;
+        this.activeNpcReplyTimer = 0;
+        this.npcAwaitingChoice = false;
+        this.setStatusNote('Conversation interrupted', 1.8);
       }
     }
 
