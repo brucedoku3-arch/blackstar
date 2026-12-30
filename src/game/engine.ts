@@ -18,7 +18,7 @@ import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, ge
 import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
-import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
+import { findNearestBusiness, getBusinessPayout, getBusinessUpgradeCost, getDailyBusinessIncome, sanitizeBusinessWorldHours, GHANA_BUSINESSES, MAX_BUSINESS_LEVEL, sanitizeBusinessLevels, sanitizeOwnedBusinesses } from './properties';
 import {
   ATLANTIC_WATER,
   SURFACE_DEFS,
@@ -2172,7 +2172,7 @@ export class GameEngine {
 
   private updateBusinessIncome(dt: number): void {
     if (this.phase !== 'playing' || !Number.isFinite(dt) || dt <= 0) return;
-    this.businessWorldHours += dt / 45;
+    this.businessWorldHours = sanitizeBusinessWorldHours(this.businessWorldHours + dt / 45);
     if (this.ownedBusinesses.size === 0) return;
     const payout = getBusinessPayout(this.businessWorldHours, this.businessPaidThroughDay, getDailyBusinessIncome(this.ownedBusinesses, this.businessLevels));
     if (payout.daysDue <= 0 || payout.amount <= 0) return;
@@ -2368,7 +2368,7 @@ export class GameEngine {
     const restDistance = Math.hypot(p.x - this.safehouseRestPos.x, p.z - this.safehouseRestPos.z);
     if (restDistance <= 2.0) {
       const hoursSlept = getHoursUntilMorning(this.clockHours);
-      this.businessWorldHours += hoursSlept;
+      this.businessWorldHours = sanitizeBusinessWorldHours(this.businessWorldHours + hoursSlept);
       this.clockHours = 7;
       this.timeOfDay = getAmbientTimeBand(this.clockHours);
       this.blackoutBlend = 0;
@@ -2529,7 +2529,7 @@ export class GameEngine {
         if (Array.isArray(saved.weaponSkillXp)) savedWeaponSkillXp = saved.weaponSkillXp;
         savedBusinesses = sanitizeOwnedBusinesses(saved.businesses);
         savedBusinessLevels = sanitizeBusinessLevels(saved.businessLevels, savedBusinesses);
-        if (Number.isFinite(saved.businessWorldHours)) savedBusinessWorldHours = Math.max(0, saved.businessWorldHours!);
+        savedBusinessWorldHours = sanitizeBusinessWorldHours(saved.businessWorldHours);
         if (Number.isFinite(saved.businessPaidThroughDay)) savedBusinessPaidThroughDay = Math.max(0, Math.floor(saved.businessPaidThroughDay!));
         savedStreetRaceRecords = sanitizeStreetRaceRecords(saved.streetRaceRecords);
         savedGarageTuning = sanitizeGarageTuning(saved.vehicleGarageTuning);
