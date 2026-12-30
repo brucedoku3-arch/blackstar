@@ -2893,6 +2893,7 @@ export class GameEngine {
     this.audio.setPaused(true);
     this.audio.setEngineLoop(false, 0);
     this.voiceBank.stop();
+    this.audio.stopVoiceAudio();
     this.exitPointerLockSafe();
     this.emitHud();
   }
@@ -7595,6 +7596,7 @@ export class GameEngine {
     // by cloned world objects. The renderer is shutting down, so release them now.
     this.worldAssets?.dispose();
     this.voiceBank.stop();
+    this.audio.stopVoiceAudio();
     for (const material of this.sparkMaterials.values()) material.dispose();
     this.sparkMaterials.clear();
     this.textures?.dispose();
