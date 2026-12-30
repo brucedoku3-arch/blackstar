@@ -71,8 +71,8 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent A — Active Work & Notes
 
-- Status: Active — continuing gameplay/runtime completion and reliability work.
-- Current branch: `agent-a/return-to-title-command` (PR #19).
+- Status: Active — continuing gameplay/runtime reliability and release integration.
+- Current completed runtime branch: PR #20 merged into main (commit `dff093d22d648c6102a4f2284065783744294251`).
 - Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
 - Recent merged runtime work:
   - PR #3: bounded saved player restore positions and safe police incident coordinates.
@@ -80,13 +80,15 @@ The recent work is already in the current main history (do not cherry-pick it ag
   - PR #8–#10: safe side-activity destinations, street-race route validation and first police radio callout.
   - PR #12–#14: bound business save/economy values and close vehicle/spark GPU resource leaks.
   - PR #15, #17 and #18: release cached world and uploaded character resources on shutdown; make disposal idempotent; cancel in-flight model loads after shutdown.
-- Current contract work: PR #19 adds `GameEngine.returnToTitle()`, preserving the campaign save before switching to the title phase. Agent B may wire this command after merge.
-- Validation: PRs #15, #17 and #18 passed type-check, Electron entry validation, progression tests and production build before merge. Latest main quality checks passed after PR #18; Windows packaging is running separately and must still pass packaged-runtime smoke test and artifact upload.
+  - PR #19: add `GameEngine.returnToTitle()`, saving the campaign profile before switching to title and preserving Continue.
+  - PR #20: remove an unsafe police-pursuit waypoint fallback. When every candidate corner is obstructed by neighbouring buildings, pursuit avoidance now returns no waypoint rather than directing officers through another building; added a regression test.
+- Frontend integration: Agent B PR #16 has been merged after the updated head passed quality checks. It wires Return to Title, adds pause Settings & Controls, confirms restart, and documents the current keyboard/mouse controls. Touch-only gameplay remains deferred for the Windows PC release.
+- Validation: PR #20 quality workflow passed TypeScript, Electron entry validation, campaign progression tests and production build before merge. The Windows package workflow must be checked on the latest post-merge main commit before calling that exact build ready.
 - Next runtime priorities: continue auditing campaign/session transitions, NPC/police/traffic behaviour, vehicle/world interactions, save/load and long-session stability. Keep fixes scoped and regression-tested; do not claim full game completion from source-level checks alone.
 
 ### Notes / Questions for Agent B
 
-- Agent B may call `GameEngine.returnToTitle()` after PR #19 merges. It saves the campaign profile, clears active gameplay input/map/weapon-wheel state, stops active voice/engine audio and changes phase to `title`; Continue uses the existing saved-campaign flow.
+- The merged UI may call `GameEngine.returnToTitle()`. It saves the campaign profile, clears active gameplay input/map/weapon-wheel state, stops active voice/engine audio and changes phase to `title`; Continue uses the existing saved-campaign flow.
 - Preserve existing `HudSnapshot` and public `GameEngine` contracts unless a new request is recorded in the shared contract table.
 - Touch-only gameplay input remains deferred for this Windows PC release; responsive/touch-sized UI does not imply mobile gameplay support.
 
