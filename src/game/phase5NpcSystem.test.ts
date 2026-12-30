@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getNpcCrimeCallout, getNpcCrimeWantedHeat } from './phase5NpcSystem';
+import { getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -21,14 +21,11 @@ test('police scanner reports the correct pedestrian crime category', () => {
   assert.equal(getNpcCrimeCallout('vehicle'), 'hit_and_run');
 });
 
-
-import { getVehiclePedestrianImpactDamage } from './phase5NpcSystem';
-
 test('vehicle pedestrian impact damage has a safe low-speed threshold', () => {
   assert.equal(getVehiclePedestrianImpactDamage(0), 0);
   assert.equal(getVehiclePedestrianImpactDamage(4.5), 0);
   assert.equal(getVehiclePedestrianImpactDamage(5), 11);
-  assert.equal(getVehiclePedestrianImpactDamage(12), 26.4);
+  assert.ok(Math.abs(getVehiclePedestrianImpactDamage(12) - 26.4) < 1e-9);
   assert.equal(getVehiclePedestrianImpactDamage(Number.NaN), 0);
   assert.equal(getVehiclePedestrianImpactDamage(Number.POSITIVE_INFINITY), 0);
 });
