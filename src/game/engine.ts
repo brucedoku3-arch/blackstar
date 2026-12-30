@@ -5530,7 +5530,8 @@ export class GameEngine {
         const pSide = Math.abs(pdx * fwdZ - pdz * fwdX);
         if (pAhead > 1.5 && pAhead < 12 && pSide < 2.2) {
           leadGap = Math.max(0, pAhead - 1.5);
-          leadSpeed = 0;
+          const playerVelocity = this.activeVehicle?.vel ?? this.playerVel;
+          leadSpeed = Math.max(0, playerVelocity.x * fwdX + playerVelocity.z * fwdZ);
           if (pAhead < 7.8 && Math.random() < dt * 0.35) this.audio.playHorn();
         }
         for (const other of this.vehicles) {
