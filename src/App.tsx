@@ -385,6 +385,7 @@ export default function App() {
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [pausedByFocusLoss, setPausedByFocusLoss] = useState(false);
   const campaignDialogRef = useRef<HTMLDivElement | null>(null);
   const endOfRunDialogRef = useRef<HTMLDivElement | null>(null);
   const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
@@ -411,6 +412,19 @@ export default function App() {
       return false;
     }
   });
+
+  useEffect(() => {
+    const handleWindowBlur = () => {
+      if (hud.phase === 'playing') setPausedByFocusLoss(true);
+    };
+
+    window.addEventListener('blur', handleWindowBlur);
+    return () => window.removeEventListener('blur', handleWindowBlur);
+  }, [hud.phase]);
+
+  useEffect(() => {
+    if (hud.phase !== 'paused') setPausedByFocusLoss(false);
+  }, [hud.phase]);
 
   useEffect(() => {
     if (hud.phase !== 'paused' || hud.mapOpen) return;
@@ -1125,10 +1139,18 @@ export default function App() {
             role={confirmRestart ? 'alertdialog' : 'dialog'}
             aria-modal="true"
             aria-labelledby="blackstar-pause-title"
-            aria-describedby={confirmRestart ? 'blackstar-restart-description' : undefined}
+            aria-describedby={confirmRestart ? 'blackstar-restart-description' : pausedByFocusLoss ? 'blackstar-focus-loss-description' : undefined}
             tabIndex={-1}
             className="blackstar-pause-panel w-full max-w-lg max-h-full overflow-y-auto bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-5 sm:p-6 flex flex-col gap-5"
           >
+            {pausedByFocusLoss && (
+              <p
+                id="blackstar-focus-loss-description"
+                className="border-l-2 border-[#f6bd45] bg-[rgba(245,158,11,0.08)] px-3 py-2 text-xs leading-relaxed text-[#f3f0e8]"
+              >
+                The game paused because its window lost focus. Select Resume when you're ready.
+              </p>
+            )}
             {confirmRestart ? (
               <>
                 <div className="flex flex-col gap-2">
