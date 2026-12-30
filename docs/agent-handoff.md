@@ -72,7 +72,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 ## Agent A — Active Work & Notes
 
 - Status: Active — continuing gameplay/runtime correctness, long-session stability and release integration.
-- Latest reviewed base: `36840fbac60f35b90b944694513e2102e6278d7d` (main at start of this handoff refresh).
+- Latest reviewed base: `0a74995184b819d72ee4ff2367e764bf3bbe81b3` (main at start of this handoff refresh).
 - Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
 - Earlier merged runtime work remains in main: PRs #3, #6, #8–#10, #12–#15, #17–#22. This includes save/restore validation, interrupted-dialogue protection, side-activity input validation, business/economy bounds, resource lifecycle fixes, save-preserving Return to Title and police pursuit obstruction handling.
 - Recent merged runtime fixes:
@@ -97,6 +97,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
   - PR #78 (merged as `deb481b85608f1364bcd622c566bfcf34885ea92`): tracks the delayed 820 ms explosion radio un-duck timer, cancels it on pause/disposal, and prevents a stale callback from restoring radio volume while paused. Added timer-cancellation regression coverage. Quality workflow #52746798854 passed on the exact PR head.
   - PR #80 (merged as `aef2d7b669a571b681f1ba6b5c46047b70d6f02f`): generation-guards explosion duck callbacks so a callback already queued before pause cannot un-duck a newer explosion after resume or clear its timer. Added a pause/resume/new-explosion stale-callback regression test. Quality workflow #52747056046 passed on the exact PR head.
   - PR #82 (merged as `0dbd3c5c2d724d8d6518156744cdf6926d539a8b`): composes pause, voice and explosion radio ducking as independent active reasons. Radio volume returns to normal only after all active reasons end, preventing overlapping speech/explosions from prematurely restoring the radio mix. Added regression tests for both overlap orders. Quality workflow #52747351619 passed on the exact final PR head.
+  - PR #90 (merged as `c3aa7a3bd4fa9046c1a8f265ff124864031cf988`): gives the focusable Three.js renderer canvas the accessible name `BLACKSTAR game canvas` while preserving its existing `tabIndex=0`. The outer app mount region and concise keyboard-control description remain Agent B-owned; no `role=application` was introduced. Quality workflow #52748948708 passed on the exact PR head.
 - Validation: PR #24 quality run #52730323294, PR #25 #52730565381, PR #27 #52730635138, PR #28 #52730875368, PR #29 #52731116041 and PR #30 #52731277229 all passed TypeScript, Electron entry validation, campaign progression tests and production build before merge. PR #34 quality run #52732155885, PR #35 #52732385663 and PR #36 #52732595273 also passed.
 - No shared runtime/UI contract changes were required for PRs #24–#30 or #34–#36. Agent B continues to own all UI files; preserve the existing HudSnapshot and GameEngine public command contracts unless a change is agreed in the shared contract table.
 - Next runtime priorities: continue the gameplay audit across mission transitions, police/NPC/traffic behaviour, vehicle and world interactions, save/load integrity and long-session stability. Prioritise concrete reproducible gameplay issues over cosmetic refactors. Keep each fix scoped and regression-tested.
