@@ -391,7 +391,7 @@ export default function App() {
   const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const startStoryButtonRef = useRef<HTMLButtonElement | null>(null);
-  const continueSavedButtonRef = useRef<HTMLButtonElement | null>(null);
+  const savedCampaignButtonRef = useRef<HTMLButtonElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -466,7 +466,7 @@ export default function App() {
 
   useEffect(() => {
     if (hud.phase !== 'title' || !titleSaveStateReady) return;
-    (hasSavedCampaign ? continueSavedButtonRef.current : startStoryButtonRef.current)?.focus();
+    (hasSavedCampaign ? savedCampaignButtonRef.current : startStoryButtonRef.current)?.focus();
   }, [hud.phase, titleSaveStateReady, hasSavedCampaign]);
 
   useEffect(() => {
@@ -949,6 +949,7 @@ export default function App() {
                 ref={startStoryButtonRef}
                 type="button"
                 onClick={() => engineRef.current?.startGame()}
+                aria-describedby={titleSaveStateReady ? "blackstar-title-save-status" : undefined}
                 className="flex items-center gap-2 px-8 py-3.5 bg-[#f59e0b] text-[#0e141b] font-display text-xl font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
@@ -964,11 +965,12 @@ export default function App() {
               >
                 Story & Chapters
               </button>
-              {hasSavedCampaign && (
+              {titleSaveStateReady && hasSavedCampaign && (
                 <button
-                  ref={continueSavedButtonRef}
+                  ref={savedCampaignButtonRef}
                   type="button"
                   onClick={() => hasCompletedCampaign ? engineRef.current?.startGame() : engineRef.current?.continueSavedCampaign()}
+                  aria-describedby="blackstar-title-save-status"
                   className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f6bd45] text-sm font-semibold border border-[rgba(245,158,11,0.48)] hover:border-[#fbbf24] transition-colors cursor-pointer"
                 >
                   {hasCompletedCampaign ? 'Replay Full Campaign' : 'Continue Saved Story'}
@@ -984,6 +986,19 @@ export default function App() {
                 3D Assets
               </button>
             </div>
+
+            {titleSaveStateReady && (
+              <p
+                id="blackstar-title-save-status"
+                className="max-w-lg text-xs text-[rgba(243,240,232,0.76)] tracking-wide"
+              >
+                {hasCompletedCampaign
+                  ? 'Campaign completed. Replay Full Campaign is available.'
+                  : hasSavedCampaign
+                    ? 'Saved story available. Continue Saved Story resumes your progress.'
+                    : 'No saved story to continue yet. Start Story to begin.'}
+              </p>
+            )}
 
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
               Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · F Vehicle · T Taxi Fare · O Cargo Delivery · M Map · U Fighting Style · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
