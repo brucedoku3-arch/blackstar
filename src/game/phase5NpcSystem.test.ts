@@ -305,7 +305,7 @@ test('explosion radio duck timer cannot undo the paused audio mix', () => {
     filterNode: BiquadFilterNode | null;
     sfxBus: GainNode | null;
     noiseBuffer: AudioBuffer | null;
-    radio: { setDucked: (ctx: AudioContext | null, ducked: boolean) => void };
+    radio: { setDucked: (ctx: AudioContext | null, ducked: boolean) => void; setMuffled: (ctx: AudioContext | null, muffled: boolean) => void };
   };
   internals.ctx = fakeContext as unknown as AudioContext;
   internals.filterNode = makeNode() as unknown as BiquadFilterNode;
@@ -313,6 +313,7 @@ test('explosion radio duck timer cannot undo the paused audio mix', () => {
   internals.noiseBuffer = {} as AudioBuffer;
   internals.radio = {
     setDucked: (_ctx, ducked) => duckChanges.push(ducked),
+    setMuffled: () => undefined,
   };
 
   try {
