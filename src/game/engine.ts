@@ -5616,7 +5616,7 @@ export class GameEngine {
 
     // Vehicle-vs-vehicle bounce & collision damage
     for (const other of this.vehicles) {
-      if (!shouldResolveVehicleCollisionPair(v.id, other.id, isPlayerVehicle, other === this.activeVehicle) || other.destroyed) continue;
+      if (!shouldResolveVehicleCollisionPair(v.id, other.id, isPlayerVehicle, other === this.activeVehicle, !other.isTraffic && other.vel.lengthSq() <= 0.02) || other.destroyed) continue;
       if (Math.abs(other.pos.y - v.pos.y) > 2.2) continue;
       const dx = v.pos.x - other.pos.x;
       const dz = v.pos.z - other.pos.z;
