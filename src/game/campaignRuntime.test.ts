@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tickCampaignRouteTimer } from './campaignRuntime';
+import { cancelActivitiesForCampaignAdvance, tickCampaignRouteTimer } from './campaignRuntime';
 
 test('campaign route timer remains dormant until the player enters a vehicle', () => {
   assert.deepEqual(tickCampaignRouteTimer(95, 4, false, false), {
@@ -27,5 +27,23 @@ test('campaign route timer clamps malformed durations and ignores invalid frame 
   });
   assert.deepEqual(tickCampaignRouteTimer(8, Number.NaN, false, true), {
     remainingSeconds: 8, started: false, expired: false,
+  });
+});
+
+
+test('advancing the campaign cancels optional activities while preserving unrelated state', () => {
+  const state = {
+    taxiJobActive: true,
+    courierJobActive: true,
+    streetRaceActive: true,
+    territoryWarActive: true,
+    campaignMissionIndex: 4,
+  };
+  assert.deepEqual(cancelActivitiesForCampaignAdvance(state), {
+    taxiJobActive: false,
+    courierJobActive: false,
+    streetRaceActive: false,
+    territoryWarActive: false,
+    campaignMissionIndex: 4,
   });
 });
