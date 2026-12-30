@@ -57,3 +57,9 @@ export function cancelActivitiesForCampaignAdvance(
 export function shouldPersistCampaignProfile(phase: string, missionStage: string): boolean {
   return phase !== 'loading' && phase !== 'title' && missionStage !== 'endless';
 }
+
+
+/** Active gameplay should pause when the desktop window loses focus. */
+export function shouldPauseGameOnFocusLoss(phase: string): boolean {
+  return phase === 'playing';
+}
