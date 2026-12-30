@@ -391,6 +391,7 @@ export default function App() {
   const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const startStoryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const continueSavedButtonRef = useRef<HTMLButtonElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -413,6 +414,7 @@ export default function App() {
       return false;
     }
   });
+  const [titleSaveStateReady, setTitleSaveStateReady] = useState(false);
 
   useEffect(() => {
     const handleWindowBlur = () => {
@@ -428,9 +430,44 @@ export default function App() {
   }, [hud.phase]);
 
   useEffect(() => {
-    if (hud.phase !== 'title') return;
-    startStoryButtonRef.current?.focus();
+    if (hud.phase !== 'title') {
+      setTitleSaveStateReady(false);
+      return;
+    }
+
+    try {
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      if (!raw) {
+        setHasSavedCampaign(false);
+        setHasCompletedCampaign(false);
+      } else {
+        const saved = JSON.parse(raw) as {
+          unlockedMission?: number;
+          completed?: boolean;
+          heroId?: string;
+          cash?: number;
+          respect?: number;
+        };
+        const completed = Boolean(saved.completed);
+        setHasCompletedCampaign(completed);
+        setHasSavedCampaign(completed ||
+          Number(saved.unlockedMission ?? 1) > 1 ||
+          Boolean(saved.heroId) ||
+          Number(saved.cash ?? 2500) !== 2500 ||
+          Number(saved.respect ?? 0) > 0);
+      }
+    } catch {
+      setHasSavedCampaign(false);
+      setHasCompletedCampaign(false);
+    }
+
+    setTitleSaveStateReady(true);
   }, [hud.phase]);
+
+  useEffect(() => {
+    if (hud.phase !== 'title' || !titleSaveStateReady) return;
+    (hasSavedCampaign ? continueSavedButtonRef.current : startStoryButtonRef.current)?.focus();
+  }, [hud.phase, titleSaveStateReady, hasSavedCampaign]);
 
   useEffect(() => {
     if (hud.phase !== 'paused' || hud.mapOpen) return;
@@ -886,7 +923,7 @@ export default function App() {
                   BLACK STAR
                 </text>
               </svg>
-              <h1 className="sr-only">BLACK STAR: THE LONG WAY HOME</h1>
+              <h1 className="sr-only">BLACKSTAR: THE LONG WAY HOME</h1>
               <div aria-hidden="true" className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
                 THE LONG WAY HOME
               </div>
@@ -929,6 +966,7 @@ export default function App() {
               </button>
               {hasSavedCampaign && (
                 <button
+                  ref={continueSavedButtonRef}
                   type="button"
                   onClick={() => hasCompletedCampaign ? engineRef.current?.startGame() : engineRef.current?.continueSavedCampaign()}
                   className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f6bd45] text-sm font-semibold border border-[rgba(245,158,11,0.48)] hover:border-[#fbbf24] transition-colors cursor-pointer"
