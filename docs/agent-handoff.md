@@ -108,3 +108,4 @@ The recent work is already in the current main history (do not cherry-pick it ag
 |---|---|---|---|---|
 | 2026-12-30 | — | Baseline | No inter-agent HTTP API or database schema exists. UI consumes HudSnapshot and existing GameEngine commands described above. | Preserve these client-side contracts; request changes here before implementation. |
 | 2026-12-30 | — | Environment | .env.example documents GEMINI_API_KEY and APP_URL. | No change; coordinate before modifying. |
+| 2026-12-30 | Agent A | GameEngine command | Added `GameEngine.returnToTitle()`: saves the current campaign profile, clears active input/map/weapon-wheel state, stops active voice/engine audio, and transitions to the `title` phase without deleting the saved campaign. | Agent B may wire a real Return to Title action to this command; Continue should use the existing saved-campaign flow. |
