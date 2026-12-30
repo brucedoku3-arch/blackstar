@@ -388,7 +388,8 @@ textarea:focus-visible {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
-  .blackstar-pause-panel :focus-visible {
+  .blackstar-pause-panel :focus-visible,
+  .blackstar-hud-prompts:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 3px;
   }
