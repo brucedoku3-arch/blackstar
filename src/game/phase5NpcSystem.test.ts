@@ -351,3 +351,93 @@ test('explosion radio duck timer cannot undo the paused audio mix', () => {
     });
   }
 });
+
+
+test('radio remains ducked until both voice and explosion duck reasons end', () => {
+  const originalWindow = globalThis.window;
+  const pendingTimers = new Map<number, () => void>();
+  let nextTimerId = 1;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      setTimeout: (callback: () => void) => {
+        const id = nextTimerId++;
+        pendingTimers.set(id, callback);
+        return id;
+      },
+      clearTimeout: (id: number) => { pendingTimers.delete(id); },
+    },
+  });
+
+  const makeParam = () => ({
+    value: 0,
+    setValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+    cancelScheduledValues: () => undefined,
+  });
+  const makeNode = () => ({
+    connect: () => undefined,
+    start: () => undefined,
+    stop: () => undefined,
+    gain: makeParam(),
+    frequency: makeParam(),
+    type: 'sine',
+    buffer: null as AudioBuffer | null,
+  });
+  const fakeContext = {
+    currentTime: 1,
+    state: 'running',
+    createOscillator: makeNode,
+    createGain: makeNode,
+    createBufferSource: makeNode,
+    createBiquadFilter: makeNode,
+  };
+  const duckChanges: boolean[] = [];
+  const audio = new GameAudio();
+  const internals = audio as unknown as {
+    ctx: AudioContext | null;
+    filterNode: BiquadFilterNode | null;
+    sfxBus: GainNode | null;
+    noiseBuffer: AudioBuffer | null;
+    radio: {
+      setDucked: (ctx: AudioContext | null, ducked: boolean) => void;
+      setMuffled: (ctx: AudioContext | null, muffled: boolean) => void;
+    };
+  };
+  internals.ctx = fakeContext as unknown as AudioContext;
+  internals.filterNode = makeNode() as unknown as BiquadFilterNode;
+  internals.sfxBus = makeNode() as unknown as GainNode;
+  internals.noiseBuffer = {} as AudioBuffer;
+  internals.radio = {
+    setDucked: (_ctx, ducked) => duckChanges.push(ducked),
+    setMuffled: () => undefined,
+  };
+
+  try {
+    // Voice starts first; an explosion ending must not restore normal radio gain.
+    audio.setVoiceDucking(true);
+    audio.playExplosion(10);
+    const [firstTimerId, firstTimer] = [...pendingTimers.entries()][0];
+    assert.deepEqual(duckChanges, [true, true]);
+    pendingTimers.delete(firstTimerId);
+    firstTimer();
+    assert.deepEqual(duckChanges, [true, true, true]);
+    audio.setVoiceDucking(false);
+    assert.deepEqual(duckChanges, [true, true, true, false]);
+
+    // Explosion starts first; ending voice must not clear the explosion duck.
+    audio.playExplosion(10);
+    audio.setVoiceDucking(true);
+    audio.setVoiceDucking(false);
+    assert.deepEqual(duckChanges.slice(-3), [true, true, true]);
+    const lastTimer = [...pendingTimers.values()][0];
+    lastTimer();
+    assert.equal(duckChanges.at(-1), false);
+  } finally {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: originalWindow,
+    });
+  }
+});

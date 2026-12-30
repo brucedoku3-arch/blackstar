@@ -110,6 +110,7 @@ The recent work is already in the current main history (do not cherry-pick it ag
 - Pause audio lifecycle: `pauseGame()` now cancels active/queued NPC and police speech plus synthetic voice cadence/scanner static before applying the pause mix. This prevents SpeechSynthesis and fallback audio—which are not controlled by the ambience pause mix—from continuing after Escape or window focus loss.
 - Explosion mixer lifecycle: tracked the delayed 820 ms radio un-duck timer so pausing clears it, and the callback rechecks pause state before restoring radio volume. This prevents a recent explosion's delayed callback from undoing the paused audio mix. Added a regression test for timer cancellation and stale callback safety.
 - Explosion-duck race follow-up: added a generation token so a timer callback queued before pause cannot un-duck a newer explosion after the player resumes. The regression test now simulates pause/resume, a second explosion, then invokes the stale first callback and verifies the second duck remains active.
+- Radio duck arbitration: consolidated pause, speech and explosion ducking into independent active reasons. The radio now returns to normal gain only after every active duck reason ends; a short explosion timer can no longer override longer NPC/police speech, and a voice ending cannot prematurely un-duck a still-active explosion. Added regression coverage for both overlap orders.
 ## Agent B — Active Work & Notes
 
 - Status: Active — ongoing ownership of the complete frontend/player-facing scope.
