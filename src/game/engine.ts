@@ -95,6 +95,7 @@ import {
 } from './types';
 import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
+import { tickCampaignRouteTimer } from './campaignRuntime';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -296,6 +297,7 @@ export class GameEngine {
   private campaignMissionIndex = 0;
   private campaignCheckpointIndex = 0;
   private campaignTimerRemaining: number | null = null;
+  private campaignTimerStarted = false;
   private taxiJobActive = false;
   private taxiJobTarget = new THREE.Vector3();
   private taxiJobTimer = 0;
@@ -1786,9 +1788,16 @@ export class GameEngine {
     if (!mission) return;
 
     if (checkpointRun) {
-      if (this.campaignTimerRemaining !== null && this.activeVehicle) {
-        this.campaignTimerRemaining = Math.max(0, this.campaignTimerRemaining - dt);
-        if (this.campaignTimerRemaining <= 0) {
+      if (this.campaignTimerRemaining !== null) {
+        const timer = tickCampaignRouteTimer(
+          this.campaignTimerRemaining,
+          dt,
+          this.campaignTimerStarted,
+          Boolean(this.activeVehicle),
+        );
+        this.campaignTimerRemaining = timer.remainingSeconds;
+        this.campaignTimerStarted = timer.started;
+        if (timer.expired) {
           this.campaignCheckpointIndex = 0;
           this.campaignTimerRemaining = mission.timeLimitSeconds ?? null;
           const firstCheckpoint = mission.route?.[0];
@@ -1874,6 +1883,7 @@ export class GameEngine {
     this.blackoutBlend = mission.timeOfDay === 'dumsor' ? 1 : 0;
     this.campaignCheckpointIndex = 0;
     this.campaignTimerRemaining = mission.missionType === 'checkpoint_run' ? mission.timeLimitSeconds ?? null : null;
+    this.campaignTimerStarted = false;
     this.waveBanner = 'MISSION ' + String(mission.number).padStart(2, '0') + ' · ' + mission.title.toUpperCase();
     this.waveBannerTimer = 3.5;
 
@@ -2483,6 +2493,7 @@ export class GameEngine {
 
     this.campaignMissionIndex = nextIndex;
     this.campaignCheckpointIndex = 0;
+    this.campaignTimerStarted = false;
     this.missionStage = 'campaign_travel';
     this.weaponsDrawn = false;
     this.storyPrompt = null;
@@ -2854,6 +2865,7 @@ export class GameEngine {
     this.campaignMissionIndex = 0;
     this.campaignCheckpointIndex = 0;
     this.campaignTimerRemaining = null;
+    this.campaignTimerStarted = false;
     this.taxiJobActive = false;
     this.streetRaceActive = false;
     this.streetRaceRoute = null;
@@ -3812,6 +3824,7 @@ export class GameEngine {
     }
     this.missionStage = 'mission_complete';
     this.campaignTimerRemaining = null;
+    this.campaignTimerStarted = false;
     this.campaignFinished = this.campaignMissionIndex === CAMPAIGN_MISSIONS.length - 1;
     this.flashDriveActive = false;
     this.storyPrompt = null;
