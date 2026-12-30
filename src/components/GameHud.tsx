@@ -229,6 +229,10 @@ export function GameHud({
   const hpPct = Math.max(0, Math.min(100, (hud.health / hud.maxHealth) * 100));
   const stamPct = Math.max(0, Math.min(100, hud.stamina));
   const spread = 6 + hud.crosshairSpread;
+  const weaponWheelRef = useRef<HTMLDivElement | null>(null);
+  const weaponWheelTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const weaponWheelReturnFocusRef = useRef<HTMLElement | null>(null);
+  const wasWeaponWheelOpenRef = useRef(false);
   const hasCampaignWaypoint =
     (hud.taxiJobActive || hud.courierJobActive || hud.streetRaceActive ||
       hud.missionStage === 'campaign_travel' ||
@@ -239,6 +243,31 @@ export function GameHud({
   const waypointDx = hasCampaignWaypoint ? hud.campaignTargetX! - hud.playerX : 0;
   const waypointDz = hasCampaignWaypoint ? hud.campaignTargetZ! - hud.playerZ : 0;
   const waypointDistance = Math.round(Math.hypot(waypointDx, waypointDz));
+  useEffect(() => {
+    if (hud.weaponWheelOpen) {
+      if (!wasWeaponWheelOpenRef.current) {
+        const activeElement = document.activeElement;
+        weaponWheelReturnFocusRef.current =
+          activeElement instanceof HTMLElement && activeElement !== document.body ? activeElement : null;
+        weaponWheelRef.current
+          ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+          ?.focus();
+        wasWeaponWheelOpenRef.current = true;
+      }
+      return;
+    }
+
+    if (wasWeaponWheelOpenRef.current) {
+      if (weaponWheelReturnFocusRef.current?.isConnected) {
+        weaponWheelReturnFocusRef.current.focus();
+      } else {
+        weaponWheelTriggerRef.current?.focus();
+      }
+      weaponWheelReturnFocusRef.current = null;
+      wasWeaponWheelOpenRef.current = false;
+    }
+  }, [hud.weaponWheelOpen]);
+
   const waypointBearing = Math.atan2(waypointDx, waypointDz) - hud.playerYaw;
   const normalizedWaypointBearing = (waypointBearing % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
   const waypointDirection =
@@ -608,6 +637,11 @@ export function GameHud({
           onClick={() => onToggleWeaponWheel(false)}
         >
           <div
+            id="blackstar-weapon-wheel"
+            ref={weaponWheelRef}
+            role="group"
+            aria-label="Weapon selection wheel"
+            aria-describedby="blackstar-weapon-wheel-instructions"
             className="blackstar-weapon-wheel relative rounded-full border border-[rgba(245,158,11,0.45)] bg-[rgba(11,17,24,0.88)]"
             style={{ width: 'min(360px, calc(100vw - 1.5rem))', height: 'min(360px, calc(100vw - 1.5rem))' }}
             onClick={(e) => e.stopPropagation()}
@@ -658,8 +692,8 @@ export function GameHud({
               );
             })}
           </div>
-          <div className="fixed bottom-12 left-1/2 -translate-x-1/2 px-3 py-1 bg-[rgba(11,17,24,0.88)] border border-[rgba(255,255,255,0.16)] text-[11px] text-[rgba(243,240,232,0.85)]">
-            Slow-Mo Active · Click slot or release [Q] to equip
+          <div id="blackstar-weapon-wheel-instructions" className="fixed bottom-12 left-1/2 -translate-x-1/2 px-3 py-1 bg-[rgba(11,17,24,0.88)] border border-[rgba(255,255,255,0.16)] text-[11px] text-[rgba(243,240,232,0.85)]">
+            Slow-Mo Active · Select a slot or release [Q] to equip
           </div>
         </div>
       )}
@@ -1020,12 +1054,14 @@ export function GameHud({
               <span className="text-[10px] text-[#38bdf8]">{hud.weaponSkillTier}</span>
               <span className="text-[9px] text-[rgba(243,240,232,0.45)]">{Math.round(hud.weaponSkillProgress)}% XP</span>
               <button
+                ref={weaponWheelTriggerRef}
                 type="button"
                 onClick={() => onToggleWeaponWheel(!hud.weaponWheelOpen)}
                 className="px-1.5 py-0.5 text-[9px] font-semibold bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.2)] hover:border-[#f59e0b] text-[#f3f0e8] cursor-pointer"
                 title="Open 8-Slot Radial Weapon Wheel (Hold Q)"
                 aria-label={hud.weaponWheelOpen ? 'Close weapon wheel' : 'Open weapon wheel'}
                 aria-expanded={hud.weaponWheelOpen}
+                aria-controls="blackstar-weapon-wheel"
                 aria-keyshortcuts="Q"
               >
                 [Q] Wheel
