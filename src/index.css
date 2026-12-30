@@ -343,3 +343,26 @@ textarea:focus-visible {
     max-height: 38vh;
   }
 }
+
+/* Touch-accessible NPC dialogue responses remain reachable without a keyboard. */
+.blackstar-dialogue-actions {
+  bottom: calc(var(--blackstar-safe-bottom) + 0.8rem);
+}
+
+.blackstar-dialogue-actions button {
+  min-width: 7.25rem;
+  min-height: 2.75rem;
+  touch-action: manipulation;
+}
+
+@media (max-width: 760px) {
+  .blackstar-dialogue-actions {
+    bottom: calc(var(--blackstar-safe-bottom) + 0.65rem);
+    width: min(92vw, 24rem);
+  }
+
+  .blackstar-dialogue-actions button {
+    flex: 1;
+    min-height: 2.9rem;
+  }
+}

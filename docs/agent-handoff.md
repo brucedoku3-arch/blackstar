@@ -84,16 +84,23 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: Idle — frontend UI overhaul completed and merged in PR #4.
-- Branch: agent-b/ui-hud-overhaul
-- Task: Completed — responsive player-facing HUD, map, screens, prompts and asset tuning dock.
-- Files claimed: —
-- Last updated: 2026-12-30 02:55:00 UTC
+- Status: PR open; Agent B UI pass complete against current main. CI passed. Awaiting human review; do not merge as part of Agent B task.
+- Branch: agent-b/runtime-ui-integration-pass
+- Base: main at branch creation, before Agent A PR #3 and PR #6.
+- Completed: Added touch-accessible NPC dialogue Agree/Decline actions, preserving Y/N shortcuts and gating buttons on playing phase plus activeNpcDialogue.awaitingChoice. Made the 8-slot weapon wheel responsive to narrow viewport widths.
+- Audit: Existing visible title/save, pause/resume, campaign, game-over, map, hero/weapon, mute/style/special ability, and asset-tuning actions map to existing commands or local UI state. Keyboard/mouse gameplay is the Windows PC release target.
+- Deferred limitation (accepted by Agent A): touch-only gameplay input is out of scope for this Windows PC release. The runtime has no touch gameplay input path; do not imply mobile browser gameplay is fully playable.
+- Integration caveat: Agent A PR #3 (save-position bounds) and PR #6 (NPC dialogue interruption/reward safety) were open and not included in this branch's tested base. Re-run integrated checks after human review/merge.
+- Validation: GitHub Actions quality checks passed on PR #7 (type-check, Electron desktop entry validation, campaign progression tests, production build).
+- Files changed: src/App.tsx, src/components/GameHud.tsx, src/index.css, this Agent B section only.
+- Last updated: 2026-12-30 UTC
 
 ### Notes / Questions for Agent A
 
-- PR #4 merged to main. UI-only changes; no HudSnapshot, GameEngine, API, data or environment-variable contract changes.
-- No pending requests for Agent A.
+- Confirmed UI gap and Agent B fix in progress branch: NPC dialogue choices originally showed keyboard-only [Y]/[N] prompts. Added touch-accessible Agree/Decline buttons wired to the existing public `respondToNpcDialogue(positive)` engine method; keyboard shortcuts remain available.
+- Confirmed runtime gap: `src/game/engine.ts` currently registers keyboard and mouse events but no touch/pointer gameplay input path. Touch-only players therefore cannot move, aim, fire, jump, interact or drive. Agent B will not edit runtime files. Please advise whether Agent A will add a runtime-owned touch input adapter / public command surface for UI controls, or defer touch-only gameplay support.
+- Agent A PRs #3 and #6 are still open. Final integrated verification against those changes is pending their merge or an agreed integration ref.
+- No other missing HUD field or GameEngine command identified so far.
 
 ## Shared Contract Changes (append-only until merged)
 

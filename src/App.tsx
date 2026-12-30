@@ -638,6 +638,27 @@ export default function App() {
         />
       )}
 
+      {hud.phase === 'playing' && hud.activeNpcDialogue?.awaitingChoice && (
+        <div className="blackstar-dialogue-actions fixed left-1/2 -translate-x-1/2 z-40 flex items-center justify-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => engineRef.current?.respondToNpcDialogue(true)}
+            className="min-h-11 px-4 py-2 bg-[#14532d] text-[#f0fdf4] border border-[#4ade80] text-xs font-bold uppercase tracking-wide hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#86efac]"
+            aria-label="Accept NPC dialogue choice"
+          >
+            Agree <span className="opacity-75">[Y]</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => engineRef.current?.respondToNpcDialogue(false)}
+            className="min-h-11 px-4 py-2 bg-[#7f1d1d] text-[#fef2f2] border border-[#f87171] text-xs font-bold uppercase tracking-wide hover:bg-[#991b1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fca5a5]"
+            aria-label="Decline NPC dialogue choice"
+          >
+            Decline <span className="opacity-75">[N]</span>
+          </button>
+        </div>
+      )}
+
       {/* Mission 1 Complete Overlay */}
       {hud.phase === 'playing' && hud.missionStage === 'mission_complete' && (
         <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.74)] p-6">
