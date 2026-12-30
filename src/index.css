@@ -84,13 +84,6 @@ input[type='range'].kestrel-slider::-moz-range-thumb {
   --blackstar-safe-left: env(safe-area-inset-left, 0px);
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
 button {
   touch-action: manipulation;
 }
@@ -152,7 +145,7 @@ textarea:focus-visible {
     gap: 0;
   }
 
-  .blackstar-hud-actions > button:first-of-type svg {
+  .blackstar-hud-actions > button[title="Open Physics Tuning & 3D Asset Slots"] svg {
     width: 1rem;
     height: 1rem;
   }
@@ -218,6 +211,7 @@ textarea:focus-visible {
   }
 
   .blackstar-title-screen {
+    pointer-events: auto;
     padding: calc(var(--blackstar-safe-top) + 1rem) calc(var(--blackstar-safe-right) + 1rem) calc(var(--blackstar-safe-bottom) + 1rem) calc(var(--blackstar-safe-left) + 1rem);
     gap: 1.5rem;
     overflow-y: auto;
