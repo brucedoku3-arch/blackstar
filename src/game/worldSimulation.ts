@@ -216,6 +216,35 @@ function segmentAabbEntryFraction(
   return exit - clippedEntry <= 1e-8 ? null : clippedEntry;
 }
 
+/** Returns whether a direct pursuit segment intersects a valid building footprint. */
+export function isPursuitPathBlocked(
+  from: WorldPoint,
+  target: WorldPoint,
+  obstacles: readonly WorldObstacleFootprint[],
+  clearance = 1.2,
+): boolean {
+  if (
+    !Number.isFinite(from.x) || !Number.isFinite(from.z) ||
+    !Number.isFinite(target.x) || !Number.isFinite(target.z) ||
+    !Number.isFinite(clearance) || clearance < 0
+  ) return false;
+
+  const margin = clearance + 0.35;
+  return obstacles.some((obstacle) =>
+    Number.isFinite(obstacle.x) && Number.isFinite(obstacle.z) &&
+    Number.isFinite(obstacle.hw) && Number.isFinite(obstacle.hd) &&
+    obstacle.hw > 0 && obstacle.hd > 0 &&
+    segmentAabbEntryFraction(
+      from,
+      target,
+      obstacle.x - obstacle.hw - margin,
+      obstacle.x + obstacle.hw + margin,
+      obstacle.z - obstacle.hd - margin,
+      obstacle.z + obstacle.hd + margin,
+    ) !== null
+  );
+}
+
 /**
  * Returns the nearest safe corner waypoint when a direct pursuit line crosses
  * a building. Re-evaluating each physics step naturally advances the officer
