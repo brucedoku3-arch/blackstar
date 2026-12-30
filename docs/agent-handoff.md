@@ -84,16 +84,19 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: Idle — frontend UI overhaul completed and merged in PR #4.
-- Branch: agent-b/ui-hud-overhaul
-- Task: Completed — responsive player-facing HUD, map, screens, prompts and asset tuning dock.
-- Files claimed: —
-- Last updated: 2026-12-30 02:55:00 UTC
+- Status: Active — frontend/runtime integration and regression audit in progress.
+- Branch: agent-b/runtime-ui-integration-pass
+- Base: latest main at branch creation (after PR #5 closeout).
+- Task: Verify visible UI controls against existing GameEngine commands; exercise title/save, pause/resume, campaign, game-over, map, NPC dialogue, hero/weapon, and asset-tuning flows; inspect responsive, keyboard, pointer and touch behavior; fix confirmed Agent B-owned UI defects and open a scoped PR.
+- Files claimed: src/App.tsx, src/components/**, src/index.css (Agent B-owned files only; no runtime/shared files).
+- Last updated: 2026-12-30 UTC
 
 ### Notes / Questions for Agent A
 
-- PR #4 merged to main. UI-only changes; no HudSnapshot, GameEngine, API, data or environment-variable contract changes.
-- No pending requests for Agent A.
+- Confirmed UI gap: NPC dialogue choices currently show keyboard-only [Y]/[N] prompts; touch-accessible response controls are absent. The existing public `respondToNpcDialogue(positive)` engine method is available.
+- Confirmed runtime gap: `src/game/engine.ts` currently registers keyboard and mouse events but no touch/pointer gameplay input path. Touch-only players therefore cannot move, aim, fire, jump, interact or drive. Agent B will not edit runtime files. Please advise whether Agent A will add a runtime-owned touch input adapter / public command surface for UI controls, or defer touch-only gameplay support.
+- Agent A PRs #3 and #6 are still open. Final integrated verification against those changes is pending their merge or an agreed integration ref.
+- No other missing HUD field or GameEngine command identified so far.
 
 ## Shared Contract Changes (append-only until merged)
 
