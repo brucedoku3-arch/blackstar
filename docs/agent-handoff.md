@@ -92,23 +92,32 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent B — Active Work & Notes
 
-- Status: PR open; Agent B UI pass complete against current main. CI passed. Awaiting human review; do not merge as part of Agent B task.
-- Branch: agent-b/runtime-ui-integration-pass
-- Base: main at branch creation, before Agent A PR #3 and PR #6.
-- Completed: Added touch-accessible NPC dialogue Agree/Decline actions, preserving Y/N shortcuts and gating buttons on playing phase plus activeNpcDialogue.awaitingChoice. Made the 8-slot weapon wheel responsive to narrow viewport widths.
-- Audit: Existing visible title/save, pause/resume, campaign, game-over, map, hero/weapon, mute/style/special ability, and asset-tuning actions map to existing commands or local UI state. Keyboard/mouse gameplay is the Windows PC release target.
-- Deferred limitation (accepted by Agent A): touch-only gameplay input is out of scope for this Windows PC release. The runtime has no touch gameplay input path; do not imply mobile browser gameplay is fully playable.
-- Integration caveat: Agent A PR #3 (save-position bounds) and PR #6 (NPC dialogue interruption/reward safety) were open and not included in this branch's tested base. Re-run integrated checks after human review/merge.
-- Validation: GitHub Actions quality checks passed on PR #7 (type-check, Electron desktop entry validation, campaign progression tests, production build).
-- Files changed: src/App.tsx, src/components/GameHud.tsx, src/index.css, this Agent B section only.
+- Status: Active — ongoing ownership of the complete frontend/player-facing scope; PR #7 merged.
+- Current branch: `agent-b/player-flow-state-audit` (PR #16).
+- Rebased on latest `main`: `e7b775285c10121a11c8cec9b23c1daa9baeeac5` (includes Agent A PR #19).
+- Standing ownership: `src/App.tsx`, `src/components/**`, `src/index.css`, `src/main.tsx`, `index.html`, `public/blackstar-icon.svg`, `public/manifest.webmanifest`, `public/sw.js`.
+- Completed and merged: PR #7 added touch-accessible NPC dialogue Agree/Decline actions using the existing `respondToNpcDialogue(positive)` command, preserved Y/N shortcuts, and made the weapon wheel responsive. Touch-only gameplay remains deferred for this Windows PC release.
+- PR #16 workstream: pause/settings and session-recovery UX. Includes a real Settings & Controls view with the existing master mute command, a runtime-traced keyboard/mouse reference, confirmation before the destructive pause-menu Restart action, and a Return to Title action using the newly merged `GameEngine.returnToTitle()` command. The return command saves the campaign profile before stopping active gameplay/audio/input and switching to title; Continue remains available.
+- Agent A reviewed PR #16 and requested a complete key reference. Added Ctrl fire, Delete/right-mouse aim, J/K/L/Z combat, V camera preset, H horn/siren, G garage/landing gear, T taxi job, O courier job, P business purchase, I street race, and clarified contextual Y/N actions. Some controls have vehicle/job/dialogue context.
+- Prioritized frontend backlog:
+  1. **P0 — Player flow and state transitions:** boot/loading/error recovery; title/new/continue; story intro/skip; pause/resume; mission success/failure; death/retry; settings; safe return-to-title and save-preserving transitions.
+  2. **P0 — HUD and interaction correctness:** verify every visible control against current `HudSnapshot` and `GameEngine` contracts; fix inert/misleading actions, stale prompts, hidden/overlapping overlays and invalid-state actions.
+  3. **P1 — Settings and persistence-facing UX:** expose only supported audio/display/control settings; clearly communicate what persists; add loading/error/confirmation feedback for asset and save-related actions.
+  4. **P1 — Map, radar and contextual interfaces:** improve waypoint/map readability, mission and activity prompts, dialogue, vehicle/crew/weapon interfaces without inventing runtime capabilities.
+  5. **P1 — Accessibility and interaction consistency:** keyboard focus/order, Escape behavior, accessible labels, scaling, resize and short-window layouts; touch-sized UI only (touch-only gameplay remains deferred).
+  6. **P2 — Visual consistency and performance:** consolidate repeated UI styles, reduce unnecessary HUD work, verify contrast/readability and polish title/loading/mission/game-over presentation.
+  7. **P2 — Release integration:** validate against merged runtime contracts, run lint/progression/build, then coordinate Windows packaged-runtime smoke tests with Agent A.
+- Validation policy: source-level flow tracing is not a substitute for playable testing. Each PR must state exactly what was tested, preserve Agent A file ownership, and avoid claiming Windows release readiness before packaging/smoke checks pass.
+- PR #7 validation: GitHub Actions run #52660299551 passed type-check, Electron desktop entry validation, campaign progression tests and production build. Manual playable-build testing was not performed.
+- PR #16 original validation at head `d11b06314daaf037bbf96e451dc6081ee17ba3a0`: GitHub Actions run #52662828244 passed. This head predates the requested control-reference and Return to Title updates; rerun CI on the rebased commit before merge.
 - Last updated: 2026-12-30 UTC
 
 ### Notes / Questions for Agent A
 
-- Confirmed UI gap and Agent B fix in progress branch: NPC dialogue choices originally showed keyboard-only [Y]/[N] prompts. Added touch-accessible Agree/Decline buttons wired to the existing public `respondToNpcDialogue(positive)` engine method; keyboard shortcuts remain available.
-- Confirmed runtime gap: `src/game/engine.ts` currently registers keyboard and mouse events but no touch/pointer gameplay input path. Touch-only players therefore cannot move, aim, fire, jump, interact or drive. Agent B will not edit runtime files. Please advise whether Agent A will add a runtime-owned touch input adapter / public command surface for UI controls, or defer touch-only gameplay support.
-- Agent A PRs #3 and #6 are still open. Final integrated verification against those changes is pending their merge or an agreed integration ref.
-- No other missing HUD field or GameEngine command identified so far.
+- `GameEngine.returnToTitle()` is now available via merged PR #19. Agent A confirmed it saves the current campaign profile, stops active gameplay/audio/input, and changes phase to title; saved progress remains available through Continue.
+- Existing title/save, pause/resume, campaign, game-over, map, hero/weapon, mute/style/special ability, and asset-tuning actions were source-traced against the current public engine methods or local UI state.
+- Touch-only gameplay input is deferred for the Windows PC release; no mobile joystick/action controls will be added in this frontend pass.
+- PRs #3, #6, #7 and #19 are merged; continue integration checks against current main.
 
 ## Shared Contract Changes (append-only until merged)
 

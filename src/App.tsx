@@ -300,6 +300,8 @@ export default function App() {
   const [distributeStatus, setDistributeStatus] = useState<string | null>(null);
   const [skinTone, setSkinTone] = useState<SkinTonePreset>('rich_dark');
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -322,6 +324,13 @@ export default function App() {
       return false;
     }
   });
+
+  useEffect(() => {
+    if (hud.phase !== 'paused') {
+      setPauseView('main');
+      setConfirmRestart(false);
+    }
+  }, [hud.phase]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -716,40 +725,170 @@ export default function App() {
         <CampaignWorldMap hud={hud} onClose={() => engineRef.current?.toggleWorldMap()} />
       )}
 
-      {/* Pause Modal */}
+      {/* Pause and settings flow */}
       {hud.phase === 'paused' && !hud.mapOpen && (
-        <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.62)] p-6">
-          <div className="w-full max-w-sm bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-6 flex flex-col gap-5">
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">Paused</h2>
-              <div className="text-xs text-[rgba(243,240,232,0.65)] font-mono-num">
-                Wave {hud.wave} · {hud.kills} Kills · {hud.rollKills} Roll Kills
-              </div>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => engineRef.current?.resumeGame()}
-                className="w-full py-2.5 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] transition-colors cursor-pointer"
-              >
-                Resume
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.restartGame()}
-                className="w-full py-2.5 bg-[rgba(255,255,255,0.08)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:bg-[rgba(255,255,255,0.14)] transition-colors cursor-pointer"
-              >
-                Restart
-              </button>
-              <button
-                type="button"
-                onClick={() => setDockOpen((p) => !p)}
-                className="w-full py-2.5 bg-[rgba(255,255,255,0.05)] text-[rgba(243,240,232,0.88)] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] transition-colors cursor-pointer"
-              >
-                {dockOpen ? 'Hide Tuning & GLB Assets' : 'Open Tuning & GLB Assets'}
-              </button>
-            </div>
-          </div>
+        <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.72)] p-4 sm:p-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="blackstar-pause-title"
+            className="blackstar-pause-panel w-full max-w-lg max-h-full overflow-y-auto bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-5 sm:p-6 flex flex-col gap-5"
+          >
+            {confirmRestart ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <div className="text-[10px] uppercase tracking-[0.28em] text-[#f59e0b]">Session reset</div>
+                  <h2 id="blackstar-pause-title" className="font-display text-3xl sm:text-4xl font-bold text-[#f3f0e8] leading-none">Restart this session?</h2>
+                  <p className="text-sm leading-relaxed text-[rgba(243,240,232,0.7)]">
+                    The current run will be restarted. If you only wanted to change a setting, go back without resetting the session.
+                  </p>
+                </div>
+                <div className="flex flex-col-reverse sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRestart(false)}
+                    className="flex-1 min-h-11 py-2.5 bg-[rgba(255,255,255,0.07)] text-[#f3f0e8] text-sm font-semibold border border-[rgba(255,255,255,0.16)] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    Keep Playing
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRestart(false);
+                      engineRef.current?.restartGame();
+                    }}
+                    className="flex-1 min-h-11 py-2.5 bg-[#991b1b] text-white text-sm font-bold border border-[#ef4444] hover:bg-[#b91c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fca5a5]"
+                  >
+                    Restart Session
+                  </button>
+                </div>
+              </>
+            ) : pauseView === 'settings' ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.28em] text-[#f59e0b]">Player options</div>
+                    <h2 id="blackstar-pause-title" className="font-display text-3xl sm:text-4xl font-bold text-[#f3f0e8] leading-none">Settings &amp; Controls</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPauseView('main')}
+                    className="min-h-10 px-3 border border-[rgba(255,255,255,0.18)] text-xs font-semibold text-[#f3f0e8] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    Back
+                  </button>
+                </div>
+                <section className="border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.035)] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#f3f0e8]">Master audio</h3>
+                      <p className="text-xs text-[rgba(243,240,232,0.58)] mt-1">Toggle all game audio.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.toggleMute()}
+                      aria-pressed={!hud.muted}
+                      className="min-h-11 min-w-28 px-3 border border-[rgba(245,158,11,0.5)] bg-[rgba(245,158,11,0.12)] text-xs font-bold uppercase tracking-wide text-[#f6bd45] hover:bg-[rgba(245,158,11,0.2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                    >
+                      {hud.muted ? 'Unmute' : 'Mute'}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-[rgba(243,240,232,0.45)] mt-3">Separate music, effects and voice volume sliders are not currently supported.</p>
+                </section>
+                <section className="border border-[rgba(255,255,255,0.1)] p-4">
+                  <h3 className="text-sm font-bold text-[#f3f0e8] mb-3">Keyboard &amp; mouse</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 text-xs">
+                    {[
+                      ['W / A / S / D', 'Move / steer'],
+                      ['Space', 'Sprint'],
+                      ['Shift', 'Jump'],
+                      ['C', 'Crouch'],
+                      ['Left mouse / Ctrl', 'Fire / attack'],
+                      ['Right mouse / Delete', 'Aim'],
+                      ['J', 'Light melee'],
+                      ['K', 'Heavy melee / territory-war interaction'],
+                      ['L', 'Block / parry'],
+                      ['Z', 'Dodge'],
+                      ['1–8', 'Select weapon'],
+                      ['Q', 'Weapon wheel'],
+                      ['F', 'Enter / exit vehicle'],
+                      ['Tab', 'Interact / talk / use'],
+                      ['R', 'Reload / vehicle radio'],
+                      ['E', 'Cycle weapon on foot'],
+                      ['V', 'Change camera preset'],
+                      ['H', 'Horn / police siren'],
+                      ['G', 'Garage / aircraft landing gear'],
+                      ['T', 'Taxi job'],
+                      ['O', 'Courier job'],
+                      ['P', 'Purchase business'],
+                      ['I', 'Street race'],
+                      ['M', 'World map'],
+                      ['Esc', 'Pause'],
+                      ['F1–F4', 'Switch crew member'],
+                      ['B', 'Special ability'],
+                      ['U', 'Change fighting style'],
+                      ['Y', 'Accept dialogue / taunt (contextual)'],
+                      ['N', 'Decline dialogue / change time of day (contextual)'],
+                    ].map(([key, action]) => (
+                      <div key={key} className="flex items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.06)] pb-1.5">
+                        <kbd className="shrink-0 font-mono-num text-[#f6bd45]">{key}</kbd>
+                        <span className="text-right text-[rgba(243,240,232,0.7)]">{action}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                <p className="text-[10px] text-[rgba(243,240,232,0.45)]">Controls are shown for the Windows PC release. Several actions are contextual (including vehicle, job and dialogue actions). Remapping and touch-only gameplay are not currently supported.</p>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-col gap-1">
+                  <div className="text-[10px] uppercase tracking-[0.28em] text-[#f59e0b]">BLACKSTAR · THE LONG WAY HOME</div>
+                  <h2 id="blackstar-pause-title" className="font-display text-4xl font-bold text-[#f3f0e8] leading-none">Paused</h2>
+                  <div className="text-xs text-[rgba(243,240,232,0.65)] font-mono-num">
+                    Wave {hud.wave} · {hud.kills} Kills · {hud.rollKills} Roll Kills
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.resumeGame()}
+                    className="w-full min-h-11 py-2.5 bg-[#f59e0b] text-[#0e141b] font-display text-lg font-bold tracking-wider uppercase hover:bg-[#fbbf24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    Resume
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPauseView('settings')}
+                    className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.07)] text-[#f3f0e8] text-sm font-semibold border border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    Settings &amp; Controls
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.returnToTitle()}
+                    className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.05)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:border-[#f6bd45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    Return to Title
+                  </button>
+                  <p className="text-[10px] text-[rgba(243,240,232,0.48)] text-center">Your campaign progress is saved before returning to the title screen.</p>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRestart(true)}
+                    className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.04)] text-[#f3f0e8] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:border-[#ef4444] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fca5a5]"
+                  >
+                    Restart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDockOpen((p) => !p)}
+                    className="w-full min-h-11 py-2.5 bg-[rgba(255,255,255,0.05)] text-[rgba(243,240,232,0.88)] text-sm font-medium border border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6bd45]"
+                  >
+                    {dockOpen ? 'Hide Tuning & GLB Assets' : 'Open Tuning & GLB Assets'}
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
         </div>
       )}
 
