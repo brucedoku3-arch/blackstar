@@ -5961,6 +5961,9 @@ export class GameEngine {
       const vehicle = this.vehicles[index];
       if (!vehicle.isPoliceChaser) continue;
       this.scene.remove(vehicle.root);
+      // Police chasers are created dynamically; release their per-vehicle
+      // materials when wanted level clears instead of waiting for engine shutdown.
+      disposeVehicleMaterials(vehicle.root);
       this.vehicles.splice(index, 1);
     }
   }
