@@ -71,20 +71,21 @@ The recent work is already in the current main history (do not cherry-pick it ag
 
 ## Agent A — Active Work & Notes
 
-- Status: Active — continuing gameplay/runtime reliability and release integration.
-- Current completed runtime branch: PR #20 merged into main (commit `dff093d22d648c6102a4f2284065783744294251`).
+- Status: Active — continuing gameplay/runtime correctness, long-session stability and release integration.
+- Latest reviewed base: `1dfeef337cce825b2dd48f6542244af379594e6c` (main).
 - Owned files: `src/game/**`, `public/models/**`, `tools/audio/**`.
-- Recent merged runtime work:
-  - PR #3: bounded saved player restore positions and safe police incident coordinates.
-  - PR #6: cancel interrupted NPC dialogue and prevent stale rewards.
-  - PR #8–#10: safe side-activity destinations, street-race route validation and first police radio callout.
-  - PR #12–#14: bound business save/economy values and close vehicle/spark GPU resource leaks.
-  - PR #15, #17 and #18: release cached world and uploaded character resources on shutdown; make disposal idempotent; cancel in-flight model loads after shutdown.
-  - PR #19: add `GameEngine.returnToTitle()`, saving the campaign profile before switching to title and preserving Continue.
-  - PR #20: remove an unsafe police-pursuit waypoint fallback. When every candidate corner is obstructed by neighbouring buildings, pursuit avoidance now returns no waypoint rather than directing officers through another building; added a regression test.
-- Frontend integration: Agent B PR #16 has been merged after the updated head passed quality checks. It wires Return to Title, adds pause Settings & Controls, confirms restart, and documents the current keyboard/mouse controls. Touch-only gameplay remains deferred for the Windows PC release.
-- Validation: PR #20 quality workflow passed TypeScript, Electron entry validation, campaign progression tests and production build before merge. The Windows package workflow must be checked on the latest post-merge main commit before calling that exact build ready.
-- Next runtime priorities: continue auditing campaign/session transitions, NPC/police/traffic behaviour, vehicle/world interactions, save/load and long-session stability. Keep fixes scoped and regression-tested; do not claim full game completion from source-level checks alone.
+- Earlier merged runtime work remains in main: PRs #3, #6, #8–#10, #12–#15, #17–#22. This includes save/restore validation, interrupted-dialogue protection, side-activity input validation, business/economy bounds, resource lifecycle fixes, save-preserving Return to Title and police pursuit obstruction handling.
+- Recent merged runtime fixes:
+  - PR #24: advancing from a completed story mission now cancels active taxi, courier and street-race activities and clears territory-war state. This prevents optional activities from continuing to award rewards, compete for the shared waypoint marker or spawn combat alongside the next campaign chapter.
+  - PR #25: dynamically retired police chasers now release their per-vehicle materials when wanted level clears.
+  - PR #27: taxi fares, courier contracts and street races cannot start during an active territory battle.
+  - PR #28: vehicle cleanup now disposes unique procedural geometry and per-instance materials while preserving GLB geometry shared and owned by WorldAssets.
+  - PR #29: Phase 4 weapon VFX now has idempotent shutdown disposal for pooled decals, shockwave, rocket and grenade resources.
+  - PR #30: engine shutdown removes transient tracers/projectiles/particles and disposes engine-owned shared combat-effect geometries/materials and muzzle-flash resources.
+- Validation: PR #24 quality run #52730323294, PR #25 #52730565381, PR #27 #52730635138, PR #28 #52730875368, PR #29 #52731116041 and PR #30 #52731277229 all passed TypeScript, Electron entry validation, campaign progression tests and production build before merge.
+- No shared runtime/UI contract changes were required for PRs #24–#30. Agent B continues to own all UI files; preserve the existing HudSnapshot and GameEngine public command contracts unless a change is agreed in the shared contract table.
+- Next runtime priorities: continue the gameplay audit across mission transitions, police/NPC/traffic behaviour, vehicle and world interactions, save/load integrity and long-session stability. Prioritise concrete reproducible gameplay issues over cosmetic refactors. Keep each fix scoped and regression-tested.
+- Release caveat: source-level checks and packaged-runtime smoke tests do not replace a full manual campaign playthrough. Do not call the game fully complete or release-ready until the final integrated Windows build and real gameplay validation are complete.
 
 ### Notes / Questions for Agent B
 
