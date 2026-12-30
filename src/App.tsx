@@ -801,7 +801,17 @@ export default function App() {
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#0e141b]">
       {/* Isolated full-viewport WebGL canvas mount */}
-      <div ref={mountRef} aria-busy={hud.phase === 'loading' && !hud.webglError} className="absolute inset-0 w-full h-full" />
+      <p id="blackstar-keyboard-controls" className="sr-only">
+        Keyboard and mouse controls: WASD move or steer; Space sprints; Shift jumps; C crouches; left mouse or Ctrl fires; right mouse or Delete aims; F enters or exits vehicles; Tab interacts; M opens the map; Escape pauses; F1 through F4 switch crew members; B activates the special ability; and Y or N responds to dialogue choices. Full combat, weapon, camera and activity mappings are available under Pause, Settings and Controls.
+      </p>
+      <div
+        ref={mountRef}
+        role="region"
+        aria-label="BLACKSTAR game view"
+        aria-describedby="blackstar-keyboard-controls"
+        aria-busy={hud.phase === 'loading' && !hud.webglError}
+        className="absolute inset-0 w-full h-full"
+      />
 
       {/* Error fallback if WebGL is unavailable */}
       {hud.webglError && (
