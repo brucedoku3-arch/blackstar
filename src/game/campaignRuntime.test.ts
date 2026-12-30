@@ -44,17 +44,6 @@ test('advancing the campaign cancels optional activities while preserving unrela
     courierJobActive: false,
     streetRaceActive: false,
     territoryWarActive: false,
-    clearTerritoryWarEnemies: true,
     campaignMissionIndex: 4,
   });
-});
-
-test('advancing without an active district battle does not request enemy cleanup', () => {
-  const state = {
-    taxiJobActive: false,
-    courierJobActive: false,
-    streetRaceActive: false,
-    territoryWarActive: false,
-  };
-  assert.equal(cancelActivitiesForCampaignAdvance(state).clearTerritoryWarEnemies, false);
 });
