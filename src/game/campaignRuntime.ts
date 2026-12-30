@@ -27,3 +27,27 @@ export function tickCampaignRouteTimer(
   const remaining = Math.max(0, safeRemaining - deltaSeconds);
   return { remainingSeconds: remaining, started: nextStarted, expired: remaining <= 0 };
 }
+
+export interface CampaignActivityState {
+  taxiJobActive: boolean;
+  courierJobActive: boolean;
+  streetRaceActive: boolean;
+  territoryWarActive: boolean;
+}
+
+/**
+ * Starting the next story mission supersedes optional driving and district
+ * activities. Clear their active flags together so they cannot keep awarding
+ * rewards or spawning combat during the next campaign chapter.
+ */
+export function cancelActivitiesForCampaignAdvance(
+  state: CampaignActivityState,
+): CampaignActivityState {
+  return {
+    ...state,
+    taxiJobActive: false,
+    courierJobActive: false,
+    streetRaceActive: false,
+    territoryWarActive: false,
+  };
+}
