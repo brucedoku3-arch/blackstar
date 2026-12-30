@@ -263,3 +263,16 @@ test('pursuit path blockage distinguishes a clear line from an obstructed line',
   assert.equal(isPursuitPathBlocked({ x: -10, z: 10 }, { x: 10, z: 10 }, [building], 1.2), false);
   assert.equal(isPursuitPathBlocked({ x: Number.NaN, z: 0 }, { x: 10, z: 0 }, [building]), false);
 });
+
+
+test('pursuit waypoints respect the full clearance margin around neighbouring buildings', () => {
+  const start = { x: -10, z: 0 };
+  const target = { x: 10, z: 0 };
+  const primary = { x: 0, z: 0, hw: 2, hd: 4 };
+  // This footprint lies just outside the old clearance-only check but inside
+  // the extra safety buffer used by direct pursuit path validation.
+  const neighbouring = { x: -9, z: -3.9, hw: 0.1, hd: 0.1 };
+  const waypoint = getPursuitAvoidanceWaypoint(start, target, [primary, neighbouring], 1.2);
+  assert.ok(waypoint);
+  assert.equal(isPursuitPathBlocked(start, waypoint, [neighbouring], 1.2), false);
+});
