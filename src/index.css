@@ -259,3 +259,93 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Keep the tuning workspace usable without covering the game on short screens. */
+.blackstar-asset-dock > div {
+  max-height: min(72dvh, 680px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  backdrop-filter: blur(14px);
+}
+
+.blackstar-world-map > div {
+  max-height: calc(100dvh - var(--blackstar-safe-top) - var(--blackstar-safe-bottom) - 1rem);
+  min-height: 0;
+}
+
+.blackstar-world-map svg {
+  max-height: min(72vh, 680px);
+}
+
+.blackstar-loading-screen > div::before {
+  content: "";
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid rgba(243, 240, 232, 0.16);
+  border-top-color: #f6bd45;
+  border-radius: 50%;
+  animation: blackstar-loading-spin 900ms linear infinite;
+}
+
+@keyframes blackstar-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 760px) {
+  .blackstar-asset-dock > div {
+    max-height: min(68dvh, 560px);
+    padding: 0.7rem;
+  }
+
+  .blackstar-asset-dock > div > div:first-child {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .blackstar-asset-dock > div > div:first-child > div:last-child {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .blackstar-asset-dock button {
+    min-height: 2.4rem;
+  }
+
+  .blackstar-world-map {
+    padding-top: calc(var(--blackstar-safe-top) + 0.4rem);
+    padding-bottom: calc(var(--blackstar-safe-bottom) + 0.4rem);
+  }
+
+  .blackstar-world-map > div {
+    height: auto;
+    max-height: calc(100dvh - var(--blackstar-safe-top) - var(--blackstar-safe-bottom) - 0.8rem);
+  }
+
+  .blackstar-world-map > div > div:first-child {
+    padding: 0.8rem 1rem;
+  }
+
+  .blackstar-world-map > div > div:first-child h2 {
+    font-size: clamp(1.25rem, 5vw, 1.8rem);
+  }
+
+  .blackstar-world-map svg {
+    max-height: 43vh;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 900px) {
+  .blackstar-hud-radar canvas {
+    width: 4.5rem;
+  }
+
+  .blackstar-asset-dock > div {
+    max-height: 58dvh;
+  }
+
+  .blackstar-world-map svg {
+    max-height: 38vh;
+  }
+}
