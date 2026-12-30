@@ -243,6 +243,30 @@ textarea:focus-visible {
   }
 }
 
+/* Keep the title actions reachable in short desktop windows. */
+@media (max-height: 620px) and (min-width: 761px) {
+  .blackstar-title-screen {
+    pointer-events: auto;
+    justify-content: flex-start;
+    gap: 1.25rem;
+    padding:
+      calc(var(--blackstar-safe-top) + 1rem)
+      calc(var(--blackstar-safe-right) + 1.25rem)
+      calc(var(--blackstar-safe-bottom) + 1rem)
+      calc(var(--blackstar-safe-left) + 1.25rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .blackstar-title-screen > .relative {
+    flex-shrink: 0;
+  }
+
+  .blackstar-title-screen > .relative:last-child {
+    margin-bottom: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
