@@ -79,10 +79,10 @@ test('GLB registry releases a model that finishes parsing after shutdown', async
   const material = new THREE.MeshBasicMaterial();
   const scene = new THREE.Group();
   scene.add(new THREE.Mesh(geometry, material));
-  let finishParse: ((entry: LoadedGlbEntry) => void) | null = null;
+  const parseGate: { finish?: (entry: LoadedGlbEntry) => void } = {};
   Object.defineProperty(registry, 'parseAndStore', {
     configurable: true,
-    value: () => new Promise<LoadedGlbEntry>((resolve) => { finishParse = resolve; }),
+    value: () => new Promise<LoadedGlbEntry>((resolve) => { parseGate.finish = resolve; }),
   });
   const file = {
     name: 'supply-crate.glb',
@@ -96,9 +96,9 @@ test('GLB registry releases a model that finishes parsing after shutdown', async
   const pendingLoad = registry.loadFromFiles('crate', [file]);
   await Promise.resolve();
   await Promise.resolve();
-  assert.ok(finishParse);
+  assert.ok(parseGate.finish);
   registry.dispose();
-  finishParse({
+  parseGate.finish({
     scene,
     animations: [],
     size: new THREE.Vector3(1, 1, 1),
