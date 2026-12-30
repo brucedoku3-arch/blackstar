@@ -42,6 +42,7 @@ export class GameAudio {
   private oceanGain: GainNode | null = null;
   private scannerStaticSource: AudioBufferSourceNode | null = null;
   private explosionDuckTimer: number | null = null;
+  private explosionDuckGeneration = 0;
   private paused = false;
   private readonly voiceCadenceSources = new Set<OscillatorNode>();
 
@@ -165,9 +166,13 @@ export class GameAudio {
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
-    if (paused && this.explosionDuckTimer !== null) {
-      window.clearTimeout(this.explosionDuckTimer);
-      this.explosionDuckTimer = null;
+    if (paused) {
+      // Invalidate even a callback that was already queued before clearTimeout.
+      this.explosionDuckGeneration += 1;
+      if (this.explosionDuckTimer !== null) {
+        window.clearTimeout(this.explosionDuckTimer);
+        this.explosionDuckTimer = null;
+      }
     }
     if (!this.ctx) return;
     this.radio.setDucked(this.ctx, paused);
@@ -514,11 +519,14 @@ export class GameAudio {
       this.filterNode.frequency.setValueAtTime(muffleHz, now);
       this.filterNode.frequency.setTargetAtTime(18000, now + 0.14, 0.32);
       if (this.explosionDuckTimer !== null) window.clearTimeout(this.explosionDuckTimer);
+      const generation = ++this.explosionDuckGeneration;
       this.radio.setDucked(this.ctx, true);
-      this.explosionDuckTimer = window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        if (generation !== this.explosionDuckGeneration) return;
         this.explosionDuckTimer = null;
         if (this.ctx && !this.paused) this.radio.setDucked(this.ctx, false);
       }, 820);
+      this.explosionDuckTimer = timer;
     }
   }
 
@@ -1468,6 +1476,7 @@ export class GameAudio {
 
   public dispose(): void {
     this.stopVoiceAudio();
+    this.explosionDuckGeneration += 1;
     if (this.explosionDuckTimer !== null) {
       window.clearTimeout(this.explosionDuckTimer);
       this.explosionDuckTimer = null;
