@@ -44,7 +44,6 @@ test('vehicle cleanup disposes each unique material once and keeps shared geomet
 });
 
 
-import * as THREE from 'three';
 import { disposeObject3DResources } from './worldAssets';
 
 test('cached GLB resource disposal releases shared geometry, material and texture once', () => {
