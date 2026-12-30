@@ -333,6 +333,13 @@ function speakWithFallback(
       return;
     }
     const synth = window.speechSynthesis;
+    // Never enqueue another utterance behind active/pending speech: the start
+    // event can be delayed beyond the fallback guard, causing duplicate audio.
+    // The dialogue text remains visible even when overlapping voice is skipped.
+    if (synth.speaking || synth.pending) {
+      clearDuck();
+      return;
+    }
     if (synth.paused) synth.resume();
     // An empty initial voice list is not proof that the browser cannot speak.
     const utter = new SpeechSynthesisUtterance(text);
