@@ -48,17 +48,27 @@ export function choosePoliceSpawnPosition(
   random: () => number = Math.random,
   worldHalfExtent = 900,
 ): PursuitSpawnPoint {
+  // Invalid world/road data can enter from generated regional layouts. Keep
+  // dispatch deterministic and finite rather than feeding NaNs into Rapier.
+  const safePlayer = {
+    x: Number.isFinite(player.x) ? player.x : 0,
+    z: Number.isFinite(player.z) ? player.z : 0,
+  };
+  const safeWorldHalfExtent = Number.isFinite(worldHalfExtent) && worldHalfExtent > 0
+    ? worldHalfExtent
+    : 900;
   const candidates: Array<WorldPoint & { distance: number; score: number }> = [];
   for (const loop of roadLoops) {
     if (loop.length < 2) continue;
     for (let i = 0; i < loop.length; i += 1) {
       const from = loop[i];
       const to = loop[(i + 1) % loop.length];
+      if (![from[0], from[1], to[0], to[1]].every(Number.isFinite)) continue;
       for (const fraction of [0.16, 0.38, 0.62, 0.84]) {
         const x = from[0] + (to[0] - from[0]) * fraction;
         const z = from[1] + (to[1] - from[1]) * fraction;
-        const distance = Math.hypot(player.x - x, player.z - z);
-        if (distance < 30 || distance > 210) continue;
+        const distance = Math.hypot(safePlayer.x - x, safePlayer.z - z);
+        if (!Number.isFinite(distance) || distance < 30 || distance > 210) continue;
         candidates.push({ x, z, distance, score: Math.abs(distance - 76) });
       }
     }
@@ -77,17 +87,17 @@ export function choosePoliceSpawnPosition(
   } else {
     const angle = clampRoll(random) * Math.PI * 2;
     const radius = 54 + clampRoll(random) * 24;
-    x = player.x + Math.cos(angle) * radius;
-    z = player.z + Math.sin(angle) * radius;
+    x = safePlayer.x + Math.cos(angle) * radius;
+    z = safePlayer.z + Math.sin(angle) * radius;
   }
 
-  const limit = Math.max(32, worldHalfExtent - 20);
+  const limit = Math.max(32, safeWorldHalfExtent - 20);
   x = Math.max(-limit, Math.min(limit, x));
   z = Math.max(-limit, Math.min(limit, z));
   return {
     x,
     z,
-    yaw: Math.atan2(player.x - x, player.z - z),
+    yaw: Math.atan2(safePlayer.x - x, safePlayer.z - z),
     usedRoadNetwork,
   };
 }
