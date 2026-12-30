@@ -314,6 +314,7 @@ export default function App() {
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const pauseDialogRef = useRef<HTMLElement | null>(null);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -336,6 +337,57 @@ export default function App() {
       return false;
     }
   });
+
+  useEffect(() => {
+    if (hud.phase !== 'paused' || hud.mapOpen) return;
+
+    const dialog = pauseDialogRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
+
+    (getFocusable()[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && (pauseView === 'settings' || confirmRestart)) {
+        event.preventDefault();
+        if (confirmRestart) setConfirmRestart(false);
+        else setPauseView('main');
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [hud.phase, hud.mapOpen, pauseView, confirmRestart]);
 
   useEffect(() => {
     if (hud.phase !== 'paused') {
@@ -785,9 +837,11 @@ export default function App() {
       {hud.phase === 'paused' && !hud.mapOpen && (
         <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.72)] p-4 sm:p-6">
           <section
+            ref={pauseDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="blackstar-pause-title"
+            tabIndex={-1}
             className="blackstar-pause-panel w-full max-w-lg max-h-full overflow-y-auto bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-5 sm:p-6 flex flex-col gap-5"
           >
             {confirmRestart ? (
