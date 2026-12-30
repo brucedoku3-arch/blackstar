@@ -418,8 +418,9 @@ test('radio remains ducked until both voice and explosion duck reasons end', () 
     // Voice starts first; an explosion ending must not restore normal radio gain.
     audio.setVoiceDucking(true);
     audio.playExplosion(10);
-    const firstTimer = [...pendingTimers.values()][0];
+    const [firstTimerId, firstTimer] = [...pendingTimers.entries()][0];
     assert.deepEqual(duckChanges, [true, true]);
+    pendingTimers.delete(firstTimerId);
     firstTimer();
     assert.deepEqual(duckChanges, [true, true, true]);
     audio.setVoiceDucking(false);
