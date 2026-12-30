@@ -27,7 +27,7 @@ export function chooseTaxiFareDestination(
   if (!Number.isFinite(origin.x) || !Number.isFinite(origin.z)) return null;
   const candidates = destinations
     .filter((destination) =>
-      destination !== null &&
+      destination != null &&
       Number.isFinite(destination.x) &&
       Number.isFinite(destination.z) &&
       typeof destination.label === 'string' &&
