@@ -181,6 +181,8 @@ function MinimapCanvas({ hud }: { hud: HudSnapshot }) {
       width={136}
       height={136}
       className="border border-[rgba(255,255,255,0.18)] block"
+      role="img"
+      aria-label="Radar map. Player position is centered and the arrow shows heading; nearby enemies, police, vehicles, allies and active objectives are marked around the player. North is at the top."
     />
   );
 }
@@ -394,6 +396,7 @@ export function GameHud({
               : 'bg-[rgba(14,20,27,0.72)] text-[#f3f0e8] border-[rgba(255,255,255,0.14)] hover:bg-[rgba(26,35,45,0.9)]'
           }`}
           title="Open Physics Tuning & 3D Asset Slots"
+          aria-expanded={dockOpen}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           <span>Tune &amp; 3D</span>
@@ -585,6 +588,8 @@ export function GameHud({
                       : 'bg-[rgba(20,28,38,0.92)] text-[#f3f0e8] border-[rgba(255,255,255,0.18)] hover:border-[#f59e0b]'
                   }`}
                   style={{ left: `${(cx / 360) * 100}%`, top: `${(cy / 360) * 100}%` }}
+                  aria-label={`Select ${w.name}, ${w.ballisticKind === 'melee' ? 'melee weapon' : `${mag} rounds loaded and ${res} in reserve`}`}
+                  aria-pressed={active}
                 >
                   <div className="text-[9px] font-mono-num opacity-70">[{i + 1}] {w.category.split(' ')[0]}</div>
                   <div className="text-[11px] font-bold leading-tight truncate">{w.shortName}</div>
@@ -702,6 +707,8 @@ export function GameHud({
                 }`}
                 style={active ? { backgroundColor: h.accentHex } : undefined}
                 title={`${h.name} (${h.role}) — Press F${i + 1}`}
+                aria-label={`Select ${h.name}, ${h.role}`}
+                aria-pressed={active}
               >
                 F{i + 1} {h.name.split(' ')[0]}
               </button>
@@ -779,6 +786,7 @@ export function GameHud({
             onClick={onCycleFightingStyle}
             className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold bg-[rgba(255,255,255,0.08)] text-[#f3f0e8] border border-[rgba(255,255,255,0.18)] hover:border-[#f59e0b] transition-colors cursor-pointer truncate"
             title="Switch Fighting Style (U): Street / Boxing / Kung Fu"
+            aria-label={`Switch fighting style. Current style: ${hud.fightingStyleName}`}
           >
             <span>[U] {hud.fightingStyleName}</span>
           </button>
@@ -794,6 +802,8 @@ export function GameHud({
                   : 'bg-[rgba(255,255,255,0.03)] text-[rgba(243,240,232,0.45)] border-[rgba(255,255,255,0.08)] cursor-not-allowed'
             }`}
             style={hud.specialActive ? { backgroundColor: hud.heroAccent } : undefined}
+            aria-label={`Activate ${hud.heroSpecialName}. ${hud.specialActive ? 'Currently active' : hud.specialReady ? 'Ready' : 'On cooldown'}`}
+            aria-pressed={hud.specialActive}
           >
             <span>[B] Spec</span>
             <span>
@@ -905,6 +915,8 @@ export function GameHud({
                 onClick={() => onToggleWeaponWheel(!hud.weaponWheelOpen)}
                 className="px-1.5 py-0.5 text-[9px] font-semibold bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.2)] hover:border-[#f59e0b] text-[#f3f0e8] cursor-pointer"
                 title="Open 8-Slot Radial Weapon Wheel (Hold Q)"
+                aria-label={hud.weaponWheelOpen ? 'Close weapon wheel' : 'Open weapon wheel'}
+                aria-expanded={hud.weaponWheelOpen}
               >
                 [Q] Wheel
               </button>
