@@ -74,19 +74,22 @@ export function AssetTuningDock({
         type="button"
         onClick={onToggleOpen}
         className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium bg-[rgba(14,20,27,0.88)] text-[rgba(243,240,232,0.86)] border border-[rgba(255,255,255,0.16)] border-b-0 hover:text-[#f59e0b] transition-colors cursor-pointer"
+        aria-expanded={open}
+        aria-controls={open ? "blackstar-asset-dock-panel" : undefined}
       >
         {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
         <span>{open ? 'Hide Lab' : 'Physics & 3D Assets'}</span>
       </button>
 
       {open && (
-        <div className="pointer-events-auto w-full bg-[rgba(14,20,27,0.92)] border border-[rgba(255,255,255,0.16)] p-4 shadow-2xl">
+        <div id="blackstar-asset-dock-panel" className="pointer-events-auto w-full bg-[rgba(14,20,27,0.92)] border border-[rgba(255,255,255,0.16)] p-4 shadow-2xl">
           {/* Header tabs + actions */}
           <div className="flex items-center justify-between gap-4 pb-3 mb-3 border-b border-[rgba(255,255,255,0.1)]">
             <div className="flex items-center gap-1 p-0.5 bg-[rgba(255,255,255,0.06)]">
               <button
                 type="button"
                 onClick={() => setTab('physics')}
+                aria-pressed={tab === 'physics'}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   tab === 'physics'
                     ? 'bg-[#f59e0b] text-[#0e141b]'
@@ -98,6 +101,7 @@ export function AssetTuningDock({
               <button
                 type="button"
                 onClick={() => setTab('glb')}
+                aria-pressed={tab === 'glb'}
                 className={`px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   tab === 'glb'
                     ? 'bg-[#f59e0b] text-[#0e141b]'
@@ -163,14 +167,15 @@ export function AssetTuningDock({
                 <p className="text-[11px] text-[rgba(243,240,232,0.82)] leading-snug">
                   Select <span className="text-[#f3f0e8] font-medium">multiple models at once</span> (.glb, .gltf, .fbx, or .obj + .mtl). Matching names auto-assign to <span className="text-[#f59e0b]">Slimboy, Agovi, Kweku, Raxen &amp; Enemies</span>; extra models distribute automatically across the cast and enemy pool.
                 </p>
-                <label className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#f59e0b] text-[#0e141b] hover:bg-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap">
+                <label className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#f59e0b] text-[#0e141b] hover:bg-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#f6bd45]">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Auto-Distribute Batch</span>
                   <input
                     type="file"
                     accept=".glb,.gltf,.fbx,.obj,.mtl"
                     multiple
-                    className="hidden"
+                    className="sr-only"
+                    aria-label="Choose multiple 3D model files for automatic distribution"
                     onChange={(e) => {
                       const list = e.target.files ? Array.from(e.target.files) : [];
                       if (list.length > 0) onUploadMultiple(list);
@@ -180,7 +185,7 @@ export function AssetTuningDock({
                 </label>
               </div>
               {distributeStatus && (
-                <div className="text-[11px] text-[#38bdf8] font-mono-num px-1">
+                <div role="status" aria-live="polite" className="text-[11px] text-[#38bdf8] font-mono-num px-1">
                   {distributeStatus}
                 </div>
               )}
@@ -194,6 +199,8 @@ export function AssetTuningDock({
                       key={opt.id}
                       type="button"
                       onClick={() => onSkinToneChange(opt.id)}
+                      aria-label={`Set character skin tone to ${opt.label}`}
+                      aria-pressed={skinTone === opt.id}
                       className={`flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
                         skinTone === opt.id
                           ? 'border-[#f59e0b] bg-[rgba(245,158,11,0.14)] text-[#f3f0e8]'
@@ -228,6 +235,7 @@ export function AssetTuningDock({
                           onClick={() => onClearGlb(slot.key)}
                           className="p-1 text-[rgba(243,240,232,0.6)] hover:text-[#ef4444] cursor-pointer shrink-0"
                           title="Revert to built-in low-poly mesh"
+                          aria-label={`Clear uploaded model for ${slot.label} and restore the built-in model`}
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -235,10 +243,10 @@ export function AssetTuningDock({
                     </div>
 
                     {slot.error && (
-                      <div className="text-[11px] text-[#f87171] truncate">{slot.error}</div>
+                      <div role="alert" aria-live="assertive" className="text-[11px] text-[#f87171] truncate">{slot.error}</div>
                     )}
 
-                    <label className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] text-[#f3f0e8]">
+                    <label className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.14)] hover:border-[#f59e0b] text-[#f3f0e8] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#f6bd45]">
                       {slot.loaded ? <Check className="w-3 h-3 text-[#38bdf8]" /> : <Upload className="w-3 h-3" />}
                       <span className="truncate max-w-[160px]">
                         {slot.loaded ? slot.fileName : 'Upload 3D file'}
@@ -247,7 +255,8 @@ export function AssetTuningDock({
                         type="file"
                         accept=".glb,.gltf,.fbx,.obj,.mtl"
                         multiple
-                        className="hidden"
+                        className="sr-only"
+                        aria-label={`Choose 3D model files for ${slot.label}`}
                         onChange={(e) => {
                           const list = e.target.files ? Array.from(e.target.files) : [];
                           if (list.length > 0) onUploadGlb(slot.key, list);
