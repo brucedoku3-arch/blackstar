@@ -401,3 +401,10 @@ export function getNpcCrimeCallout(cause: NpcCrimeCause): ScannerCrimeKind {
   if (cause === 'melee') return 'assault';
   return 'shots';
 }
+
+
+/** Vehicle-to-pedestrian impact damage begins above a low-speed contact threshold. */
+export function getVehiclePedestrianImpactDamage(speed: number): number {
+  if (!Number.isFinite(speed) || speed <= 4.5) return 0;
+  return speed * 2.2;
+}
