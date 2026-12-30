@@ -301,6 +301,14 @@ function pickEnglishVoice(): SpeechSynthesisVoice | null {
   );
 }
 
+/** Estimate the synthetic voice cadence duration using the same seven-word cap as GameAudio. */
+export function getVoiceFallbackDurationMs(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).slice(0, 7);
+  const estimatedMs = words.reduce((total, word) =>
+    total + Math.max(100, Math.min(250, word.length * 18)) + 50, 0);
+  return Math.max(900, Math.ceil(estimatedMs));
+}
+
 function speakWithFallback(
   text: string,
   pitch: number,
@@ -323,7 +331,7 @@ function speakWithFallback(
     if (fallbackFired || generation !== voicePlaybackGeneration) return;
     fallbackFired = true;
     fallback?.(text, pitch, isRadio);
-    const estMs = Math.min(3600, Math.max(900, text.split(/\\s+/).length * 240));
+    const estMs = getVoiceFallbackDurationMs(text);
     scheduleVoiceTimeout(generation, clearDuck, estMs);
   };
 
