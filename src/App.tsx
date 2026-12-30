@@ -391,6 +391,8 @@ export default function App() {
   const rendererErrorDialogRef = useRef<HTMLDivElement | null>(null);
   const pauseDialogRef = useRef<HTMLElement | null>(null);
   const startStoryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const savedCampaignButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [titleSaveStateReady, setTitleSaveStateReady] = useState(false);
   const [hasCompletedCampaign, setHasCompletedCampaign] = useState(() => {
     try {
       const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
@@ -428,9 +430,9 @@ export default function App() {
   }, [hud.phase]);
 
   useEffect(() => {
-    if (hud.phase !== 'title') return;
-    startStoryButtonRef.current?.focus();
-  }, [hud.phase]);
+    if (hud.phase !== 'title' || !titleSaveStateReady) return;
+    (hasSavedCampaign ? savedCampaignButtonRef.current : startStoryButtonRef.current)?.focus();
+  }, [hud.phase, titleSaveStateReady, hasSavedCampaign]);
 
   useEffect(() => {
     if (hud.phase !== 'paused' || hud.mapOpen) return;
@@ -668,7 +670,10 @@ export default function App() {
   }, [campaignOpen, hud.phase]);
 
   useEffect(() => {
-    if (hud.phase !== 'title') return;
+    if (hud.phase !== 'title') {
+      setTitleSaveStateReady(false);
+      return;
+    }
 
     // The engine writes campaign saves while pausing and when returning to title.
     // Refresh the title actions from storage after those transitions instead of
@@ -678,6 +683,7 @@ export default function App() {
       if (!raw) {
         setHasCompletedCampaign(false);
         setHasSavedCampaign(false);
+        setTitleSaveStateReady(true);
         return;
       }
 
@@ -697,9 +703,11 @@ export default function App() {
         Number(saved.cash ?? 2500) !== 2500 ||
         Number(saved.respect ?? 0) > 0
       );
+      setTitleSaveStateReady(true);
     } catch {
       setHasCompletedCampaign(false);
       setHasSavedCampaign(false);
+      setTitleSaveStateReady(true);
     }
   }, [hud.phase]);
 
@@ -886,7 +894,7 @@ export default function App() {
                   BLACK STAR
                 </text>
               </svg>
-              <h1 className="sr-only">BLACK STAR: THE LONG WAY HOME</h1>
+              <h1 className="sr-only">BLACKSTAR: THE LONG WAY HOME</h1>
               <div aria-hidden="true" className="font-display text-xl sm:text-2xl font-bold tracking-[0.28em] uppercase text-[#f59e0b] pl-1">
                 THE LONG WAY HOME
               </div>
@@ -927,8 +935,9 @@ export default function App() {
               >
                 Story & Chapters
               </button>
-              {hasSavedCampaign && (
+              {titleSaveStateReady && hasSavedCampaign && (
                 <button
+                  ref={savedCampaignButtonRef}
                   type="button"
                   onClick={() => hasCompletedCampaign ? engineRef.current?.startGame() : engineRef.current?.continueSavedCampaign()}
                   className="px-5 py-3.5 bg-[rgba(14,20,27,0.78)] text-[#f6bd45] text-sm font-semibold border border-[rgba(245,158,11,0.48)] hover:border-[#fbbf24] transition-colors cursor-pointer"
@@ -946,6 +955,16 @@ export default function App() {
                 3D Assets
               </button>
             </div>
+
+            {titleSaveStateReady && (
+              <p className="max-w-lg text-xs text-[rgba(243,240,232,0.76)] tracking-wide">
+                {hasCompletedCampaign
+                  ? 'Campaign completed. Replay Full Campaign is available.'
+                  : hasSavedCampaign
+                    ? 'Saved story available. Continue Saved Story resumes your progress.'
+                    : 'No saved story to continue yet. Start Story to begin.'}
+              </p>
+            )}
 
             <div className="text-xs text-[rgba(243,240,232,0.78)] tracking-wide">
               Bruce · Slimboy · Agovi · Kweku Storm (F1–F4 Switch · B Special) · F Vehicle · T Taxi Fare · O Cargo Delivery · M Map · U Fighting Style · WASD Move · Space Sprint · Shift Jump · C Crouch · RMB Aim · LMB Fire
