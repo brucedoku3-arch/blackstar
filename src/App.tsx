@@ -440,6 +440,10 @@ export default function App() {
       )
     ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
 
+    // Each pause subview replaces its controls. Move focus to the first action
+    // in the newly rendered view instead of leaving focus on a removed trigger.
+    (getFocusable()[0] ?? dialog).focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (pauseView === 'settings' || confirmRestart)) {
         event.preventDefault();
@@ -1115,9 +1119,11 @@ export default function App() {
         <div className="blackstar-overlay fixed inset-0 z-25 flex items-center justify-center bg-[rgba(14,20,27,0.72)] p-4 sm:p-6">
           <section
             ref={pauseDialogRef}
-            role="dialog"
+            id="blackstar-pause-dialog"
+            role={confirmRestart ? 'alertdialog' : 'dialog'}
             aria-modal="true"
             aria-labelledby="blackstar-pause-title"
+            aria-describedby={confirmRestart ? 'blackstar-restart-description' : undefined}
             tabIndex={-1}
             className="blackstar-pause-panel w-full max-w-lg max-h-full overflow-y-auto bg-[#121a22] border border-[rgba(255,255,255,0.16)] p-5 sm:p-6 flex flex-col gap-5"
           >
@@ -1126,7 +1132,7 @@ export default function App() {
                 <div className="flex flex-col gap-2">
                   <div className="text-[10px] uppercase tracking-[0.28em] text-[#f59e0b]">Session reset</div>
                   <h2 id="blackstar-pause-title" className="font-display text-3xl sm:text-4xl font-bold text-[#f3f0e8] leading-none">Restart this session?</h2>
-                  <p className="text-sm leading-relaxed text-[rgba(243,240,232,0.7)]">
+                  <p id="blackstar-restart-description" className="text-sm leading-relaxed text-[rgba(243,240,232,0.7)]">
                     The current run will be restarted. If you only wanted to change a setting, go back without resetting the session.
                   </p>
                 </div>
