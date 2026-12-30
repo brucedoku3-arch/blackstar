@@ -229,7 +229,35 @@ export type VoiceDuckFn = (active: boolean) => void;
 // callback before speechSynthesis.cancel() can dispatch its cancellation errors.
 let voicePlaybackGeneration = 0;
 const voicePlaybackTimers = new Set<number>();
-const activeVoiceDucks = new Set<VoiceDuckFn>();
+
+export class VoiceDuckCoordinator {
+  private readonly active = new Map<VoiceDuckFn, number>();
+
+  public acquire(onDuck: VoiceDuckFn | null): () => void {
+    if (!onDuck) return () => undefined;
+    this.active.set(onDuck, (this.active.get(onDuck) ?? 0) + 1);
+    onDuck(true);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const count = this.active.get(onDuck) ?? 0;
+      if (count <= 1) {
+        this.active.delete(onDuck);
+        onDuck(false);
+      } else {
+        this.active.set(onDuck, count - 1);
+      }
+    };
+  }
+
+  public clear(): void {
+    for (const onDuck of this.active.keys()) onDuck(false);
+    this.active.clear();
+  }
+}
+
+const voiceDuckCoordinator = new VoiceDuckCoordinator();
 
 function scheduleVoiceTimeout(generation: number, callback: () => void, delayMs: number): number {
   const timer = window.setTimeout(() => {
@@ -249,8 +277,7 @@ function cancelVoicePlayback(): void {
   voicePlaybackGeneration++;
   for (const timer of voicePlaybackTimers) window.clearTimeout(timer);
   voicePlaybackTimers.clear();
-  for (const onDuck of activeVoiceDucks) onDuck(false);
-  activeVoiceDucks.clear();
+  voiceDuckCoordinator.clear();
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -282,14 +309,12 @@ function speakWithFallback(
   onDuck: VoiceDuckFn | null
 ): void {
   const generation = voicePlaybackGeneration;
-  onDuck?.(true);
-  if (onDuck) activeVoiceDucks.add(onDuck);
+  const releaseDuck = voiceDuckCoordinator.acquire(onDuck);
   let duckCleared = false;
   const clearDuck = () => {
     if (duckCleared || generation !== voicePlaybackGeneration) return;
     duckCleared = true;
-    if (onDuck) activeVoiceDucks.delete(onDuck);
-    onDuck?.(false);
+    releaseDuck();
   };
 
   let fallbackFired = false;
