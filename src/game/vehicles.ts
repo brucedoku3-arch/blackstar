@@ -710,3 +710,16 @@ export function createVehicleEntity(
 }
 
 export { RADIO_STATION_NAMES as RADIO_STATIONS } from './saRadioTracks';
+
+
+/**
+ * Once the player takes control of a vehicle, ambient traffic and police AI
+ * must not reclaim it when the player exits. It becomes a parked personal car.
+ */
+export function claimVehicleForPlayer(
+  vehicle: Pick<VehicleEntity, 'isTraffic' | 'isPoliceChaser' | 'sirenOn'>,
+): void {
+  vehicle.isTraffic = false;
+  vehicle.isPoliceChaser = false;
+  vehicle.sirenOn = false;
+}

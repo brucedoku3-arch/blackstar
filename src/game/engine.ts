@@ -93,7 +93,7 @@ import {
   type VehicleKind,
   type WeaponDef,
 } from './types';
-import { createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
+import { claimVehicleForPlayer, createVehicleEntity, RADIO_STATIONS, type VehicleEntity } from './vehicles';
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
@@ -4848,6 +4848,7 @@ export class GameEngine {
 
     if (mode === 'enter') {
       this.activeVehicle = vehicle;
+      claimVehicleForPlayer(vehicle);
       this.lastDrivenVehicleId = vehicle.id;
       this.playerBody.setTranslation(
         { x: interaction.finish.x, y: interaction.finish.y, z: interaction.finish.z },
