@@ -347,13 +347,24 @@ export default function App() {
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    (dialog.querySelector<HTMLElement>('button:not([disabled])') ?? dialog).focus();
+
+    return () => {
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [hud.phase, hud.mapOpen]);
+
+  useEffect(() => {
+    if (hud.phase !== 'paused' || hud.mapOpen) return;
+
+    const dialog = pauseDialogRef.current;
+    if (!dialog) return;
+
     const getFocusable = () => Array.from(
       dialog.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
     ).filter((element) => !element.hasAttribute('hidden') && element.getAttribute('aria-hidden') !== 'true');
-
-    (getFocusable()[0] ?? dialog).focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (pauseView === 'settings' || confirmRestart)) {
@@ -383,10 +394,7 @@ export default function App() {
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      if (previouslyFocused?.isConnected) previouslyFocused.focus();
-    };
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [hud.phase, hud.mapOpen, pauseView, confirmRestart]);
 
   useEffect(() => {
