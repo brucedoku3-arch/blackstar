@@ -333,6 +333,43 @@ export default function App() {
   }, [hud.phase]);
 
   useEffect(() => {
+    if (hud.phase !== 'title') return;
+
+    // The engine writes campaign saves while pausing and when returning to title.
+    // Refresh the title actions from storage after those transitions instead of
+    // relying only on the one-time state initializer.
+    try {
+      const raw = localStorage.getItem(CAMPAIGN_SAVE_KEY);
+      if (!raw) {
+        setHasCompletedCampaign(false);
+        setHasSavedCampaign(false);
+        return;
+      }
+
+      const saved = JSON.parse(raw) as {
+        unlockedMission?: number;
+        completed?: boolean;
+        heroId?: string;
+        cash?: number;
+        respect?: number;
+      };
+      const completed = Boolean(saved.completed);
+      setHasCompletedCampaign(completed);
+      setHasSavedCampaign(
+        completed ||
+        Number(saved.unlockedMission ?? 1) > 1 ||
+        Boolean(saved.heroId) ||
+        Number(saved.cash ?? 2500) !== 2500 ||
+        Number(saved.respect ?? 0) > 0
+      );
+    } catch {
+      setHasCompletedCampaign(false);
+      setHasSavedCampaign(false);
+    }
+  }, [hud.phase]);
+
+
+  useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
 
