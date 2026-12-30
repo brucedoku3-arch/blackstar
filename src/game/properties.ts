@@ -11,6 +11,8 @@ export const GHANA_BUSINESSES: readonly GhanaBusiness[] = [
   { id: 'tamale-grain-depot', name: 'Tamale Grain Depot', city: 'Tamale', x: 182, z: 714, purchasePrice: 7000, dailyIncome: 400 },
 ] as const;
 export const MAX_BUSINESS_LEVEL = 3;
+/** Economy time is capped at a generous 100 in-game years to keep corrupted saves finite. */
+export const MAX_BUSINESS_WORLD_HOURS = 24 * 365 * 100;
 export interface BusinessPayout { currentDay: number; daysDue: number; amount: number; }
 export function getBusinessIncomeAtLevel(business: GhanaBusiness, level: number): number {
   const safeLevel = Number.isFinite(level) ? Math.max(1, Math.min(MAX_BUSINESS_LEVEL, Math.floor(level))) : 1;
@@ -53,10 +55,25 @@ export function getDailyBusinessIncome(
   const owned=ownedIds instanceof Set?ownedIds:new Set(ownedIds);
   return GHANA_BUSINESSES.reduce((sum,b)=>sum+(owned.has(b.id)?getBusinessIncomeAtLevel(b,levels.get(b.id)??1):0),0);
 }
+/** Clamp persisted economy time before it can overflow payout calculations. */
+export function sanitizeBusinessWorldHours(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(MAX_BUSINESS_WORLD_HOURS, value))
+    : 0;
+}
+
 export function getBusinessPayout(totalGameHours:number,paidThroughDay:number,dailyIncome:number):BusinessPayout {
-  const hours=Number.isFinite(totalGameHours)?Math.max(0,totalGameHours):0;
-  const paid=Number.isFinite(paidThroughDay)?Math.max(0,Math.floor(paidThroughDay)):0;
-  const income=Number.isFinite(dailyIncome)?Math.max(0,Math.floor(dailyIncome)):0;
-  const currentDay=Math.floor(hours/24),daysDue=Math.max(0,currentDay-paid);
+  const hours=sanitizeBusinessWorldHours(totalGameHours);
+  const currentDay=Math.floor(hours/24);
+  const paid=Number.isFinite(paidThroughDay)
+    ? Math.max(0, Math.min(currentDay, Math.floor(paidThroughDay)))
+    : 0;
+  // No valid ownership/upgrade combination can exceed this game's full-fleet income.
+  const maxDailyIncome=getDailyBusinessIncome(GHANA_BUSINESSES.map((business)=>business.id),
+    new Map(GHANA_BUSINESSES.map((business)=>[business.id,MAX_BUSINESS_LEVEL])));
+  const income=Number.isFinite(dailyIncome)
+    ? Math.max(0, Math.min(maxDailyIncome, Math.floor(dailyIncome)))
+    : 0;
+  const daysDue=Math.max(0,currentDay-paid);
   return {currentDay,daysDue,amount:daysDue*income};
 }
