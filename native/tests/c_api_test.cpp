@@ -70,6 +70,14 @@ int main() {
         &vehicle_x, &vehicle_z, &vehicle_vx, &vehicle_vz, &vehicle_yaw, &nitro);
     require(vehicle_z > 0 && vehicle_vz > 0, "C ABI exposes native vehicle motion");
 
+    double reverse_z = 0.0;
+    double reverse_vz = 0.0;
+    bs_vehicle_motion_step(0, 0, 0, 0, 0, 0, 28, 10, 16.5, 26, 2.35, 7.4, 1.8,
+        -1, 0, 0, 0, 0, 1.0 / 60.0, 1, 0,
+        nullptr, &reverse_z, nullptr, &reverse_vz, nullptr, nullptr);
+    require(reverse_z < 0 && reverse_vz < 0,
+        "C ABI supports reverse motion and optional output pointers");
+
     double traffic_target = 0, traffic_acceleration = 0, traffic_steering = 0;
     const int traffic_state = bs_traffic_agent_step(8, 16, 0, 8, 2, 3.8, 1.15, 5, 9, 1.2, 0.8,
         1, &traffic_target, &traffic_acceleration, &traffic_steering);
@@ -84,6 +92,12 @@ int main() {
     require(bs_pedestrian_navigation_step(1, 0, 0, 0, 0, 10, 0, 3, 8, 0.5,
         1.0 / 60.0, 1, obstacle, navigation_output) == 1 && navigation_output[0] > 0 &&
         navigation_output[6] == 1, "C ABI exposes pedestrian navigation and obstacle avoidance");
+    require(bs_pedestrian_navigation_step(4, 0, 0, 0, 0, 10, 0, 3, 8, 0.5,
+        1.0 / 60.0, 1, obstacle, navigation_output) == 0,
+        "C ABI rejects unknown pedestrian navigation modes");
+    require(bs_pedestrian_navigation_step(1, 0, 0, 0, 0, 10, 0, 3, 8, 0.5,
+        1.0 / 60.0, 129, obstacle, navigation_output) == 0,
+        "C ABI rejects obstacle counts beyond its fixed safety limit");
 
     std::cout << "All BLACKSTAR C ABI tests passed.\n";
     return EXIT_SUCCESS;
