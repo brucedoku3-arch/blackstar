@@ -37,7 +37,8 @@ export function initializeNativeCore(): Promise<boolean> {
 
   initialization = (async () => {
     try {
-      const generated = await import(/* @vite-ignore */ '/native/blackstar.js') as {
+      const moduleUrl = '/native/blackstar.js';
+      const generated = await import(/* @vite-ignore */ moduleUrl) as {
         default?: EmscriptenFactory;
       };
       if (typeof generated.default !== 'function') return false;
