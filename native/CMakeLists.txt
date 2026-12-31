@@ -1,16 +1,18 @@
 cmake_minimum_required(VERSION 3.20)
-project(blackstar_native_core VERSION 0.1.0 LANGUAGES CXX)
+project(blackstar_native_core VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(blackstar_core STATIC
+set(BLACKSTAR_CORE_SOURCES
   src/c_api.cpp
   src/input_bindings.cpp
   src/pedestrian_behavior.cpp
   src/world_simulation.cpp
 )
+
+add_library(blackstar_core STATIC ${BLACKSTAR_CORE_SOURCES})
 target_include_directories(blackstar_core PUBLIC include)
 target_compile_features(blackstar_core PUBLIC cxx_std_17)
 
@@ -18,6 +20,31 @@ if(MSVC)
   target_compile_options(blackstar_core PRIVATE /W4 /permissive-)
 else()
   target_compile_options(blackstar_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# Optional browser/Electron WebAssembly build. Activate Emscripten's SDK and run:
+#   emcmake cmake -S native -B native/build-wasm -DBUILD_TESTING=OFF
+#   cmake --build native/build-wasm --config Release
+# The generated JS/WASM pair is written to public/native and is loaded lazily by
+# src/game/nativeCore.ts. Normal Vite builds do not require Emscripten.
+if(EMSCRIPTEN)
+  add_executable(blackstar_wasm ${BLACKSTAR_CORE_SOURCES})
+  target_include_directories(blackstar_wasm PRIVATE include)
+  target_compile_features(blackstar_wasm PRIVATE cxx_std_17)
+  target_link_options(blackstar_wasm PRIVATE
+    "--no-entry"
+    "-sMODULARIZE=1"
+    "-sEXPORT_ES6=1"
+    "-sENVIRONMENT=web,worker"
+    "-sALLOW_MEMORY_GROWTH=1"
+    "-sEXPORTED_FUNCTIONS=['_bs_native_api_version','_bs_pedestrian_response_state','_bs_pedestrian_response_duration','_bs_ambient_time_band','_bs_traffic_following_speed']"
+    "-sEXPORTED_RUNTIME_METHODS=['ccall']"
+  )
+  set_target_properties(blackstar_wasm PROPERTIES
+    OUTPUT_NAME "blackstar"
+    SUFFIX ".js"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/native"
+  )
 endif()
 
 include(CTest)
