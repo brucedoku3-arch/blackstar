@@ -59,6 +59,13 @@ int main() {
         escape_a.desired_velocity_z == escape_b.desired_velocity_z,
         "coincident flee direction is repeatable");
 
+    const NavigationInput inside_footprint{{5, 0}, {0, 0}, {10, 0},
+        NavigationMode::Seek, 3, 8, 0.5, 1.0 / 60.0};
+    const auto recovered = steer_pedestrian(inside_footprint, obstacles);
+    require(recovered.obstacle_avoided &&
+        std::hypot(recovered.desired_velocity_x, recovered.desired_velocity_z) > 0.0,
+        "pedestrian already inside a blocking footprint can choose an exit corner");
+
     const std::vector<ObstacleFootprint> blocked_corners{
         {{5, 0}, 1.0, 2.0},
         {{3.15, -2.85}, 0.5, 0.5},
