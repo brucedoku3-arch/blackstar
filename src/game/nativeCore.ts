@@ -21,7 +21,7 @@ interface EmscriptenModule {
   stackAlloc(size: number): number;
   stackRestore(pointer: number): void;
   getValue(pointer: number, type: 'double'): number;
-  setValue(pointer: number, type: 'double', value: number): void;
+  setValue(pointer: number, value: number, type: 'double'): void;
 }
 
 type EmscriptenFactory = () => Promise<EmscriptenModule>;
@@ -294,10 +294,10 @@ export function stepNativePedestrianNavigation(
   try {
     selected.forEach((obstacle, index) => {
       const pointer = obstacleBase + index * 32;
-      nativeModule!.setValue(pointer, 'double', obstacle.centerX);
-      nativeModule!.setValue(pointer + 8, 'double', obstacle.centerZ);
-      nativeModule!.setValue(pointer + 16, 'double', obstacle.halfWidth);
-      nativeModule!.setValue(pointer + 24, 'double', obstacle.halfDepth);
+      nativeModule!.setValue(pointer, obstacle.centerX, 'double');
+      nativeModule!.setValue(pointer + 8, obstacle.centerZ, 'double');
+      nativeModule!.setValue(pointer + 16, obstacle.halfWidth, 'double');
+      nativeModule!.setValue(pointer + 24, obstacle.halfDepth, 'double');
     });
     const modes = { hold: 0, seek: 1, flee: 2, returnToRoute: 3 } as const;
     const ok = nativeModule.ccall('bs_pedestrian_navigation_step', 'number',
