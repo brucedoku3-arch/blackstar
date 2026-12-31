@@ -18,6 +18,14 @@ PlayerMotionState step_player_motion(
     PlayerMotionState state,
     const PlayerMotionInput& input
 ) {
+    if (!std::isfinite(state.velocity_x) || !std::isfinite(state.velocity_z) ||
+        !std::isfinite(state.stamina) || !std::isfinite(input.forward) ||
+        !std::isfinite(input.strafe) || !std::isfinite(input.move_speed) ||
+        !std::isfinite(input.sprint_multiplier) || !std::isfinite(input.acceleration) ||
+        !std::isfinite(input.ground_friction) || !std::isfinite(input.air_control) ||
+        !std::isfinite(input.delta_seconds)) {
+        return state;
+    }
     const double dt = std::max(0.0, std::min(input.delta_seconds, 0.1));
     if (dt <= 0.0) return state;
 
