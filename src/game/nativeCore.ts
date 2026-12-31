@@ -256,7 +256,7 @@ export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
     const tiers = ['full', 'reduced', 'dormant'] as const;
     return {
       tier: tiers[tierId], tierId,
-      tickIntervalSeconds: tierId === 0 ? 1 / 30 : tierId === 1 ? 0.20 : 1.0,
+      tickIntervalSeconds: tierId === 0 ? (input.playerFocused || input.missionRelevant ? 1 / 60 : 1 / 30) : tierId === 1 ? 0.20 : 1.0,
       updateAi: tierId !== 2, updatePhysics: tierId === 0,
       updateAnimation: tierId === 0, updateAudio: tierId === 0,
     };
