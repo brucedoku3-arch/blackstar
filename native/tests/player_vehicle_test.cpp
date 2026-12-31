@@ -60,6 +60,21 @@ int main() {
         safe_vehicle.velocity_x == car.velocity_x && safe_vehicle.velocity_z == car.velocity_z,
         "non-finite vehicle controls preserve the last valid state");
 
+    VehicleMotionState reversing{0, 0, 0, 0, 0, 0};
+    const VehicleControl reverse{ -1.0, 0.0, false, false, false, 1.0 / 60.0, 1.0, 0.0 };
+    for (int i = 0; i < 30; ++i) reversing = step_vehicle_motion(reversing, taxi, reverse);
+    require(reversing.velocity_z < 0.0 &&
+        std::abs(reversing.velocity_z) <= taxi.reverse_speed,
+        "reverse throttle accelerates backward within the reverse speed limit");
+
+    VehicleMotionState lateral{0, 0, 8.0, 4.0, 0, 0};
+    auto normal_grip = step_vehicle_motion(lateral, taxi,
+        {0, 0, false, false, false, 1.0 / 60.0, 1.0, 0.0});
+    auto drift_grip = step_vehicle_motion(lateral, taxi,
+        {0, 0, false, true, false, 1.0 / 60.0, 1.0, 0.0});
+    require(std::abs(drift_grip.velocity_x) > std::abs(normal_grip.velocity_x),
+        "handbrake preserves more lateral speed for a controlled drift");
+
     std::cout << "Player and vehicle native simulation tests passed.\n";
     return 0;
 }
