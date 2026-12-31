@@ -58,6 +58,18 @@ int main() {
     require(bs_traffic_following_speed(20.0, 0.0, 0.0, 3.8, 1.15) == 0.0,
         "C ABI exposes traffic following query");
 
+    double player_x = 0.0;
+    double player_z = 0.0;
+    const double stamina = bs_player_motion_step(0, 0, 100, 1, 0, 5, 1, 8, 12, 1,
+        1.0 / 60.0, 1, 0, &player_x, &player_z);
+    require(player_z > 0 && stamina == 100, "C ABI exposes native player motion");
+
+    double vehicle_x = 0, vehicle_z = 0, vehicle_vx = 0, vehicle_vz = 0, vehicle_yaw = 0, nitro = 50;
+    bs_vehicle_motion_step(0, 0, 0, 0, 0, nitro, 28, 10, 16.5, 26, 2.35, 7.4, 1.8,
+        1, 0, 0, 0, 0, 1.0 / 60.0, 1, 0.1,
+        &vehicle_x, &vehicle_z, &vehicle_vx, &vehicle_vz, &vehicle_yaw, &nitro);
+    require(vehicle_z > 0 && vehicle_vz > 0, "C ABI exposes native vehicle motion");
+
     std::cout << "All BLACKSTAR C ABI tests passed.\n";
     return EXIT_SUCCESS;
 }
