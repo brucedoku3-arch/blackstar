@@ -16,6 +16,11 @@ double wrap_angle(double angle) {
     while (angle < -kPi) angle += 2.0 * kPi;
     return angle;
 }
+
+double brake_toward_zero(double speed, double reduction) {
+    if (std::abs(speed) <= reduction) return 0.0;
+    return speed - std::copysign(reduction, speed);
+}
 }
 
 VehicleMotionState step_vehicle_motion(
@@ -54,15 +59,12 @@ VehicleMotionState step_vehicle_motion(
     const double acceleration = std::max(0.0, handling.acceleration) * surface *
         (nitro_boosting ? 1.55 : 1.0);
 
-    // Preserve BLACKSTAR's existing drive model: handbrake decelerates,
-    // opposite throttle brakes before reverse, and neutral coasts with drag.
+    // Preserve the drive model while ensuring braking never reverses velocity
+    // in a single step. Opposite throttle brakes to rest before reverse engages.
     if (control.handbrake) {
-        const double reduction = brake * 0.65 * dt;
-        if (std::abs(forward_speed) <= reduction) forward_speed = 0.0;
-        else forward_speed -= std::copysign(reduction, forward_speed);
+        forward_speed = brake_toward_zero(forward_speed, brake * 0.65 * dt);
     } else if (control.braking) {
-        const double reduction = brake * dt;
-        forward_speed = std::max(0.0, forward_speed - reduction);
+        forward_speed = brake_toward_zero(forward_speed, brake * dt);
     } else if (throttle > 0.0) {
         if (forward_speed < 0.0) {
             forward_speed = std::min(0.0, forward_speed + brake * dt);
@@ -72,7 +74,7 @@ VehicleMotionState step_vehicle_motion(
         }
     } else if (throttle < 0.0) {
         if (forward_speed > 0.5) {
-            forward_speed -= brake * (-throttle) * dt;
+            forward_speed = brake_toward_zero(forward_speed, brake * (-throttle) * dt);
         } else {
             forward_speed = std::max(-std::max(0.0, handling.reverse_speed),
                 forward_speed + acceleration * throttle * 0.6 * dt);
@@ -82,7 +84,6 @@ VehicleMotionState step_vehicle_motion(
     }
 
     if (nitro_boosting) {
-        // Nitro multiplies the same effective power curve used by the host model.
         state.nitro = std::max(0.0, state.nitro - 32.0 * dt);
     } else {
         state.nitro = std::min(100.0, state.nitro + 9.0 * dt);
