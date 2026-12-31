@@ -4929,7 +4929,8 @@ export class GameEngine {
       for (const box of this.nativeCityObstacleFootprints) {
         const ox = bodyPos.x - box.centerX;
         const oz = bodyPos.z - box.centerZ;
-        if (ox * ox + oz * oz > 28 * 28) continue;
+        const double searchRadius = 28 + Math.hypot(box.halfWidth, box.halfDepth);
+        if (ox * ox + oz * oz > searchRadius * searchRadius) continue;
         nativeNpcObstacles.push(box);
         if (nativeNpcObstacles.length === 128) break;
       }
