@@ -68,7 +68,7 @@ void bs_vehicle_motion_step(
     double max_speed, double reverse_speed, double acceleration, double brake_force,
     double steer_rate, double lateral_grip, double handbrake_grip,
     double throttle, double steering, int braking, int handbrake, int nitro_active,
-    double delta_seconds, double surface_grip,
+    double delta_seconds, double surface_grip, double rolling_resistance,
     double* output_x, double* output_z, double* output_velocity_x, double* output_velocity_z,
     double* output_yaw, double* output_nitro
 );
