@@ -79,6 +79,12 @@ int main() {
     const int lod_tier = bs_simulation_lod_step(300, 1, 0, 0, &lod_interval, &lod_flags);
     require(lod_tier == 2 && lod_flags == 0, "C ABI exposes native world simulation LOD");
 
+    const double obstacle[] = {5, 0, 1, 2};
+    double navigation_output[7]{};
+    require(bs_pedestrian_navigation_step(1, 0, 0, 0, 0, 10, 0, 3, 8, 0.5,
+        1.0 / 60.0, 1, obstacle, navigation_output) == 1 && navigation_output[0] > 0 &&
+        navigation_output[6] == 1, "C ABI exposes pedestrian navigation and obstacle avoidance");
+
     std::cout << "All BLACKSTAR C ABI tests passed.\n";
     return EXIT_SUCCESS;
 }
