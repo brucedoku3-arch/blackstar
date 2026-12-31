@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 
 namespace {
 void require(bool condition, const char* message) {
@@ -28,6 +29,12 @@ int main() {
     const auto unchanged = step_player_motion(player, paused);
     require(std::abs(unchanged.velocity_x - before_pause.velocity_x) < 1e-9,
         "zero delta leaves player state unchanged");
+    auto invalid_player_input = run;
+    invalid_player_input.forward = std::numeric_limits<double>::quiet_NaN();
+    const auto safe_player = step_player_motion(player, invalid_player_input);
+    require(std::isfinite(safe_player.velocity_x) && std::isfinite(safe_player.velocity_z) &&
+        safe_player.velocity_x == player.velocity_x && safe_player.velocity_z == player.velocity_z,
+        "non-finite player input preserves the last valid state");
 
     VehicleHandling taxi{28.0, 10.0, 16.5, 26.0, 2.35, 7.4, 1.8};
     VehicleMotionState car{0, 0, 0, 0, 0, 50};
@@ -46,6 +53,12 @@ int main() {
     for (int i = 0; i < 120; ++i) car = step_vehicle_motion(car, taxi, stopped);
     require(std::abs(car.velocity_x) + std::abs(car.velocity_z) < 0.2,
         "brakes reduce vehicle speed");
+    auto invalid_vehicle_control = accelerate;
+    invalid_vehicle_control.steering = std::numeric_limits<double>::quiet_NaN();
+    const auto safe_vehicle = step_vehicle_motion(car, taxi, invalid_vehicle_control);
+    require(safe_vehicle.x == car.x && safe_vehicle.z == car.z &&
+        safe_vehicle.velocity_x == car.velocity_x && safe_vehicle.velocity_z == car.velocity_z,
+        "non-finite vehicle controls preserve the last valid state");
 
     std::cout << "Player and vehicle native simulation tests passed.\n";
     return 0;
