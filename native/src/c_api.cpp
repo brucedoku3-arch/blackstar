@@ -258,8 +258,11 @@ int bs_pedestrian_navigation_step(
 ) {
     if (mode < 0 || mode > 3 || obstacle_count < 0 || obstacle_count > 128 ||
         (obstacle_count > 0 && obstacle_values == nullptr) || output_values == nullptr) return 0;
-    std::vector<blackstar::ai::ObstacleFootprint> obstacles;
-    obstacles.reserve(static_cast<std::size_t>(obstacle_count));
+    thread_local std::vector<blackstar::ai::ObstacleFootprint> obstacles;
+    obstacles.clear();
+    if (obstacles.capacity() < static_cast<std::size_t>(obstacle_count)) {
+        obstacles.reserve(static_cast<std::size_t>(obstacle_count));
+    }
     for (int index = 0; index < obstacle_count; ++index) {
         const double* item = obstacle_values + static_cast<std::size_t>(index) * 4;
         obstacles.push_back({{item[0], item[1]}, item[2], item[3]});
