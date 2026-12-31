@@ -21,6 +21,7 @@ interface EmscriptenModule {
   stackAlloc(size: number): number;
   stackRestore(pointer: number): void;
   getValue(pointer: number, type: 'double'): number;
+  setValue(pointer: number, type: 'double', value: number): void;
 }
 
 type EmscriptenFactory = () => Promise<EmscriptenModule>;
@@ -264,5 +265,56 @@ export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
     };
   } finally {
     nativeModule.stackRestore(base);
+  }
+}
+
+
+export interface NativePedestrianObstacle {
+  centerX: number; centerZ: number; halfWidth: number; halfDepth: number;
+}
+
+export interface NativePedestrianNavigationInput {
+  mode: 'hold' | 'seek' | 'flee' | 'returnToRoute';
+  positionX: number; positionZ: number; velocityX: number; velocityZ: number;
+  targetX: number; targetZ: number; maxSpeed: number; maxAcceleration: number;
+  arrivalRadius: number; deltaSeconds: number;
+}
+
+export function stepNativePedestrianNavigation(
+  input: NativePedestrianNavigationInput,
+  obstacles: NativePedestrianObstacle[] = [],
+): {
+  desiredVelocityX: number; desiredVelocityZ: number; accelerationX: number; accelerationZ: number;
+  headingRadians: number; arrived: boolean; obstacleAvoided: boolean;
+} | null {
+  if (!nativeModule) return null;
+  const selected = obstacles.slice(0, 128);
+  const obstacleBase = nativeModule.stackAlloc(Math.max(1, selected.length * 32));
+  const outputBase = nativeModule.stackAlloc(56);
+  try {
+    selected.forEach((obstacle, index) => {
+      const pointer = obstacleBase + index * 32;
+      nativeModule!.setValue(pointer, 'double', obstacle.centerX);
+      nativeModule!.setValue(pointer + 8, 'double', obstacle.centerZ);
+      nativeModule!.setValue(pointer + 16, 'double', obstacle.halfWidth);
+      nativeModule!.setValue(pointer + 24, 'double', obstacle.halfDepth);
+    });
+    const modes = { hold: 0, seek: 1, flee: 2, returnToRoute: 3 } as const;
+    const ok = nativeModule.ccall('bs_pedestrian_navigation_step', 'number',
+      Array(14).fill('number') as Array<'number'>, [
+        modes[input.mode], input.positionX, input.positionZ, input.velocityX, input.velocityZ,
+        input.targetX, input.targetZ, input.maxSpeed, input.maxAcceleration, input.arrivalRadius,
+        input.deltaSeconds, selected.length, obstacleBase, outputBase,
+      ]);
+    if (ok !== 1) return null;
+    const value = (index: number) => nativeModule!.getValue(outputBase + index * 8, 'double');
+    return {
+      desiredVelocityX: value(0), desiredVelocityZ: value(1),
+      accelerationX: value(2), accelerationZ: value(3), headingRadians: value(4),
+      arrived: value(5) !== 0, obstacleAvoided: value(6) !== 0,
+    };
+  } finally {
+    nativeModule.stackRestore(outputBase);
+    nativeModule.stackRestore(obstacleBase);
   }
 }
