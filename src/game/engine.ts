@@ -4888,7 +4888,11 @@ export class GameEngine {
       // Let the solver stop pedestrians at solid geometry and resolve body-to-body contacts.
       body.setLinvel({ x: moveX, y: 0, z: moveZ }, true);
       if (poseSpeed > 2.0 && distPlayer < 62) {
-        n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, poseSpeed);
+        if (n.state === 'fightBack') {
+          n.driver?.poseStory(this.simTime * 1.9 + n.seed, 'jog');
+        } else {
+          n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, poseSpeed);
+        }
       }
     }
 
