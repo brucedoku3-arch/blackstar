@@ -18,7 +18,7 @@ set(BLACKSTAR_CORE_SOURCES
 )
 
 add_library(blackstar_core STATIC ${BLACKSTAR_CORE_SOURCES})
-target_include_directories(blackstar_core PUBLIC include)
+target_include_directories(blackstar_core PUBLIC include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(blackstar_core PUBLIC cxx_std_17)
 
 if(MSVC)
@@ -35,7 +35,7 @@ endif()
 if(EMSCRIPTEN)
   file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/native")
   add_executable(blackstar_wasm ${BLACKSTAR_CORE_SOURCES})
-  target_include_directories(blackstar_wasm PRIVATE include)
+  target_include_directories(blackstar_wasm PRIVATE include ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_features(blackstar_wasm PRIVATE cxx_std_17)
   target_link_options(blackstar_wasm PRIVATE
     "--no-entry"
