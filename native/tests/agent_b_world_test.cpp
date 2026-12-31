@@ -70,13 +70,15 @@ int main() {
 
     const auto mission = choose_simulation_lod(
         {500.0, SimulationTier::Dormant, false, true});
-    require(mission.tier == SimulationTier::Full,
-        "mission-relevant actors remain fully simulated at distance");
+    require(mission.tier == SimulationTier::Full &&
+        std::abs(mission.tick_interval_seconds - 1.0 / 60.0) < 1e-12,
+        "mission-relevant actors remain fully simulated at 60 Hz");
 
     const auto focused = choose_simulation_lod(
         {500.0, SimulationTier::Dormant, true, false});
-    require(focused.tier == SimulationTier::Full,
-        "player-focused actors remain fully simulated at distance");
+    require(focused.tier == SimulationTier::Full &&
+        std::abs(focused.tick_interval_seconds - 1.0 / 60.0) < 1e-12,
+        "player-focused actors remain fully simulated at 60 Hz");
 
     const auto invalid = choose_simulation_lod(
         {std::numeric_limits<double>::quiet_NaN(), SimulationTier::Full, false, false});
