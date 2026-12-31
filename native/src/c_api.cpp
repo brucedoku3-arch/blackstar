@@ -10,6 +10,7 @@
 #include "world/simulation_lod.hpp"
 
 #include <cstring>
+#include <vector>
 #include <optional>
 #include <string>
 #include <utility>
@@ -246,6 +247,36 @@ double bs_traffic_following_speed(
         minimum_gap,
         time_headway
     );
+}
+
+
+int bs_pedestrian_navigation_step(
+    int mode, double position_x, double position_z, double velocity_x, double velocity_z,
+    double target_x, double target_z, double max_speed, double max_acceleration,
+    double arrival_radius, double delta_seconds, int obstacle_count,
+    const double* obstacle_values, double* output_values
+) {
+    if (mode < 0 || mode > 3 || obstacle_count < 0 || obstacle_count > 128 ||
+        (obstacle_count > 0 && obstacle_values == nullptr) || output_values == nullptr) return 0;
+    std::vector<blackstar::ai::ObstacleFootprint> obstacles;
+    obstacles.reserve(static_cast<std::size_t>(obstacle_count));
+    for (int index = 0; index < obstacle_count; ++index) {
+        const double* item = obstacle_values + static_cast<std::size_t>(index) * 4;
+        obstacles.push_back({{item[0], item[1]}, item[2], item[3]});
+    }
+    const auto result = blackstar::ai::steer_pedestrian({
+        {position_x, position_z}, {velocity_x, velocity_z}, {target_x, target_z},
+        static_cast<blackstar::ai::NavigationMode>(mode), max_speed, max_acceleration,
+        arrival_radius, delta_seconds
+    }, obstacles);
+    output_values[0] = result.desired_velocity_x;
+    output_values[1] = result.desired_velocity_z;
+    output_values[2] = result.acceleration_x;
+    output_values[3] = result.acceleration_z;
+    output_values[4] = result.heading_radians;
+    output_values[5] = result.arrived ? 1.0 : 0.0;
+    output_values[6] = result.obstacle_avoided ? 1.0 : 0.0;
+    return 1;
 }
 
 int bs_traffic_agent_step(
