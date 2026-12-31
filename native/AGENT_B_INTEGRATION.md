@@ -58,19 +58,17 @@ Implemented on the Agent A integration branch:
 - Engine call sites exist for traffic control, pedestrian navigation and NPC
   simulation LOD. Rapier remains authoritative.
 
-Remaining integration caveats:
-- The engine currently passes laneCenterOffset as zero to the traffic
-  controller. Longitudinal following/braking is live; lane-centering logic is
-  implemented and tested but will not influence steering until the host
-  calculates a real lateral offset from the active road lane.
-- The engine currently builds the native obstacle list from all city boxes
-  each frame, while the WASM wrapper caps each NPC call at 128 obstacles.
-  Cache the transformed footprint list and filter nearby obstacles per NPC
-  before passing it to WASM to avoid repeated allocations and missing nearby
-  obstacles that fall beyond the first 128 entries.
-- If the optional WASM artifact is unavailable, the NPC LOD wrapper returns
-  null and the engine currently falls back to full-rate NPC updates. Preserve
-  or add the previous TypeScript LOD scheduling for non-WASM builds.
+Runtime integration notes:
+- Traffic lane offset is calculated from each vehicle's active route segment,
+  so native lane-centering output influences ambient traffic heading.
+- Expanded city obstacle footprints are cached when static city geometry is
+  built. Each NPC reuses a scratch list containing only nearby footprints,
+  bounded to the 128-obstacle C ABI contract.
+- The LOD bridge preserves the same hysteresis and distance tiers in TypeScript
+  when the optional WebAssembly module is unavailable, so preview builds retain
+  reduced/dormant scheduling instead of reverting to full-rate NPC updates.
+- Rapier remains responsible for physical collision resolution; native
+  pedestrian navigation supplies steering intent and bounded acceleration.
 
 ## Tests and validation
 
