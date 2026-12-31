@@ -46,7 +46,8 @@ int main() {
     const VehicleControl turn{0.6, 0.8, false, false, true, 1.0 / 60.0, 1.0};
     for (int i = 0; i < 30; ++i) car = step_vehicle_motion(car, taxi, turn);
     require(std::abs(car.yaw - straight_yaw) > 0.01, "steering changes vehicle heading");
-    require(car.nitro < 50.0, "nitro boost consumes stored nitro");
+    require(car.nitro < nitro_before_turn, "nitro boost consumes stored nitro");
+    const double nitro_before_turn = car.nitro;
     auto stopped = accelerate;
     stopped.braking = true;
     stopped.throttle = 0.0;
@@ -84,6 +85,12 @@ int main() {
     require(progressively_braked.velocity_z < 0.0 &&
         std::abs(progressively_braked.velocity_z) < std::abs(reverse_braking.velocity_z),
         "service brakes progressively reduce reverse speed without snapping to zero");
+
+    VehicleMotionState large_yaw{0, 0, 0, 0, 1.0e300, 0};
+    const auto normalized_yaw = step_vehicle_motion(large_yaw, taxi, accelerate);
+    require(std::isfinite(normalized_yaw.yaw) &&
+        std::abs(normalized_yaw.yaw) <= 3.14159265358979323846,
+        "very large finite yaw is normalized in constant time");
 
     VehicleMotionState lateral{0, 0, 8.0, 4.0, 0, 0};
     auto normal_grip = step_vehicle_motion(lateral, taxi,
