@@ -91,6 +91,16 @@ double bs_traffic_following_speed(
     double time_headway
 );
 
+// Pedestrian navigation mode: Hold=0, Seek=1, Flee=2, ReturnToRoute=3.
+// Each obstacle is four doubles: center_x, center_z, half_width, half_depth.
+// Output is seven doubles: desired_vx, desired_vz, accel_x, accel_z, heading, arrived, avoided.
+int bs_pedestrian_navigation_step(
+    int mode, double position_x, double position_z, double velocity_x, double velocity_z,
+    double target_x, double target_z, double max_speed, double max_acceleration,
+    double arrival_radius, double delta_seconds, int obstacle_count,
+    const double* obstacle_values, double* output_values
+);
+
 // Traffic controller returns Cruise=0, Follow=1, Brake=2, Stopped=3.
 int bs_traffic_agent_step(
     double speed, double cruise_speed, double lane_center_offset,
