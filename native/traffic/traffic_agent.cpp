@@ -24,7 +24,9 @@ TrafficAgentOutput update_traffic_agent(const TrafficAgentInput& in) {
                              -in.braking_limit, in.acceleration_limit);
     out.steering = clamp(-in.lane_center_offset * in.lane_response, -1.0, 1.0);
     if (target <= 0.05 && in.speed <= 0.15) out.state = TrafficMotionState::Stopped;
-    else if (out.acceleration < -0.35) out.state = TrafficMotionState::Brake;
+    else if (in.has_leader && target < cruise - 0.1 && out.acceleration >= -3.5)
+        out.state = TrafficMotionState::Follow;
+    else if (out.acceleration < -3.5) out.state = TrafficMotionState::Brake;
     else if (in.has_leader && target < cruise - 0.1) out.state = TrafficMotionState::Follow;
     else out.state = TrafficMotionState::Cruise;
     return out;
