@@ -8,6 +8,10 @@ namespace {
 double clamp_axis(double value) {
     return std::max(-1.0, std::min(1.0, value));
 }
+double move_toward(double current, double target, double max_delta) {
+    if (std::abs(target - current) <= max_delta) return target;
+    return current + std::copysign(max_delta, target - current);
+}
 }
 
 PlayerMotionState step_player_motion(
@@ -26,16 +30,9 @@ PlayerMotionState step_player_motion(
         ? std::max(1.0, input.sprint_multiplier) : 1.0;
     const double target_x = strafe * normalizer * input.move_speed * sprint;
     const double target_z = forward * normalizer * input.move_speed * sprint;
-    const double response = std::max(0.0, input.acceleration) * control * dt;
-    state.velocity_x += (target_x - state.velocity_x) * std::min(1.0, response);
-    state.velocity_z += (target_z - state.velocity_z) * std::min(1.0, response);
-
-    if (input_length < 1e-6) {
-        const double friction = std::max(0.0, input.ground_friction) * (input.grounded ? 1.0 : 0.12);
-        const double damping = std::exp(-friction * dt);
-        state.velocity_x *= damping;
-        state.velocity_z *= damping;
-    }
+    const double max_delta = std::max(0.0, input.acceleration) * control * dt;
+    state.velocity_x = move_toward(state.velocity_x, target_x, max_delta);
+    state.velocity_z = move_toward(state.velocity_z, target_z, max_delta);
 
     state.stamina = std::max(0.0, std::min(100.0, state.stamina));
     if (input.sprinting && input_length > 1e-6 && state.stamina > 0.0) {
