@@ -35,7 +35,8 @@ VehicleMotionState step_vehicle_motion(
         !std::isfinite(handling.max_speed) || !std::isfinite(handling.reverse_speed) ||
         !std::isfinite(handling.acceleration) || !std::isfinite(handling.brake_force) ||
         !std::isfinite(handling.steer_rate) || !std::isfinite(handling.lateral_grip) ||
-        !std::isfinite(handling.handbrake_grip) || !std::isfinite(surface)) return state;
+        !std::isfinite(handling.handbrake_grip) || !std::isfinite(surface) ||
+        !std::isfinite(control.rolling_resistance)) return state;
 
     const double forward_x = std::sin(state.yaw);
     const double forward_z = std::cos(state.yaw);
@@ -72,7 +73,7 @@ VehicleMotionState step_vehicle_motion(
                 forward_speed + acceleration * throttle * 0.6 * dt);
         }
     } else {
-        forward_speed *= std::exp(-1.15 * dt);
+        forward_speed *= std::exp(-(1.15 + std::max(0.0, control.rolling_resistance) * 2.2) * dt);
     }
 
     if (nitro_boosting) {
