@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, isPursuitPathBlocked, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
+import { choosePoliceSpawnPosition, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, isPursuitPathBlocked, shouldResolveVehicleCollisionPair } from './worldSimulation';
 import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -99,7 +99,8 @@ import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RA
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
-import { getPedestrianThreatResponse, isPedestrianAimedAt } from './pedestrianBehavior';
+import { isPedestrianAimedAt } from './pedestrianBehavior';
+import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion, stepNativeVehicleMotion, stepNativeTrafficAgent, stepNativeSimulationLod, stepNativePedestrianNavigation } from './nativeCore';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -460,7 +461,10 @@ export class GameEngine {
   // Open-world Accra city, vehicles, traffic & Wanted pursuit state
   private accraCity!: AccraCityResult;
   private cityBoxes: Array<{ x: number; z: number; hw: number; hd: number; h: number }> = [];
+  private nativeCityObstacleFootprints: Array<{ centerX: number; centerZ: number; halfWidth: number; halfDepth: number }> = [];
+  private nativeNpcObstacleScratch: Array<{ centerX: number; centerZ: number; halfWidth: number; halfDepth: number }> = [];
   private vehicles: VehicleEntity[] = [];
+  private trafficLodState = new Map<number, { tier: number; elapsed: number }>();
   private activeVehicle: VehicleEntity | null = null;
   private lastDrivenVehicleId: number | null = null;
   private nearestVehicle: VehicleEntity | null = null;
@@ -496,6 +500,7 @@ export class GameEngine {
   private voiceBank = new NPCVoiceBank();
   private scannerStitcher = new PoliceScannerStitcher();
   private npcs: PedestrianAgent[] = [];
+  private npcLodState = new Map<number, { tier: number; elapsed: number }>();
   // Dynamic locked-rotation bodies give pedestrians real world/player collision instead of visual-only movement.
   private npcBodies = new Map<number, RAPIER.RigidBody>();
   private npcMapByCollider = new Map<number, PedestrianAgent>();
@@ -535,6 +540,10 @@ export class GameEngine {
   }
 
   private async init(): Promise<void> {
+    // Bring up the optional C++ gameplay core before the first simulation tick.
+    // The bridge resolves to the existing TypeScript implementations when the
+    // Emscripten artifact is absent, so preview/dev builds remain playable.
+    await initializeNativeCore();
     this.isSoftwareGl = detectLowEndGraphics();
 
     // 1. Setup Three.js Renderer (with safe fallback if Chromium throttled/blocked the previous context)
@@ -902,6 +911,11 @@ export class GameEngine {
       );
       this.cityBoxes.push({ x: c.x, z: c.z, hw: c.w * 0.5, hd: c.d * 0.5, h: c.h });
     }
+    // Cache expanded native footprints once when static city geometry is built.
+    this.nativeCityObstacleFootprints = this.cityBoxes.map((box) => ({
+      centerX: box.x, centerZ: box.z, halfWidth: box.hw + 0.42, halfDepth: box.hd + 0.42,
+    }));
+    this.nativeNpcObstacleScratch.length = 0;
   }
 
   private rebuildProps(): void {
@@ -4345,6 +4359,7 @@ export class GameEngine {
   }
 
   private spawnAccraVehicles(): void {
+    this.trafficLodState.clear();
     // Clear any existing vehicles first
     for (const v of this.vehicles) {
       this.scene.remove(v.root);
@@ -4424,6 +4439,7 @@ export class GameEngine {
   }
 
   private spawnAccraNpcs(): void {
+    this.npcLodState.clear();
     for (const n of this.npcs) this.scene.remove(n.root);
     for (const body of this.npcBodies.values()) {
       if (this.world.bodies.contains(body.handle)) this.world.removeRigidBody(body);
@@ -4737,7 +4753,36 @@ export class GameEngine {
       const bodyPos = body.translation();
       n.root.position.set(bodyPos.x, bodyPos.y - 0.78, bodyPos.z);
       const distPlayer = Math.hypot(bodyPos.x - pPos.x, bodyPos.z - pPos.z);
-      if (n.barkCooldown > 0) n.barkCooldown -= dt;
+      let npcDt = dt;
+      const npcLodState = this.npcLodState.get(n.id) ?? { tier: 2, elapsed: 0 };
+      const npcLod = stepNativeSimulationLod({
+        distanceToPlayer: distPlayer,
+        previousTier: npcLodState.tier,
+        playerFocused: this.activeNpcId === n.id || (this.isAiming && distPlayer < 42),
+        missionRelevant: n.role === 'cop' && this.wantedLevel > 0,
+      });
+      if (npcLod) {
+        npcLodState.tier = npcLod.tierId;
+        npcLodState.elapsed += dt;
+        if (npcLod.tier === 'dormant') {
+          npcLodState.elapsed = 0;
+          this.npcLodState.set(n.id, npcLodState);
+          body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          continue;
+        }
+        if (npcLod.tier === 'reduced') {
+          if (npcLodState.elapsed < npcLod.tickIntervalSeconds) {
+            this.npcLodState.set(n.id, npcLodState);
+            continue;
+          }
+          npcDt = npcLodState.elapsed;
+          npcLodState.elapsed = 0;
+        } else {
+          npcLodState.elapsed = 0;
+        }
+        this.npcLodState.set(n.id, npcLodState);
+      }
+      if (n.barkCooldown > 0) n.barkCooldown -= npcDt;
 
       if (distPlayer < closestDist && n.state !== 'fleePanic' && !this.activeVehicle) {
         closestDist = distPlayer;
@@ -4747,6 +4792,9 @@ export class GameEngine {
       let moveX = 0;
       let moveZ = 0;
       let poseSpeed = 0;
+      let nativeNavigationMode: 'seek' | 'flee' | null = null;
+      let nativeNavigationTargetX = 0;
+      let nativeNavigationTargetZ = 0;
 
       // Foot patrols actively close in when a wanted incident is nearby. They
       // pursue the live vehicle position when Bruce is driving, not the parked
@@ -4776,7 +4824,7 @@ export class GameEngine {
           n.root.rotation.y,
           Math.atan2(aim.x - bodyPos.x, aim.z - bodyPos.z),
           9.0,
-          dt,
+          npcDt,
         );
         if (n.barkCooldown <= 0) {
           n.barkCooldown = 6.5;
@@ -4787,7 +4835,7 @@ export class GameEngine {
           n.root.rotation.y,
           Math.atan2(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z),
           10,
-          dt,
+          npcDt,
         );
         n.driver?.poseStory(this.simTime + n.seed, 'panicked');
         // At higher wanted tiers officers close distance and use a controlled
@@ -4801,8 +4849,8 @@ export class GameEngine {
           }
         }
       } else if (n.state === 'fightBack') {
-        n.stateTimer -= dt;
-        n.attackCooldown = Math.max(0, (n.attackCooldown ?? 0) - dt);
+        n.stateTimer -= npcDt;
+        n.attackCooldown = Math.max(0, (n.attackCooldown ?? 0) - npcDt);
         const target = this.activeVehicle?.pos ?? pPos;
         const dx = target.x - bodyPos.x;
         const dz = target.z - bodyPos.z;
@@ -4818,30 +4866,33 @@ export class GameEngine {
           this.damagePlayer(6);
           this.setStatusNote(`${n.name} is fighting back · Break away`, 1.1);
         }
-        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 9, dt);
+        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 9, npcDt);
         if (n.stateTimer <= 0) {
           n.state = 'wander';
           n.attackCooldown = 0;
         }
       } else if (n.state === 'fleePanic') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         const fleeSpeed = 5.6;
         moveX = n.fleeDirX * fleeSpeed;
         moveZ = n.fleeDirZ * fleeSpeed;
+        nativeNavigationMode = 'flee';
+        nativeNavigationTargetX = bodyPos.x - n.fleeDirX * 10;
+        nativeNavigationTargetZ = bodyPos.z - n.fleeDirZ * 10;
         poseSpeed = fleeSpeed;
-        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(n.fleeDirX, n.fleeDirZ), 10, dt);
+        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(n.fleeDirX, n.fleeDirZ), 10, npcDt);
         if (n.stateTimer <= 0) n.state = 'wander';
       } else if (n.state === 'cower') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         if (distPlayer < 55) n.driver?.poseStory(this.simTime + n.seed, 'panicked');
         if (n.stateTimer <= 0) n.state = 'wander';
       } else if (n.state === 'idleChat') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         n.root.rotation.y = dampAngle(
           n.root.rotation.y,
           Math.atan2(pPos.x - bodyPos.x, pPos.z - bodyPos.z),
           6.5,
-          dt
+          npcDt
         );
         n.driver?.poseStory(this.simTime + n.seed, 'talking');
         if (n.stateTimer <= 0 || distPlayer > 8.5) n.state = 'wander';
@@ -4856,8 +4907,12 @@ export class GameEngine {
           moveX = (dx / d) * n.speed;
           moveZ = (dz / d) * n.speed;
           poseSpeed = n.speed;
-          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 6.5, dt);
+          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 6.5, npcDt);
         }
+        const navigationWaypoint = n.path[n.wpIdx % n.path.length];
+        nativeNavigationMode = 'seek';
+        nativeNavigationTargetX = navigationWaypoint[0];
+        nativeNavigationTargetZ = navigationWaypoint[1];
         if (distPlayer < 60) n.driver?.poseCivilian(this.simTime + n.seed, n.speed);
         if (distPlayer < 5.5 && n.barkCooldown <= 0 && this.phase === 'playing') {
           n.barkCooldown = 9 + Math.random() * 8;
@@ -4865,9 +4920,50 @@ export class GameEngine {
         }
       }
 
-      // Steer around building footprints instead of repeatedly pushing into a blocked waypoint.
+      const nativeMaxSpeed = nativeNavigationMode === 'flee' ? 5.6 : n.speed;
+      const currentNpcVelocity = body.linvel();
+      // Reuse one bounded scratch array; only footprints within the local steering
+      // radius are copied into WASM, avoiding a full-city map/allocation per NPC.
+      const nativeNpcObstacles = this.nativeNpcObstacleScratch;
+      nativeNpcObstacles.length = 0;
+      for (const box of this.nativeCityObstacleFootprints) {
+        const ox = bodyPos.x - box.centerX;
+        const oz = bodyPos.z - box.centerZ;
+        const searchRadius = 28 + Math.hypot(box.halfWidth, box.halfDepth);
+        if (ox * ox + oz * oz > searchRadius * searchRadius) continue;
+        nativeNpcObstacles.push(box);
+        if (nativeNpcObstacles.length === 128) break;
+      }
+      const nativeNavigation = nativeNavigationMode
+        ? stepNativePedestrianNavigation({
+            mode: nativeNavigationMode,
+            positionX: bodyPos.x, positionZ: bodyPos.z,
+            velocityX: currentNpcVelocity.x, velocityZ: currentNpcVelocity.z,
+            targetX: nativeNavigationTargetX, targetZ: nativeNavigationTargetZ,
+            maxSpeed: nativeMaxSpeed,
+            maxAcceleration: 8.0, arrivalRadius: 0.8, deltaSeconds: npcDt,
+          }, nativeNpcObstacles)
+        : null;
+      if (nativeNavigation) {
+        // Apply C++ bounded acceleration to Rapier's current velocity.
+        // Rapier still resolves movement against world geometry.
+        moveX = currentNpcVelocity.x + nativeNavigation.accelerationX * npcDt;
+        moveZ = currentNpcVelocity.z + nativeNavigation.accelerationZ * npcDt;
+        const nativeSpeed = Math.hypot(moveX, moveZ);
+        if (nativeSpeed > nativeMaxSpeed && nativeSpeed > 1e-8) {
+          const scale = nativeMaxSpeed / nativeSpeed;
+          moveX *= scale;
+          moveZ *= scale;
+        }
+        poseSpeed = Math.hypot(moveX, moveZ);
+        if (!nativeNavigation.arrived) {
+          n.root.rotation.y = dampAngle(n.root.rotation.y, nativeNavigation.headingRadians, 7.5, npcDt);
+        }
+      }
+
+      // Keep the TypeScript point-avoidance path as the fallback when WebAssembly is absent.
       const desiredSpeed = Math.hypot(moveX, moveZ);
-      if (desiredSpeed > 0.1 && npcPointBlocked(bodyPos.x + moveX * 0.42, bodyPos.z + moveZ * 0.42)) {
+      if (!nativeNavigation && desiredSpeed > 0.1 && npcPointBlocked(bodyPos.x + moveX * 0.42, bodyPos.z + moveZ * 0.42)) {
         const leftX = -moveZ / desiredSpeed;
         const leftZ = moveX / desiredSpeed;
         const rightX = moveZ / desiredSpeed;
@@ -4878,7 +4974,7 @@ export class GameEngine {
           const chooseLeft = leftFree && (!rightFree || n.id % 2 === 0);
           moveX = (chooseLeft ? leftX : rightX) * desiredSpeed;
           moveZ = (chooseLeft ? leftZ : rightZ) * desiredSpeed;
-          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(moveX, moveZ), 7.5, dt);
+          n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(moveX, moveZ), 7.5, npcDt);
         } else {
           moveX = 0;
           moveZ = 0;
@@ -5546,43 +5642,74 @@ export class GameEngine {
         this.audio.playRoll();
       } else if (!h.isBmx && shiftHeld && throttle > 0 && v.nitro > 2) {
         boosting = true;
-        v.nitro = Math.max(0, v.nitro - dt * 32);
-      } else {
-        v.nitro = Math.min(100, v.nitro + dt * 9);
       }
 
       const tirePenalty = Math.max(0.45, 1 - v.poppedTires * 0.14);
       const maxSpd = (boosting ? h.maxSpeed * 1.32 : h.maxSpeed * Math.max(0.76, surface.speedMult + offBonus * 0.16)) * tirePenalty * tune.powerMultiplier;
-      const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty * tune.powerMultiplier;
+      const nativeMotion = stepNativeVehicleMotion({
+        x: v.pos.x,
+        z: v.pos.z,
+        velocityX: v.vel.x,
+        velocityZ: v.vel.z,
+        yaw: v.yaw,
+        nitro: v.nitro,
+        maxSpeed: maxSpd,
+        reverseSpeed: h.reverseSpeed,
+        acceleration: h.accel * tirePenalty * tune.powerMultiplier * (effGrip / Math.max(0.05, effLatGrip)),
+        brakeForce: h.brakeForce * (effGrip / Math.max(0.05, effLatGrip)),
+        steerRate: h.steerRate,
+        lateralGrip: h.gripLateral,
+        handbrakeGrip: h.handbrakeGrip,
+        throttle,
+        steering: steerIn,
+        braking: !handbrake && throttle < 0 && vFwd > 0.5,
+        handbrake,
+        nitroActive: boosting,
+        deltaSeconds: dt,
+        surfaceGrip: effLatGrip,
+        rollingResistance: surface.rollingResistance,
+      });
 
-      if (handbrake) {
-        vFwd = moveToward(vFwd, 0, h.brakeForce * 0.65 * effGrip * dt);
-      } else if (throttle > 0) {
-        vFwd = vFwd < 0 ? vFwd + h.brakeForce * effGrip * dt : Math.min(maxSpd, vFwd + accelEff * dt);
-      } else if (throttle < 0) {
-        vFwd = vFwd > 0.5 ? vFwd - h.brakeForce * effGrip * dt : Math.max(-h.reverseSpeed, vFwd - h.accel * 0.6 * effGrip * dt);
+      if (nativeMotion) {
+        v.pos.x = nativeMotion.x;
+        v.pos.z = nativeMotion.z;
+        v.vel.x = nativeMotion.velocityX;
+        v.vel.z = nativeMotion.velocityZ;
+        v.yaw = nativeMotion.yaw;
+        v.nitro = nativeMotion.nitro;
       } else {
-        vFwd *= Math.exp(-(1.15 + surface.rollingResistance * 2.2) * dt);
+        const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty * tune.powerMultiplier;
+        if (handbrake) {
+          vFwd = moveToward(vFwd, 0, h.brakeForce * 0.65 * effGrip * dt);
+        } else if (throttle > 0) {
+          vFwd = vFwd < 0 ? vFwd + h.brakeForce * effGrip * dt : Math.min(maxSpd, vFwd + accelEff * dt);
+        } else if (throttle < 0) {
+          vFwd = vFwd > 0.5 ? vFwd - h.brakeForce * effGrip * dt : Math.max(-h.reverseSpeed, vFwd - h.accel * 0.6 * effGrip * dt);
+        } else {
+          vFwd *= Math.exp(-(1.15 + surface.rollingResistance * 2.2) * dt);
+        }
+
+        if (boosting) v.nitro = Math.max(0, v.nitro - dt * 32);
+        else v.nitro = Math.min(100, v.nitro + dt * 9);
+
+        const spdFactor = Math.min(1, Math.abs(vFwd) / 6.5);
+        const reverseSign = vFwd >= -0.2 ? 1 : -1;
+        const driftBoost = handbrake ? 1.38 : 1.0;
+        v.yaw += steerIn * h.steerRate * spdFactor * reverseSign * driftBoost * Math.max(0.78, effLatGrip) * dt;
+
+        const grip = (handbrake ? h.handbrakeGrip : h.gripLateral) * effLatGrip;
+        vLat *= Math.exp(-grip * dt);
+
+        const nFwdX = Math.sin(v.yaw);
+        const nFwdZ = Math.cos(v.yaw);
+        const nLeftX = Math.cos(v.yaw);
+        const nLeftZ = -Math.sin(v.yaw);
+
+        v.vel.x = nFwdX * vFwd + nLeftX * vLat;
+        v.vel.z = nFwdZ * vFwd + nLeftZ * vLat;
+        v.pos.x += v.vel.x * dt;
+        v.pos.z += v.vel.z * dt;
       }
-
-      const spdFactor = Math.min(1, Math.abs(vFwd) / 6.5);
-      const reverseSign = vFwd >= -0.2 ? 1 : -1;
-      const driftBoost = handbrake ? 1.38 : 1.0;
-      v.yaw += steerIn * h.steerRate * spdFactor * reverseSign * driftBoost * Math.max(0.78, effLatGrip) * dt;
-
-      const grip = (handbrake ? h.handbrakeGrip : h.gripLateral) * effLatGrip;
-      vLat *= Math.exp(-grip * dt);
-
-      const nFwdX = Math.sin(v.yaw);
-      const nFwdZ = Math.cos(v.yaw);
-      const nLeftX = Math.cos(v.yaw);
-      const nLeftZ = -Math.sin(v.yaw);
-
-      v.vel.x = nFwdX * vFwd + nLeftX * vLat;
-      v.vel.z = nFwdZ * vFwd + nLeftZ * vLat;
-
-      v.pos.x += v.vel.x * dt;
-      v.pos.z += v.vel.z * dt;
 
       // BMX Bunnyhop gravity arc
       if (v.bunnyHopVy !== 0 || v.pos.y > 0.02) {
@@ -5893,6 +6020,37 @@ export class GameEngine {
 
       if (v === this.activeVehicle) continue;
 
+      let trafficDt = dt;
+      if (v.isTraffic && !v.destroyed) {
+        const trafficLodState = this.trafficLodState.get(v.id) ?? { tier: 2, elapsed: 0 };
+        const trafficLod = stepNativeSimulationLod({
+          distanceToPlayer: Math.hypot(v.pos.x - pPos.x, v.pos.z - pPos.z),
+          previousTier: trafficLodState.tier,
+          playerFocused: false,
+          missionRelevant: false,
+        });
+        if (trafficLod) {
+          trafficLodState.tier = trafficLod.tierId;
+          trafficLodState.elapsed += trafficDt;
+          if (trafficLod.tier === 'dormant') {
+            trafficLodState.elapsed = 0;
+            this.trafficLodState.set(v.id, trafficLodState);
+            continue;
+          }
+          if (trafficLod.tier === 'reduced') {
+            if (trafficLodState.elapsed < trafficLod.tickIntervalSeconds) {
+              this.trafficLodState.set(v.id, trafficLodState);
+              continue;
+            }
+            trafficDt = trafficLodState.elapsed;
+            trafficLodState.elapsed = 0;
+          } else {
+            trafficLodState.elapsed = 0;
+          }
+          this.trafficLodState.set(v.id, trafficLodState);
+        }
+      }
+
       if (v.isTraffic && !v.destroyed) {
         // Ambient Ghana road traffic follows the circuit assigned to its city.
         const loop = this.accraCity.roadLoops[v.trafficLoopIdx % this.accraCity.roadLoops.length];
@@ -5915,7 +6073,7 @@ export class GameEngine {
           leadGap = Math.max(0, pAhead - 1.5);
           const playerVelocity = this.activeVehicle?.vel ?? this.playerVel;
           leadSpeed = Math.max(0, playerVelocity.x * fwdX + playerVelocity.z * fwdZ);
-          if (pAhead < 7.8 && Math.random() < dt * 0.35) this.audio.playHorn();
+          if (pAhead < 7.8 && Math.random() < trafficDt * 0.35) this.audio.playHorn();
         }
         for (const other of this.vehicles) {
           if (other === v || other.destroyed) continue;
@@ -5933,16 +6091,39 @@ export class GameEngine {
           v.trafficWpIdx = (v.trafficWpIdx + 1) % loop.length;
         } else {
           const targetYaw = Math.atan2(dx, dz);
-          v.yaw = dampAngle(v.yaw, targetYaw, 3.6, dt);
           const panicMult = this.trafficPanicTimer > 0 ? 1.48 : 1.0;
           const cruise = (v.kind === 'trotro' ? 8.2 : 10.6) * panicMult;
-          const followingSpeed = getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
           const currentSpeed = Math.hypot(v.vel.x, v.vel.z);
-          const adjustedSpeed = THREE.MathUtils.damp(currentSpeed, followingSpeed, followingSpeed < currentSpeed ? 5.5 : 2.2, dt);
+          const previousWaypoint = loop[(v.trafficWpIdx - 1 + loop.length) % loop.length];
+          const laneDx = wp[0] - previousWaypoint[0];
+          const laneDz = wp[1] - previousWaypoint[1];
+          const laneLength = Math.max(0.001, Math.hypot(laneDx, laneDz));
+          const laneCenterOffset = (
+            laneDz * (v.pos.x - previousWaypoint[0]) - laneDx * (v.pos.z - previousWaypoint[1])
+          ) / laneLength;
+          const trafficMotion = stepNativeTrafficAgent({
+            speed: currentSpeed,
+            cruiseSpeed: cruise,
+            laneCenterOffset,
+            leaderGap: Number.isFinite(leadGap) ? leadGap : 1000000,
+            leaderSpeed: leadSpeed,
+            minimumGap: 3.8,
+            timeHeadway: 1.15,
+            accelerationLimit: 5,
+            brakingLimit: 9,
+            speedResponse: leadGap < 1000000 && leadSpeed + Math.max(0, leadGap - 3.8) / 1.15 < currentSpeed ? 5.5 : 2.2,
+            laneResponse: 0.8,
+            hasLeader: Number.isFinite(leadGap),
+          });
+          v.yaw = dampAngle(v.yaw, targetYaw + (trafficMotion?.steering ?? 0) * 0.2, 3.6, trafficDt);
+          const followingSpeed = trafficMotion?.targetSpeed ?? getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
+          const adjustedSpeed = trafficMotion
+            ? Math.max(0, currentSpeed + trafficMotion.acceleration * trafficDt)
+            : THREE.MathUtils.damp(currentSpeed, followingSpeed, followingSpeed < currentSpeed ? 5.5 : 2.2, trafficDt);
           v.vel.x = Math.sin(v.yaw) * adjustedSpeed;
           v.vel.z = Math.cos(v.yaw) * adjustedSpeed;
-          v.pos.x += v.vel.x * dt;
-          v.pos.z += v.vel.z * dt;
+          v.pos.x += v.vel.x * trafficDt;
+          v.pos.z += v.vel.z * trafficDt;
           this.resolveVehicleWorldCollisions(v, false);
         }
       } else if (v.isPoliceChaser && !v.destroyed && this.phase === 'playing') {
@@ -6392,8 +6573,28 @@ export class GameEngine {
       const accel = this.grounded
         ? (inLen > 0.08 ? cfg.groundAccel : cfg.groundAccel * 0.78) * Math.max(0.5, footSurface.grip)
         : cfg.airAccel;
-      this.playerVel.x = moveToward(this.playerVel.x, targetVx, accel * dt);
-      this.playerVel.z = moveToward(this.playerVel.z, targetVz, accel * dt);
+      const nativeMotion = stepNativePlayerMotion({
+        velocityX: this.playerVel.x,
+        velocityZ: this.playerVel.z,
+        stamina: 100,
+        forward: wishZ,
+        strafe: wishX,
+        moveSpeed: targetSpeed,
+        sprintMultiplier: 1,
+        acceleration: accel,
+        groundFriction: accel * 2.2,
+        airControl: 1,
+        deltaSeconds: dt,
+        grounded: this.grounded,
+        sprinting: false,
+      });
+      if (nativeMotion) {
+        this.playerVel.x = nativeMotion.velocityX;
+        this.playerVel.z = nativeMotion.velocityZ;
+      } else {
+        this.playerVel.x = moveToward(this.playerVel.x, targetVx, accel * dt);
+        this.playerVel.z = moveToward(this.playerVel.z, targetVz, accel * dt);
+      }
     }
 
     // Phase 2 Hand-to-hand melee, dodge weave & Atlantic ocean swimming/diving update

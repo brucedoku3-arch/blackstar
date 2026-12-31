@@ -124,9 +124,11 @@ function startLocalGameServer() {
         'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
         'Content-Length': stat.size,
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': /\.(js|css|glb|wasm|png|jpg|webp)$/.test(filePath)
-          ? 'public, max-age=31536000, immutable'
-          : 'no-cache',
+        'Cache-Control': pathname.startsWith('/native/')
+          ? 'no-cache'
+          : (/\.(js|css|glb|wasm|png|jpg|webp)$/.test(filePath)
+            ? 'public, max-age=31536000, immutable'
+            : 'no-cache'),
       });
       fs.createReadStream(filePath).pipe(response);
     } catch {
