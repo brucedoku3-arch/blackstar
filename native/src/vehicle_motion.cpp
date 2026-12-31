@@ -77,8 +77,7 @@ VehicleMotionState step_vehicle_motion(
     }
 
     if (nitro_boosting) {
-        // Nitro's extra acceleration is applied on the next update through the
-        // same effective power curve as the TypeScript implementation.
+        // Nitro multiplies the same effective power curve used by the host model.
         state.nitro = std::max(0.0, state.nitro - 32.0 * dt);
     } else {
         state.nitro = std::min(100.0, state.nitro + 9.0 * dt);
