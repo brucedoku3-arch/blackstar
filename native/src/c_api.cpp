@@ -185,14 +185,14 @@ void bs_vehicle_motion_step(
     double max_speed, double reverse_speed, double acceleration, double brake_force,
     double steer_rate, double lateral_grip, double handbrake_grip,
     double throttle, double steering, int braking, int handbrake, int nitro_active,
-    double delta_seconds, double surface_grip,
+    double delta_seconds, double surface_grip, double rolling_resistance,
     double* output_x, double* output_z, double* output_velocity_x, double* output_velocity_z,
     double* output_yaw, double* output_nitro
 ) {
     const auto state = blackstar::step_vehicle_motion(
         {x, z, velocity_x, velocity_z, yaw, nitro},
         {max_speed, reverse_speed, acceleration, brake_force, steer_rate, lateral_grip, handbrake_grip},
-        {throttle, steering, braking != 0, handbrake != 0, nitro_active != 0, delta_seconds, surface_grip}
+        {throttle, steering, braking != 0, handbrake != 0, nitro_active != 0, delta_seconds, surface_grip, rolling_resistance}
     );
     if (output_x != nullptr) *output_x = state.x;
     if (output_z != nullptr) *output_z = state.z;
