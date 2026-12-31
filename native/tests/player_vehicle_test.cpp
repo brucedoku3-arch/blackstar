@@ -9,7 +9,7 @@
 namespace {
 void require(bool condition, const char* message) {
     if (!condition) {
-        std::cerr << "FAIL: " << message << '\n';
+        std::cerr << "FAIL: " << message << '\\n';
         std::exit(1);
     }
 }
@@ -61,11 +61,29 @@ int main() {
         "non-finite vehicle controls preserve the last valid state");
 
     VehicleMotionState reversing{0, 0, 0, 0, 0, 0};
-    const VehicleControl reverse{ -1.0, 0.0, false, false, false, 1.0 / 60.0, 1.0, 0.0 };
+    const VehicleControl reverse{-1.0, 0.0, false, false, false, 1.0 / 60.0, 1.0, 0.0};
     for (int i = 0; i < 30; ++i) reversing = step_vehicle_motion(reversing, taxi, reverse);
     require(reversing.velocity_z < 0.0 &&
         std::abs(reversing.velocity_z) <= taxi.reverse_speed,
         "reverse throttle accelerates backward within the reverse speed limit");
+
+    VehicleMotionState near_stop{0, 0, 0, 0, 0, 0};
+    near_stop.velocity_z = 0.6;
+    auto reverse_transition = reverse;
+    reverse_transition.delta_seconds = 0.05;
+    const auto first_reverse_step = step_vehicle_motion(near_stop, taxi, reverse_transition);
+    require(first_reverse_step.velocity_z >= 0.0,
+        "reverse throttle brakes low forward speed without crossing zero");
+    const auto second_reverse_step = step_vehicle_motion(first_reverse_step, taxi, reverse_transition);
+    require(second_reverse_step.velocity_z < 0.0,
+        "reverse acceleration engages after forward speed reaches rest");
+
+    VehicleMotionState reverse_braking{0, 0, 0, -4.0, 0, 0};
+    VehicleControl brake_reverse{0.0, 0.0, true, false, false, 0.05, 1.0, 0.0};
+    const auto progressively_braked = step_vehicle_motion(reverse_braking, taxi, brake_reverse);
+    require(progressively_braked.velocity_z < 0.0 &&
+        std::abs(progressively_braked.velocity_z) < std::abs(reverse_braking.velocity_z),
+        "service brakes progressively reduce reverse speed without snapping to zero");
 
     VehicleMotionState lateral{0, 0, 8.0, 4.0, 0, 0};
     auto normal_grip = step_vehicle_motion(lateral, taxi,
@@ -75,6 +93,6 @@ int main() {
     require(std::abs(drift_grip.velocity_x) > std::abs(normal_grip.velocity_x),
         "handbrake preserves more lateral speed for a controlled drift");
 
-    std::cout << "Player and vehicle native simulation tests passed.\n";
+    std::cout << "Player and vehicle native simulation tests passed.\\n";
     return 0;
 }
