@@ -4727,6 +4727,10 @@ export class GameEngine {
       }
     }
 
+    const nativeNpcObstacles = this.cityBoxes.map((box) => ({
+      centerX: box.x, centerZ: box.z, halfWidth: box.hw + 0.42, halfDepth: box.hd + 0.42,
+    }));
+
     for (const n of this.npcs) {
       if (n.state === 'falling') {
         n.stateTimer += dt;
@@ -4817,7 +4821,7 @@ export class GameEngine {
           n.root.rotation.y,
           Math.atan2(aim.x - bodyPos.x, aim.z - bodyPos.z),
           9.0,
-          dt,
+          npcDt,
         );
         if (n.barkCooldown <= 0) {
           n.barkCooldown = 6.5;
@@ -4828,7 +4832,7 @@ export class GameEngine {
           n.root.rotation.y,
           Math.atan2(pursuitTarget.x - bodyPos.x, pursuitTarget.z - bodyPos.z),
           10,
-          dt,
+          npcDt,
         );
         n.driver?.poseStory(this.simTime + n.seed, 'panicked');
         // At higher wanted tiers officers close distance and use a controlled
@@ -4842,8 +4846,8 @@ export class GameEngine {
           }
         }
       } else if (n.state === 'fightBack') {
-        n.stateTimer -= dt;
-        n.attackCooldown = Math.max(0, (n.attackCooldown ?? 0) - dt);
+        n.stateTimer -= npcDt;
+        n.attackCooldown = Math.max(0, (n.attackCooldown ?? 0) - npcDt);
         const target = this.activeVehicle?.pos ?? pPos;
         const dx = target.x - bodyPos.x;
         const dz = target.z - bodyPos.z;
@@ -4859,13 +4863,13 @@ export class GameEngine {
           this.damagePlayer(6);
           this.setStatusNote(`${n.name} is fighting back · Break away`, 1.1);
         }
-        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 9, dt);
+        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 9, npcDt);
         if (n.stateTimer <= 0) {
           n.state = 'wander';
           n.attackCooldown = 0;
         }
       } else if (n.state === 'fleePanic') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         const fleeSpeed = 5.6;
         moveX = n.fleeDirX * fleeSpeed;
         moveZ = n.fleeDirZ * fleeSpeed;
@@ -4873,19 +4877,19 @@ export class GameEngine {
         nativeNavigationTargetX = bodyPos.x - n.fleeDirX * 10;
         nativeNavigationTargetZ = bodyPos.z - n.fleeDirZ * 10;
         poseSpeed = fleeSpeed;
-        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(n.fleeDirX, n.fleeDirZ), 10, dt);
+        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(n.fleeDirX, n.fleeDirZ), 10, npcDt);
         if (n.stateTimer <= 0) n.state = 'wander';
       } else if (n.state === 'cower') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         if (distPlayer < 55) n.driver?.poseStory(this.simTime + n.seed, 'panicked');
         if (n.stateTimer <= 0) n.state = 'wander';
       } else if (n.state === 'idleChat') {
-        n.stateTimer -= dt;
+        n.stateTimer -= npcDt;
         n.root.rotation.y = dampAngle(
           n.root.rotation.y,
           Math.atan2(pPos.x - bodyPos.x, pPos.z - bodyPos.z),
           6.5,
-          dt
+          npcDt
         );
         n.driver?.poseStory(this.simTime + n.seed, 'talking');
         if (n.stateTimer <= 0 || distPlayer > 8.5) n.state = 'wander';
@@ -4913,9 +4917,6 @@ export class GameEngine {
         }
       }
 
-      const nativeNpcObstacles = this.cityBoxes.map((box) => ({
-        centerX: box.x, centerZ: box.z, halfWidth: box.hw + 0.42, halfDepth: box.hd + 0.42,
-      }));
       const nativeNavigation = nativeNavigationMode
         ? stepNativePedestrianNavigation({
             mode: nativeNavigationMode,
