@@ -70,6 +70,15 @@ int main() {
         &vehicle_x, &vehicle_z, &vehicle_vx, &vehicle_vz, &vehicle_yaw, &nitro);
     require(vehicle_z > 0 && vehicle_vz > 0, "C ABI exposes native vehicle motion");
 
+    double traffic_target = 0, traffic_acceleration = 0, traffic_steering = 0;
+    const int traffic_state = bs_traffic_agent_step(8, 16, 0, 8, 2, 3.8, 1.15, 5, 9, 1.2, 0.8,
+        1, &traffic_target, &traffic_acceleration, &traffic_steering);
+    require(traffic_state == 1 && traffic_target < 16, "C ABI exposes native traffic following control");
+
+    double lod_interval = 0, lod_flags = -1;
+    const int lod_tier = bs_simulation_lod_step(300, 1, 0, 0, &lod_interval, &lod_flags);
+    require(lod_tier == 2 && lod_flags == 0, "C ABI exposes native world simulation LOD");
+
     std::cout << "All BLACKSTAR C ABI tests passed.\n";
     return EXIT_SUCCESS;
 }
