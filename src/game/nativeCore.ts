@@ -200,3 +200,69 @@ export function stepNativeVehicleMotion(input: NativeVehicleMotionInput): {
     nativeModule.stackRestore(base);
   }
 }
+
+
+export interface NativeTrafficAgentInput {
+  speed: number; cruiseSpeed: number; laneCenterOffset: number; leaderGap: number; leaderSpeed: number;
+  minimumGap: number; timeHeadway: number; accelerationLimit: number; brakingLimit: number;
+  speedResponse: number; laneResponse: number; hasLeader: boolean;
+}
+
+export function stepNativeTrafficAgent(input: NativeTrafficAgentInput): {
+  targetSpeed: number; acceleration: number; steering: number; state: 'cruise' | 'follow' | 'brake' | 'stopped';
+} | null {
+  if (!nativeModule) return null;
+  const base = nativeModule.stackAlloc(24);
+  try {
+    const target = base;
+    const acceleration = base + 8;
+    const steering = base + 16;
+    const state = nativeModule.ccall('bs_traffic_agent_step', 'number',
+      Array(15).fill('number') as Array<'number'>, [
+        input.speed, input.cruiseSpeed, input.laneCenterOffset, input.leaderGap, input.leaderSpeed,
+        input.minimumGap, input.timeHeadway, input.accelerationLimit, input.brakingLimit,
+        input.speedResponse, input.laneResponse, input.hasLeader ? 1 : 0, target, acceleration, steering,
+      ]);
+    const states = ['cruise', 'follow', 'brake', 'stopped'] as const;
+    if (state < 0 || state >= states.length) return null;
+    return {
+      targetSpeed: nativeModule.getValue(target, 'double'),
+      acceleration: nativeModule.getValue(acceleration, 'double'),
+      steering: nativeModule.getValue(steering, 'double'),
+      state: states[state],
+    };
+  } finally {
+    nativeModule.stackRestore(base);
+  }
+}
+
+export interface NativeSimulationLodInput {
+  distanceToPlayer: number; previousTier: number; playerFocused: boolean; missionRelevant: boolean;
+}
+
+export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
+  tier: 'full' | 'reduced' | 'dormant'; tierId: number; tickIntervalSeconds: number;
+  updateAi: boolean; updatePhysics: boolean; updateAnimation: boolean; updateAudio: boolean;
+} | null {
+  if (!nativeModule) return null;
+  const base = nativeModule.stackAlloc(16);
+  try {
+    const interval = base;
+    const flags = base + 8;
+    const tier = nativeModule.ccall('bs_simulation_lod_step', 'number',
+      Array(6).fill('number') as Array<'number'>, [
+        input.distanceToPlayer, input.previousTier, input.playerFocused ? 1 : 0,
+        input.missionRelevant ? 1 : 0, interval, flags,
+      ]);
+    const tiers = ['full', 'reduced', 'dormant'] as const;
+    if (tier < 0 || tier >= tiers.length) return null;
+    const bits = nativeModule.getValue(flags, 'double');
+    return {
+      tier: tiers[tier], tierId: tier, tickIntervalSeconds: nativeModule.getValue(interval, 'double'),
+      updateAi: (bits & 1) !== 0, updatePhysics: (bits & 2) !== 0,
+      updateAnimation: (bits & 4) !== 0, updateAudio: (bits & 8) !== 0,
+    };
+  } finally {
+    nativeModule.stackRestore(base);
+  }
+}
