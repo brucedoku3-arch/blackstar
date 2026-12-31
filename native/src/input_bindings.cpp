@@ -16,7 +16,7 @@ const std::vector<ActionDefinition> kActions = {
     {InputAction::Interact, "interact", "Interact", InputContext::Global, "KeyF"},
     {InputAction::Aim, "aim", "Aim", InputContext::OnFoot, "AltLeft"},
     {InputAction::Fire, "fire", "Fire", InputContext::OnFoot, "KeyJ"},
-    {InputAction::enter_exit_vehicle, "enter_exit_vehicle", "Enter / exit vehicle", InputContext::Global, "KeyE"},
+    {InputAction::EnterExitVehicle, "enter_exit_vehicle", "Enter / exit vehicle", InputContext::Global, "KeyE"},
     {InputAction::Handbrake, "handbrake", "Handbrake", InputContext::Vehicle, "Space"},
     {InputAction::Pause, "pause", "Pause", InputContext::Global, "Escape"},
     {InputAction::OpenMap, "open_map", "Open map", InputContext::Global, "KeyM"}
