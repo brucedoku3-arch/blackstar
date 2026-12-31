@@ -38,6 +38,11 @@ int main() {
         "C ABI returns gang retaliation state");
     require(duration >= 9.5 && duration < 12.0,
         "C ABI returns the response duration");
+    require(bs_pedestrian_response_state(2, 1, 1.0) == 2,
+        "scalar C ABI returns gang retaliation state");
+    require(std::abs(bs_pedestrian_response_duration(2, 1, 1.0) - duration) < 1e-9,
+        "scalar C ABI returns the same reaction duration");
+
     require(bs_is_pedestrian_aimed_at(
         {0, 0, 0}, {0, 0, -10}, {0, 0, -1}, 30.0, 0.992) == 1,
         "C ABI exposes aiming-cone query");
