@@ -329,7 +329,8 @@ export function stepNativePedestrianNavigation(
       arrived: value(5) !== 0, obstacleAvoided: value(6) !== 0,
     };
   } finally {
-    nativeModule.stackRestore(outputBase);
+    // Restore once to the mark before both allocations; this releases the
+    // output block and the packed obstacle buffer together.
     nativeModule.stackRestore(obstacleBase);
   }
 }
