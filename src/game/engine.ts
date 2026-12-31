@@ -100,7 +100,7 @@ import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { isPedestrianAimedAt } from './pedestrianBehavior';
-import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion } from './nativeCore';
+import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion, stepNativeVehicleMotion } from './nativeCore';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -5551,43 +5551,73 @@ export class GameEngine {
         this.audio.playRoll();
       } else if (!h.isBmx && shiftHeld && throttle > 0 && v.nitro > 2) {
         boosting = true;
-        v.nitro = Math.max(0, v.nitro - dt * 32);
-      } else {
-        v.nitro = Math.min(100, v.nitro + dt * 9);
       }
 
       const tirePenalty = Math.max(0.45, 1 - v.poppedTires * 0.14);
       const maxSpd = (boosting ? h.maxSpeed * 1.32 : h.maxSpeed * Math.max(0.76, surface.speedMult + offBonus * 0.16)) * tirePenalty * tune.powerMultiplier;
-      const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty * tune.powerMultiplier;
+      const nativeMotion = stepNativeVehicleMotion({
+        x: v.pos.x,
+        z: v.pos.z,
+        velocityX: v.vel.x,
+        velocityZ: v.vel.z,
+        yaw: v.yaw,
+        nitro: v.nitro,
+        maxSpeed: maxSpd,
+        reverseSpeed: h.reverseSpeed,
+        acceleration: h.accel * tirePenalty * tune.powerMultiplier * (effGrip / Math.max(0.05, effLatGrip)),
+        brakeForce: h.brakeForce * (effGrip / Math.max(0.05, effLatGrip)),
+        steerRate: h.steerRate,
+        lateralGrip: h.gripLateral,
+        handbrakeGrip: h.handbrakeGrip,
+        throttle,
+        steering: steerIn,
+        braking: !handbrake && throttle < 0 && vFwd > 0.5,
+        handbrake,
+        nitroActive: boosting,
+        deltaSeconds: dt,
+        surfaceGrip: effLatGrip,
+      });
 
-      if (handbrake) {
-        vFwd = moveToward(vFwd, 0, h.brakeForce * 0.65 * effGrip * dt);
-      } else if (throttle > 0) {
-        vFwd = vFwd < 0 ? vFwd + h.brakeForce * effGrip * dt : Math.min(maxSpd, vFwd + accelEff * dt);
-      } else if (throttle < 0) {
-        vFwd = vFwd > 0.5 ? vFwd - h.brakeForce * effGrip * dt : Math.max(-h.reverseSpeed, vFwd - h.accel * 0.6 * effGrip * dt);
+      if (nativeMotion) {
+        v.pos.x = nativeMotion.x;
+        v.pos.z = nativeMotion.z;
+        v.vel.x = nativeMotion.velocityX;
+        v.vel.z = nativeMotion.velocityZ;
+        v.yaw = nativeMotion.yaw;
+        v.nitro = nativeMotion.nitro;
       } else {
-        vFwd *= Math.exp(-(1.15 + surface.rollingResistance * 2.2) * dt);
+        const accelEff = (boosting ? h.accel * 1.55 : h.accel) * effGrip * tirePenalty * tune.powerMultiplier;
+        if (handbrake) {
+          vFwd = moveToward(vFwd, 0, h.brakeForce * 0.65 * effGrip * dt);
+        } else if (throttle > 0) {
+          vFwd = vFwd < 0 ? vFwd + h.brakeForce * effGrip * dt : Math.min(maxSpd, vFwd + accelEff * dt);
+        } else if (throttle < 0) {
+          vFwd = vFwd > 0.5 ? vFwd - h.brakeForce * effGrip * dt : Math.max(-h.reverseSpeed, vFwd - h.accel * 0.6 * effGrip * dt);
+        } else {
+          vFwd *= Math.exp(-(1.15 + surface.rollingResistance * 2.2) * dt);
+        }
+
+        if (boosting) v.nitro = Math.max(0, v.nitro - dt * 32);
+        else v.nitro = Math.min(100, v.nitro + dt * 9);
+
+        const spdFactor = Math.min(1, Math.abs(vFwd) / 6.5);
+        const reverseSign = vFwd >= -0.2 ? 1 : -1;
+        const driftBoost = handbrake ? 1.38 : 1.0;
+        v.yaw += steerIn * h.steerRate * spdFactor * reverseSign * driftBoost * Math.max(0.78, effLatGrip) * dt;
+
+        const grip = (handbrake ? h.handbrakeGrip : h.gripLateral) * effLatGrip;
+        vLat *= Math.exp(-grip * dt);
+
+        const nFwdX = Math.sin(v.yaw);
+        const nFwdZ = Math.cos(v.yaw);
+        const nLeftX = Math.cos(v.yaw);
+        const nLeftZ = -Math.sin(v.yaw);
+
+        v.vel.x = nFwdX * vFwd + nLeftX * vLat;
+        v.vel.z = nFwdZ * vFwd + nLeftZ * vLat;
+        v.pos.x += v.vel.x * dt;
+        v.pos.z += v.vel.z * dt;
       }
-
-      const spdFactor = Math.min(1, Math.abs(vFwd) / 6.5);
-      const reverseSign = vFwd >= -0.2 ? 1 : -1;
-      const driftBoost = handbrake ? 1.38 : 1.0;
-      v.yaw += steerIn * h.steerRate * spdFactor * reverseSign * driftBoost * Math.max(0.78, effLatGrip) * dt;
-
-      const grip = (handbrake ? h.handbrakeGrip : h.gripLateral) * effLatGrip;
-      vLat *= Math.exp(-grip * dt);
-
-      const nFwdX = Math.sin(v.yaw);
-      const nFwdZ = Math.cos(v.yaw);
-      const nLeftX = Math.cos(v.yaw);
-      const nLeftZ = -Math.sin(v.yaw);
-
-      v.vel.x = nFwdX * vFwd + nLeftX * vLat;
-      v.vel.z = nFwdZ * vFwd + nLeftZ * vLat;
-
-      v.pos.x += v.vel.x * dt;
-      v.pos.z += v.vel.z * dt;
 
       // BMX Bunnyhop gravity arc
       if (v.bunnyHopVy !== 0 || v.pos.y > 0.02) {
