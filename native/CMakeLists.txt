@@ -41,7 +41,7 @@ if(EMSCRIPTEN)
     "-sENVIRONMENT=web,worker,node"
     "-sALLOW_MEMORY_GROWTH=1"
     "-sEXPORTED_FUNCTIONS=[\"_bs_native_api_version\",\"_bs_pedestrian_response_state\",\"_bs_pedestrian_response_duration\",\"_bs_ambient_time_band\",\"_bs_traffic_following_speed\"]"
-    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\"]"
+    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"stackAlloc\",\"stackRestore\",\"getValue\"]"
   )
   set_target_properties(blackstar_wasm PROPERTIES
     OUTPUT_NAME "blackstar"
