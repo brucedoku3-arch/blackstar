@@ -5576,6 +5576,7 @@ export class GameEngine {
         nitroActive: boosting,
         deltaSeconds: dt,
         surfaceGrip: effLatGrip,
+        rollingResistance: surface.rollingResistance,
       });
 
       if (nativeMotion) {
