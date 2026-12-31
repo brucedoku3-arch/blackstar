@@ -146,7 +146,22 @@ export function stepNativePlayerMotion(input: NativePlayerMotionInput): {
   velocityZ: number;
   stamina: number;
 } | null {
-  if (!nativeModule) return null;
+  if (!nativeModule) {
+    const distance = input.distanceToPlayer;
+    let tierId: number;
+    if (input.playerFocused || input.missionRelevant) tierId = 0;
+    else if (!Number.isFinite(distance) || distance < 0) tierId = 2;
+    else if (input.previousTier === 0) tierId = distance <= 95 ? 0 : distance <= 240 ? 1 : 2;
+    else if (input.previousTier === 1) tierId = distance < 70 ? 0 : distance <= 240 ? 1 : 2;
+    else tierId = distance < 70 ? 0 : distance < 200 ? 1 : 2;
+    const tiers = ['full', 'reduced', 'dormant'] as const;
+    return {
+      tier: tiers[tierId], tierId,
+      tickIntervalSeconds: tierId === 0 ? 1 / 30 : tierId === 1 ? 0.20 : 1.0,
+      updateAi: tierId !== 2, updatePhysics: tierId === 0,
+      updateAnimation: tierId === 0, updateAudio: tierId === 0,
+    };
+  }
   const base = nativeModule.stackAlloc(16);
   try {
     const velocityX = base;
