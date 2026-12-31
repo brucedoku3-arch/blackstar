@@ -12,6 +12,9 @@ set(BLACKSTAR_CORE_SOURCES
   src/player_motion.cpp
   src/vehicle_motion.cpp
   src/world_simulation.cpp
+  ai/pedestrian_navigation.cpp
+  traffic/traffic_agent.cpp
+  world/simulation_lod.cpp
 )
 
 add_library(blackstar_core STATIC ${BLACKSTAR_CORE_SOURCES})
@@ -71,4 +74,16 @@ if(BUILD_TESTING)
   add_executable(blackstar_c_api_tests tests/c_api_test.cpp)
   target_link_libraries(blackstar_c_api_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_c_api_tests COMMAND blackstar_c_api_tests)
+
+  add_executable(blackstar_agent_b_navigation_tests tests/agent_b_navigation_test.cpp)
+  target_link_libraries(blackstar_agent_b_navigation_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_agent_b_navigation_tests COMMAND blackstar_agent_b_navigation_tests)
+
+  add_executable(blackstar_agent_b_traffic_tests tests/agent_b_traffic_test.cpp)
+  target_link_libraries(blackstar_agent_b_traffic_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_agent_b_traffic_tests COMMAND blackstar_agent_b_traffic_tests)
+
+  add_executable(blackstar_agent_b_world_tests tests/agent_b_world_test.cpp)
+  target_link_libraries(blackstar_agent_b_world_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_agent_b_world_tests COMMAND blackstar_agent_b_world_tests)
 endif()
