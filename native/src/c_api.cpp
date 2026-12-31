@@ -2,6 +2,8 @@
 
 #include "blackstar/input_bindings.hpp"
 #include "blackstar/pedestrian_behavior.hpp"
+#include "blackstar/player_motion.hpp"
+#include "blackstar/vehicle_motion.hpp"
 #include "blackstar/world_simulation.hpp"
 
 #include <cstring>
@@ -159,6 +161,45 @@ int bs_is_pedestrian_aimed_at(
         max_distance,
         minimum_dot
     ) ? 1 : 0;
+}
+
+double bs_player_motion_step(
+    double velocity_x, double velocity_z, double stamina,
+    double forward, double strafe, double move_speed, double sprint_multiplier,
+    double acceleration, double ground_friction, double air_control,
+    double delta_seconds, int grounded, int sprinting,
+    double* output_velocity_x, double* output_velocity_z
+) {
+    const auto state = blackstar::step_player_motion(
+        {velocity_x, velocity_z, stamina},
+        {forward, strafe, move_speed, sprint_multiplier, acceleration, ground_friction,
+         air_control, delta_seconds, grounded != 0, sprinting != 0}
+    );
+    if (output_velocity_x != nullptr) *output_velocity_x = state.velocity_x;
+    if (output_velocity_z != nullptr) *output_velocity_z = state.velocity_z;
+    return state.stamina;
+}
+
+void bs_vehicle_motion_step(
+    double x, double z, double velocity_x, double velocity_z, double yaw, double nitro,
+    double max_speed, double reverse_speed, double acceleration, double brake_force,
+    double steer_rate, double lateral_grip, double handbrake_grip,
+    double throttle, double steering, int braking, int handbrake, int nitro_active,
+    double delta_seconds, double surface_grip,
+    double* output_x, double* output_z, double* output_velocity_x, double* output_velocity_z,
+    double* output_yaw, double* output_nitro
+) {
+    const auto state = blackstar::step_vehicle_motion(
+        {x, z, velocity_x, velocity_z, yaw, nitro},
+        {max_speed, reverse_speed, acceleration, brake_force, steer_rate, lateral_grip, handbrake_grip},
+        {throttle, steering, braking != 0, handbrake != 0, nitro_active != 0, delta_seconds, surface_grip}
+    );
+    if (output_x != nullptr) *output_x = state.x;
+    if (output_z != nullptr) *output_z = state.z;
+    if (output_velocity_x != nullptr) *output_velocity_x = state.velocity_x;
+    if (output_velocity_z != nullptr) *output_velocity_z = state.velocity_z;
+    if (output_yaw != nullptr) *output_yaw = state.yaw;
+    if (output_nitro != nullptr) *output_nitro = state.nitro;
 }
 
 int bs_ambient_time_band(double clock_hours) {
