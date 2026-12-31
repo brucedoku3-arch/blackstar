@@ -100,7 +100,7 @@ import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { isPedestrianAimedAt } from './pedestrianBehavior';
-import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion, stepNativeVehicleMotion } from './nativeCore';
+import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion, stepNativeVehicleMotion, stepNativeTrafficAgent, stepNativeSimulationLod } from './nativeCore';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -5972,9 +5972,25 @@ export class GameEngine {
           v.yaw = dampAngle(v.yaw, targetYaw, 3.6, dt);
           const panicMult = this.trafficPanicTimer > 0 ? 1.48 : 1.0;
           const cruise = (v.kind === 'trotro' ? 8.2 : 10.6) * panicMult;
-          const followingSpeed = getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
           const currentSpeed = Math.hypot(v.vel.x, v.vel.z);
-          const adjustedSpeed = THREE.MathUtils.damp(currentSpeed, followingSpeed, followingSpeed < currentSpeed ? 5.5 : 2.2, dt);
+          const trafficMotion = stepNativeTrafficAgent({
+            speed: currentSpeed,
+            cruiseSpeed: cruise,
+            laneCenterOffset: 0,
+            leaderGap: Number.isFinite(leadGap) ? leadGap : 1000000,
+            leaderSpeed: leadSpeed,
+            minimumGap: 3.8,
+            timeHeadway: 1.15,
+            accelerationLimit: 5,
+            brakingLimit: 9,
+            speedResponse: leadGap < 1000000 && leadSpeed + Math.max(0, leadGap - 3.8) / 1.15 < currentSpeed ? 5.5 : 2.2,
+            laneResponse: 0.8,
+            hasLeader: Number.isFinite(leadGap),
+          });
+          const followingSpeed = trafficMotion?.targetSpeed ?? getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
+          const adjustedSpeed = trafficMotion
+            ? Math.max(0, currentSpeed + trafficMotion.acceleration * dt)
+            : THREE.MathUtils.damp(currentSpeed, followingSpeed, followingSpeed < currentSpeed ? 5.5 : 2.2, dt);
           v.vel.x = Math.sin(v.yaw) * adjustedSpeed;
           v.vel.z = Math.cos(v.yaw) * adjustedSpeed;
           v.pos.x += v.vel.x * dt;
