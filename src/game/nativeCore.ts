@@ -171,7 +171,7 @@ export interface NativeVehicleMotionInput {
   maxSpeed: number; reverseSpeed: number; acceleration: number; brakeForce: number;
   steerRate: number; lateralGrip: number; handbrakeGrip: number;
   throttle: number; steering: number; braking: boolean; handbrake: boolean;
-  nitroActive: boolean; deltaSeconds: number; surfaceGrip: number;
+  nitroActive: boolean; deltaSeconds: number; surfaceGrip: number; rollingResistance: number;
 }
 
 export function stepNativeVehicleMotion(input: NativeVehicleMotionInput): {
@@ -181,12 +181,12 @@ export function stepNativeVehicleMotion(input: NativeVehicleMotionInput): {
   const base = nativeModule.stackAlloc(48);
   try {
     const out = Array.from({ length: 6 }, (_, index) => base + index * 8);
-    nativeModule.ccall('bs_vehicle_motion_step', null, Array(26).fill('number') as Array<'number'>, [
+    nativeModule.ccall('bs_vehicle_motion_step', null, Array(27).fill('number') as Array<'number'>, [
       input.x, input.z, input.velocityX, input.velocityZ, input.yaw, input.nitro,
       input.maxSpeed, input.reverseSpeed, input.acceleration, input.brakeForce,
       input.steerRate, input.lateralGrip, input.handbrakeGrip, input.throttle, input.steering,
       input.braking ? 1 : 0, input.handbrake ? 1 : 0, input.nitroActive ? 1 : 0,
-      input.deltaSeconds, input.surfaceGrip, ...out,
+      input.deltaSeconds, input.surfaceGrip, input.rollingResistance, ...out,
     ]);
     return {
       x: nativeModule.getValue(out[0], 'double'),
