@@ -14,7 +14,7 @@ import {
   PLAYER_SPAWN,
 } from './levelData';
 import { buildAccraCity, CITY_HALF_EXTENT, type AccraCityResult } from './accraCity';
-import { choosePoliceSpawnPosition, getAmbientTimeBand, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, isPursuitPathBlocked, getTrafficFollowingSpeed, shouldResolveVehicleCollisionPair } from './worldSimulation';
+import { choosePoliceSpawnPosition, getPoliceFootPursuit, getPoliceIncidentPosition, getPursuitAvoidanceWaypoint, isPursuitPathBlocked, shouldResolveVehicleCollisionPair } from './worldSimulation';
 import { getSavedPlayerRestorePosition, sanitizeSavedPlayerPosition, sanitizeSavedVehicleProfile } from './saveProfile';
 import { findNearbyGarage, getGarageRepairCost, getGarageTuningStats, getGarageUpgradeCost, GHANA_GARAGES, sanitizeGarageTuning, TUNABLE_VEHICLE_KINDS } from './garages';
 import { findNearbyTerritoryWarSite, getTerritoryWarReward, getTerritoryWarWave, GHANA_TERRITORY_WAR_SITES, type TerritoryWarSite } from './territoryWars';
@@ -99,7 +99,8 @@ import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RA
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
-import { getPedestrianThreatResponse, isPedestrianAimedAt } from './pedestrianBehavior';
+import { isPedestrianAimedAt } from './pedestrianBehavior';
+import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore } from './nativeCore';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -535,6 +536,10 @@ export class GameEngine {
   }
 
   private async init(): Promise<void> {
+    // Bring up the optional C++ gameplay core before the first simulation tick.
+    // The bridge resolves to the existing TypeScript implementations when the
+    // Emscripten artifact is absent, so preview/dev builds remain playable.
+    await initializeNativeCore();
     this.isSoftwareGl = detectLowEndGraphics();
 
     // 1. Setup Three.js Renderer (with safe fallback if Chromium throttled/blocked the previous context)
