@@ -48,6 +48,12 @@ void test_seed_is_deterministic_and_duration_is_bounded() {
         "same seed produces the same response");
     require(first.duration_seconds >= 9.5 && first.duration_seconds < 12.0,
         "gang response duration stays in the expected range");
+    const auto huge_seed = get_pedestrian_threat_response(
+        PedestrianReactionRole::Gang, PedestrianThreatKind::Gunshot,
+        std::numeric_limits<double>::max());
+    require(std::isfinite(huge_seed.duration_seconds) &&
+        huge_seed.duration_seconds >= 9.5 && huge_seed.duration_seconds < 12.0,
+        "maximum finite seed produces a finite bounded response duration");
 }
 
 void test_aim_cone_and_invalid_vectors() {
