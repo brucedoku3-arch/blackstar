@@ -44,7 +44,7 @@ if(EMSCRIPTEN)
     "-sENVIRONMENT=web,worker,node"
     "-sALLOW_MEMORY_GROWTH=1"
     "-sEXPORTED_FUNCTIONS=[\"_bs_native_api_version\",\"_bs_pedestrian_response_state\",\"_bs_pedestrian_response_duration\",\"_bs_ambient_time_band\",\"_bs_traffic_following_speed\",\"_bs_player_motion_step\",\"_bs_vehicle_motion_step\",\"_bs_traffic_agent_step\",\"_bs_simulation_lod_step\",\"_bs_pedestrian_navigation_step\"]"
-    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"stackAlloc\",\"stackRestore\",\"getValue\"]"
+    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"stackAlloc\",\"stackRestore\",\"getValue\",\"setValue\"]"
   )
   set_target_properties(blackstar_wasm PROPERTIES
     OUTPUT_NAME "blackstar"
