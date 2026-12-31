@@ -5,6 +5,9 @@
 #include "blackstar/player_motion.hpp"
 #include "blackstar/vehicle_motion.hpp"
 #include "blackstar/world_simulation.hpp"
+#include "ai/pedestrian_navigation.hpp"
+#include "traffic/traffic_agent.hpp"
+#include "world/simulation_lod.hpp"
 
 #include <cstring>
 #include <optional>
@@ -243,6 +246,41 @@ double bs_traffic_following_speed(
         minimum_gap,
         time_headway
     );
+}
+
+int bs_traffic_agent_step(
+    double speed, double cruise_speed, double lane_center_offset,
+    double leader_gap, double leader_speed, double minimum_gap, double time_headway,
+    double acceleration_limit, double braking_limit, double speed_response, double lane_response,
+    int has_leader, double* output_target_speed, double* output_acceleration, double* output_steering
+) {
+    const auto result = blackstar::traffic::update_traffic_agent({
+        speed, cruise_speed, lane_center_offset, leader_gap, leader_speed, minimum_gap,
+        time_headway, acceleration_limit, braking_limit, speed_response, lane_response,
+        has_leader != 0
+    });
+    if (output_target_speed != nullptr) *output_target_speed = result.target_speed;
+    if (output_acceleration != nullptr) *output_acceleration = result.acceleration;
+    if (output_steering != nullptr) *output_steering = result.steering;
+    return static_cast<int>(result.state);
+}
+
+int bs_simulation_lod_step(
+    double distance_to_player, int previous_tier, int player_focused, int mission_relevant,
+    double* output_tick_interval, double* output_flags
+) {
+    const auto safe_tier = previous_tier >= 0 && previous_tier <= 2
+        ? static_cast<blackstar::world::SimulationTier>(previous_tier)
+        : blackstar::world::SimulationTier::Dormant;
+    const auto result = blackstar::world::choose_simulation_lod({
+        distance_to_player, safe_tier, player_focused != 0, mission_relevant != 0
+    });
+    if (output_tick_interval != nullptr) *output_tick_interval = result.tick_interval_seconds;
+    if (output_flags != nullptr) {
+        *output_flags = (result.update_ai ? 1.0 : 0.0) + (result.update_physics ? 2.0 : 0.0) +
+            (result.update_animation ? 4.0 : 0.0) + (result.update_audio ? 8.0 : 0.0);
+    }
+    return static_cast<int>(result.tier);
 }
 
 } // extern "C"
