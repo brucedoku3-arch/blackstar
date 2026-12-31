@@ -21,6 +21,25 @@ ctest --test-dir native/build --output-on-failure
 
 On Windows, use Visual Studio 2022 Build Tools or another C++17-capable compiler with CMake.
 
+## WebAssembly bridge
+
+The C++ core can be compiled to a browser-compatible WebAssembly module with the
+Emscripten SDK. After installing and activating Emscripten, run:
+
+```sh
+bun run native:wasm
+```
+
+This writes `public/native/blackstar.js` and `public/native/blackstar.wasm`.
+The game loads that module during engine startup. Pedestrian threat decisions,
+ambient time-band selection and traffic following then execute in C++; the
+existing TypeScript functions remain as a safe fallback when the optional
+WebAssembly artifacts are not present.
+
+The WebAssembly build exports only the small scalar C ABI surface needed by the
+live runtime bridge. The full native C++ library and its CTest suite remain
+available for desktop compiler builds.
+
 ## C ABI notes
 
 The bridge contract is versioned with `BLACKSTAR_NATIVE_API_VERSION`. Input action IDs are stable snake_case strings. `bs_input_get` returns the required output-buffer size including the null terminator (zero means unknown or unbound). `bs_input_set` returns 1 when the assignment is accepted and 0 when the action is unknown or a binding conflict is detected. Passing a null or empty physical key clears a binding.
