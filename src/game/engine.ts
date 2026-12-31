@@ -100,7 +100,7 @@ import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
 import { isPedestrianAimedAt } from './pedestrianBehavior';
-import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore } from './nativeCore';
+import { getAmbientTimeBand, getPedestrianThreatResponse, getTrafficFollowingSpeed, initializeNativeCore, stepNativePlayerMotion } from './nativeCore';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -6397,8 +6397,28 @@ export class GameEngine {
       const accel = this.grounded
         ? (inLen > 0.08 ? cfg.groundAccel : cfg.groundAccel * 0.78) * Math.max(0.5, footSurface.grip)
         : cfg.airAccel;
-      this.playerVel.x = moveToward(this.playerVel.x, targetVx, accel * dt);
-      this.playerVel.z = moveToward(this.playerVel.z, targetVz, accel * dt);
+      const nativeMotion = stepNativePlayerMotion({
+        velocityX: this.playerVel.x,
+        velocityZ: this.playerVel.z,
+        stamina: 100,
+        forward: wishZ,
+        strafe: wishX,
+        moveSpeed: targetSpeed,
+        sprintMultiplier: 1,
+        acceleration: accel,
+        groundFriction: accel * 2.2,
+        airControl: 1,
+        deltaSeconds: dt,
+        grounded: this.grounded,
+        sprinting: false,
+      });
+      if (nativeMotion) {
+        this.playerVel.x = nativeMotion.velocityX;
+        this.playerVel.z = nativeMotion.velocityZ;
+      } else {
+        this.playerVel.x = moveToward(this.playerVel.x, targetVx, accel * dt);
+        this.playerVel.z = moveToward(this.playerVel.z, targetVz, accel * dt);
+      }
     }
 
     // Phase 2 Hand-to-hand melee, dodge weave & Atlantic ocean swimming/diving update
