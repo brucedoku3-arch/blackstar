@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.20)
+project(blackstar_native_core VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(blackstar_core STATIC
+  src/input_bindings.cpp
+)
+target_include_directories(blackstar_core PUBLIC include)
+target_compile_features(blackstar_core PUBLIC cxx_std_17)
+
+if(MSVC)
+  target_compile_options(blackstar_core PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(blackstar_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(blackstar_core_tests tests/input_bindings_test.cpp)
+  target_link_libraries(blackstar_core_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_core_tests COMMAND blackstar_core_tests)
+endif()
