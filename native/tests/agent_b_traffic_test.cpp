@@ -36,6 +36,22 @@ int main() {
     require(blocked.state == TrafficMotionState::Brake && blocked.acceleration < 0,
         "gap at or below minimum applies braking");
 
+    auto threshold = clear;
+    threshold.speed = 10.0;
+    threshold.cruise_speed = 10.0;
+    threshold.has_leader = true;
+    threshold.leader_gap = 0.0;
+    threshold.minimum_gap = 0.0;
+    threshold.time_headway = 1.0;
+    threshold.leader_speed = 6.5;
+    threshold.speed_response = 1.0;
+    require(std::abs(update_traffic_agent(threshold).acceleration + 3.5) < 1e-9 &&
+        update_traffic_agent(threshold).state == TrafficMotionState::Follow,
+        "exact -3.5 deceleration remains ordinary leader following");
+    threshold.leader_speed = 6.49;
+    require(update_traffic_agent(threshold).state == TrafficMotionState::Brake,
+        "deceleration below -3.5 is classified as hard braking");
+
     auto offset = clear;
     offset.lane_center_offset = 2;
     require(update_traffic_agent(offset).steering < 0,
