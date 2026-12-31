@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import createBlackstarModule from '../../public/native/blackstar.js';
 
 const native = await createBlackstarModule();
-const number = ['number'];
 assert.equal(native.ccall('bs_native_api_version', 'number', [], []), 1);
 assert.equal(native.ccall('bs_pedestrian_response_state', 'number',
   ['number', 'number', 'number'], [2, 1, 1.0]), 2);
@@ -86,4 +85,4 @@ assert.equal(native.ccall('bs_traffic_following_speed', 'number',
   }
 }
 
-process.stdout.write('BLACKSTAR WebAssembly bridge smoke test passed.\\n');
+process.stdout.write('BLACKSTAR WebAssembly bridge smoke test passed.\n');
