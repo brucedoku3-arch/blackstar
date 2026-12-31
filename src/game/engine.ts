@@ -6066,14 +6066,20 @@ export class GameEngine {
           v.trafficWpIdx = (v.trafficWpIdx + 1) % loop.length;
         } else {
           const targetYaw = Math.atan2(dx, dz);
-          v.yaw = dampAngle(v.yaw, targetYaw, 3.6, trafficDt);
           const panicMult = this.trafficPanicTimer > 0 ? 1.48 : 1.0;
           const cruise = (v.kind === 'trotro' ? 8.2 : 10.6) * panicMult;
           const currentSpeed = Math.hypot(v.vel.x, v.vel.z);
+          const previousWaypoint = loop[(v.trafficWpIdx - 1 + loop.length) % loop.length];
+          const laneDx = wp[0] - previousWaypoint[0];
+          const laneDz = wp[1] - previousWaypoint[1];
+          const laneLength = Math.max(0.001, Math.hypot(laneDx, laneDz));
+          const laneCenterOffset = (
+            laneDz * (v.pos.x - previousWaypoint[0]) - laneDx * (v.pos.z - previousWaypoint[1])
+          ) / laneLength;
           const trafficMotion = stepNativeTrafficAgent({
             speed: currentSpeed,
             cruiseSpeed: cruise,
-            laneCenterOffset: 0,
+            laneCenterOffset,
             leaderGap: Number.isFinite(leadGap) ? leadGap : 1000000,
             leaderSpeed: leadSpeed,
             minimumGap: 3.8,
@@ -6084,6 +6090,7 @@ export class GameEngine {
             laneResponse: 0.8,
             hasLeader: Number.isFinite(leadGap),
           });
+          v.yaw = dampAngle(v.yaw, targetYaw + (trafficMotion?.steering ?? 0) * 0.2, 3.6, trafficDt);
           const followingSpeed = trafficMotion?.targetSpeed ?? getTrafficFollowingSpeed(cruise, leadGap, leadSpeed);
           const adjustedSpeed = trafficMotion
             ? Math.max(0, currentSpeed + trafficMotion.acceleration * trafficDt)
