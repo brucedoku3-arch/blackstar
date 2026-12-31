@@ -4,10 +4,16 @@ on:
   push:
     paths:
       - "native/**"
+      - "src/game/nativeCore.ts"
+      - "src/game/engine.ts"
+      - "package.json"
       - ".github/workflows/native-core.yml"
   pull_request:
     paths:
       - "native/**"
+      - "src/game/nativeCore.ts"
+      - "src/game/engine.ts"
+      - "package.json"
       - ".github/workflows/native-core.yml"
   workflow_dispatch:
 
@@ -20,9 +26,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
+      - name: Configure native core
         run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
-      - name: Build
+      - name: Build native core
         run: cmake --build native/build --config Release
-      - name: Test
+      - name: Run native tests
         run: ctest --test-dir native/build --build-config Release --output-on-failure
+
+  wasm-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - name: Configure WebAssembly target
+        run: emcmake cmake -S native -B native/build-wasm -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+      - name: Build WebAssembly target
+        run: cmake --build native/build-wasm --config Release
+      - name: Smoke-test generated module
+        run: node native/tests/wasm_smoke.mjs
