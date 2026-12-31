@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(blackstar_core STATIC
+  src/c_api.cpp
   src/input_bindings.cpp
   src/pedestrian_behavior.cpp
   src/world_simulation.cpp
