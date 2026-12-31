@@ -283,7 +283,7 @@ export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
         input.distanceToPlayer, input.previousTier, input.playerFocused ? 1 : 0,
         input.missionRelevant ? 1 : 0, interval, flags,
       ]);
-    const tiers = ['full', 'reduced', 'dormant'] as const;
+    const tiers = SIMULATION_TIERS;
     if (tier < 0 || tier >= tiers.length) return null;
     const bits = nativeModule.getValue(flags, 'double');
     return {
