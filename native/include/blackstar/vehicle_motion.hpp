@@ -20,6 +20,7 @@ struct VehicleControl {
     bool nitro;
     double delta_seconds;
     double surface_grip;
+    double rolling_resistance;
 };
 
 struct VehicleMotionState {
