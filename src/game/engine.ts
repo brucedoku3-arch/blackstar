@@ -4917,19 +4917,29 @@ export class GameEngine {
         }
       }
 
+      const nativeMaxSpeed = nativeNavigationMode === 'flee' ? 5.6 : n.speed;
+      const currentNpcVelocity = body.linvel();
       const nativeNavigation = nativeNavigationMode
         ? stepNativePedestrianNavigation({
             mode: nativeNavigationMode,
             positionX: bodyPos.x, positionZ: bodyPos.z,
-            velocityX: body.linvel().x, velocityZ: body.linvel().z,
+            velocityX: currentNpcVelocity.x, velocityZ: currentNpcVelocity.z,
             targetX: nativeNavigationTargetX, targetZ: nativeNavigationTargetZ,
-            maxSpeed: nativeNavigationMode === 'flee' ? 5.6 : n.speed,
+            maxSpeed: nativeMaxSpeed,
             maxAcceleration: 8.0, arrivalRadius: 0.8, deltaSeconds: npcDt,
           }, nativeNpcObstacles)
         : null;
       if (nativeNavigation) {
-        moveX = nativeNavigation.desiredVelocityX;
-        moveZ = nativeNavigation.desiredVelocityZ;
+        // Apply C++ bounded acceleration to Rapier's current velocity.
+        // Rapier still resolves movement against world geometry.
+        moveX = currentNpcVelocity.x + nativeNavigation.accelerationX * npcDt;
+        moveZ = currentNpcVelocity.z + nativeNavigation.accelerationZ * npcDt;
+        const nativeSpeed = Math.hypot(moveX, moveZ);
+        if (nativeSpeed > nativeMaxSpeed && nativeSpeed > 1e-8) {
+          const scale = nativeMaxSpeed / nativeSpeed;
+          moveX *= scale;
+          moveZ *= scale;
+        }
         poseSpeed = Math.hypot(moveX, moveZ);
         if (!nativeNavigation.arrived) {
           n.root.rotation.y = dampAngle(n.root.rotation.y, nativeNavigation.headingRadians, 7.5, npcDt);
