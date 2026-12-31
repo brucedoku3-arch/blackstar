@@ -1,0 +1,28 @@
+name: Native C++ Core
+
+on:
+  push:
+    paths:
+      - "native/**"
+      - ".github/workflows/native-core.yml"
+  pull_request:
+    paths:
+      - "native/**"
+      - ".github/workflows/native-core.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build native/build --config Release
+      - name: Test
+        run: ctest --test-dir native/build --build-config Release --output-on-failure
