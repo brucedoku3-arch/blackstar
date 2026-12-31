@@ -1,49 +1,77 @@
-# Agent B native simulation integration
+# Agent B native NPC, traffic and world integration
 
-This slice adds independent C++17 modules for pedestrian navigation, ambient
-traffic control, and distance-based world simulation budgets. It does not edit
-the shared C ABI, native/CMakeLists.txt, native/src/c_api.cpp,
-src/game/nativeCore.ts, or src/game/engine.ts; Agent A owns those integration
-points.
+Agent B owns the pedestrian navigation, traffic-controller and world-simulation
+modules under native/ai, native/traffic and native/world. Agent A owns the
+shared C ABI, CMake/CI, WASM loader and engine integration.
 
-## Modules and contracts
+## Native modules
 
-### Pedestrian navigation — native/ai/pedestrian_navigation.hpp
-- steer_pedestrian(input, obstacles) computes desired velocity, bounded
-  acceleration, heading, arrival and obstacle-avoidance results.
-- Seek moves toward the target; Flee moves away from the supplied threat point;
-  Hold brakes to rest; ReturnToRoute seeks the target.
-- Building footprints are passed by the caller. The function selects a nearby
-  corner waypoint for the first footprint intersecting the direct segment.
-- Rapier remains authoritative for collision resolution. This module supplies
-  steering intent only and does not move rigid bodies or animate characters.
+### Pedestrian navigation
+Header: native/ai/pedestrian_navigation.hpp
 
-### Traffic controller — native/traffic/traffic_agent.hpp
-- update_traffic_agent(input) returns target speed, bounded longitudinal
-  acceleration, lane-centering steering, and Cruise / Follow / Brake / Stopped.
+steer_pedestrian(input, obstacles) returns desired horizontal velocity,
+bounded acceleration, heading, arrival and obstacle-avoidance flags.
+
+- Seek and ReturnToRoute steer toward a supplied world point.
+- Flee steers away from a threat point. If actor and threat positions are
+  coincident, it selects a deterministic positive-X escape direction.
+- Hold applies bounded braking.
+- Obstacle avoidance finds the first blocking building footprint, checks corner
+  candidates against other footprints, and handles an actor already inside the
+  blocking footprint. If every safe corner is blocked, it returns no movement
+  intent and brakes rather than sending the pedestrian through a building.
+- Rapier remains authoritative for collision resolution and body movement.
+
+### Traffic controller
+Header: native/traffic/traffic_agent.hpp
+
+update_traffic_agent(input) returns target speed, bounded longitudinal
+acceleration, lane-centering steering and one of Cruise, Follow, Brake
+or Stopped.
+
 - The host supplies lane offset and nearest same-lane leader gap/speed.
-- Existing vehicle physics applies acceleration and steering. The controller
-  does not perform collision detection or route choice.
+- A normal reduction caused by a leader is classified as Follow.
+- Deceleration below -3.5 is classified as a hard Brake; ordinary leader
+  following remains Follow.
+- Existing vehicle physics remains responsible for applying the output.
 
-### World simulation LOD — native/world/simulation_lod.hpp
-- choose_simulation_lod(input) returns Full, Reduced, or Dormant plus a
-  recommended tick interval and AI / physics / animation / audio update flags.
+### World simulation LOD
+Header: native/world/simulation_lod.hpp
+
+choose_simulation_lod(input) returns Full, Reduced or Dormant, a
+recommended tick interval, and update flags for AI, physics, animation and
+audio.
+
 - Mission-relevant and player-focused actors always remain Full.
 - Hysteresis: Full downshifts beyond 95 m; Reduced upgrades below 70 m and
   downshifts beyond 240 m; Dormant wakes below 200 m.
+- The host owns entity scheduling and physics execution.
 
-## Tests
-- native/tests/agent_b_navigation_test.cpp: seek/flee, arrival, bounded
-  acceleration, obstacle waypoint selection, invalid-input safety.
-- native/tests/agent_b_traffic_test.cpp: cruise, following, braking, lane
-  correction, invalid tuning.
-- native/tests/agent_b_world_test.cpp: full/reduced/dormant tiers, hysteresis,
-  mission relevance override.
+## Shared integration status
 
-## Build wiring for Agent A
-Add ai/pedestrian_navigation.cpp, traffic/traffic_agent.cpp and
-world/simulation_lod.cpp to the shared native library. Add the native directory
-as an include path for the three tests, link each test against blackstar_core,
-and register them with CTest. Suggested acceptance: all three tests pass under
-the same C++17 warning flags as blackstar_core and existing native tests remain
-green.
+The shared Agent A branch currently includes:
+- All three Agent B .cpp files in blackstar_core and the three focused tests
+  registered with CTest.
+- C ABI entry points: bs_pedestrian_navigation_step,
+  bs_traffic_agent_step and bs_simulation_lod_step.
+- Emscripten exports for those three entry points.
+- nativeCore.ts wrappers for pedestrian navigation, traffic control and
+  simulation LOD.
+- Engine call sites for traffic control, pedestrian navigation and NPC
+  simulation LOD. Rapier remains authoritative, with the existing TypeScript
+  behaviour retained as fallback when the optional WASM module is unavailable.
+
+## Tests and validation
+
+- agent_b_navigation_test.cpp: seek/flee, arrival, bounded acceleration,
+  obstacle routing, coincident flee determinism, unsafe-corner stop and
+  invalid-input safety.
+- agent_b_traffic_test.cpp: cruise, following, hard braking, lane correction,
+  bounded steering/acceleration and invalid tuning.
+- agent_b_world_test.cpp: full/reduced/dormant tiers, hysteresis, mission and
+  player-focus overrides, and invalid-distance safety.
+
+The modules have been compiled in isolated C++17 smoke checks with
+-Wall -Wextra -Wpedantic -Werror. The full shared CMake/CTest suite and
+Emscripten artifact build remain the final integrated acceptance checks; do
+not treat isolated module checks as a substitute for those results.
