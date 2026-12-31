@@ -23,6 +23,11 @@ VehicleMotionState step_vehicle_motion(
     const VehicleHandling& handling,
     const VehicleControl& control
 ) {
+    if (!std::isfinite(control.throttle) || !std::isfinite(control.steering) ||
+        !std::isfinite(control.delta_seconds) || !std::isfinite(control.surface_grip) ||
+        !std::isfinite(control.rolling_resistance)) {
+        return state;
+    }
     const double dt = clamp(control.delta_seconds, 0.0, 0.05);
     if (dt <= 0.0) return state;
 
