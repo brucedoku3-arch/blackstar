@@ -91,6 +91,20 @@ double bs_traffic_following_speed(
     double time_headway
 );
 
+// Traffic controller returns Cruise=0, Follow=1, Brake=2, Stopped=3.
+int bs_traffic_agent_step(
+    double speed, double cruise_speed, double lane_center_offset,
+    double leader_gap, double leader_speed, double minimum_gap, double time_headway,
+    double acceleration_limit, double braking_limit, double speed_response, double lane_response,
+    int has_leader, double* output_target_speed, double* output_acceleration, double* output_steering
+);
+
+// Simulation LOD returns Full=0, Reduced=1, Dormant=2; flags: AI=1, physics=2, animation=4, audio=8.
+int bs_simulation_lod_step(
+    double distance_to_player, int previous_tier, int player_focused, int mission_relevant,
+    double* output_tick_interval, double* output_flags
+);
+
 #ifdef __cplusplus
 }
 #endif
