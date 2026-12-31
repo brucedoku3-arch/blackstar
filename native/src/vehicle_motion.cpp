@@ -12,9 +12,7 @@ double clamp(double value, double low, double high) {
 }
 
 double wrap_angle(double angle) {
-    while (angle > kPi) angle -= 2.0 * kPi;
-    while (angle < -kPi) angle += 2.0 * kPi;
-    return angle;
+    return std::remainder(angle, 2.0 * kPi);
 }
 
 double brake_toward_zero(double speed, double reduction) {
