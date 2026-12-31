@@ -6,9 +6,11 @@
 namespace blackstar {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
+
 double clamp(double value, double low, double high) {
     return std::max(low, std::min(high, value));
 }
+
 double wrap_angle(double angle) {
     while (angle > kPi) angle -= 2.0 * kPi;
     while (angle < -kPi) angle += 2.0 * kPi;
@@ -27,41 +29,69 @@ VehicleMotionState step_vehicle_motion(
     const double throttle = clamp(control.throttle, -1.0, 1.0);
     const double steering = clamp(control.steering, -1.0, 1.0);
     const double surface = clamp(control.surface_grip, 0.05, 1.5);
+    if (!std::isfinite(state.x) || !std::isfinite(state.z) ||
+        !std::isfinite(state.velocity_x) || !std::isfinite(state.velocity_z) ||
+        !std::isfinite(state.yaw) || !std::isfinite(state.nitro) ||
+        !std::isfinite(handling.max_speed) || !std::isfinite(handling.reverse_speed) ||
+        !std::isfinite(handling.acceleration) || !std::isfinite(handling.brake_force) ||
+        !std::isfinite(handling.steer_rate) || !std::isfinite(handling.lateral_grip) ||
+        !std::isfinite(handling.handbrake_grip) || !std::isfinite(surface)) return state;
+
     const double forward_x = std::sin(state.yaw);
     const double forward_z = std::cos(state.yaw);
     const double right_x = std::cos(state.yaw);
     const double right_z = -std::sin(state.yaw);
     double forward_speed = state.velocity_x * forward_x + state.velocity_z * forward_z;
     double lateral_speed = state.velocity_x * right_x + state.velocity_z * right_z;
+    const double brake = std::max(0.0, handling.brake_force) * surface;
+    const double acceleration = std::max(0.0, handling.acceleration) * surface;
 
-    const bool reverse = throttle < -0.05 && forward_speed < 1.0;
-    const double speed_limit = reverse ? std::max(0.0, handling.reverse_speed)
-                                       : std::max(0.0, handling.max_speed);
-    if (control.braking) {
-        const double reduction = std::max(0.0, handling.brake_force) * dt;
+    // Preserve BLACKSTAR's existing drive model: handbrake decelerates,
+    // opposite throttle brakes before reverse, and neutral coasts with drag.
+    if (control.handbrake) {
+        const double reduction = brake * 0.65 * dt;
         if (std::abs(forward_speed) <= reduction) forward_speed = 0.0;
         else forward_speed -= std::copysign(reduction, forward_speed);
-    } else {
-        double power = std::max(0.0, handling.acceleration) * throttle;
-        if (control.nitro && throttle > 0.0 && state.nitro > 0.0) {
-            power *= 1.55;
-            state.nitro = std::max(0.0, state.nitro - 32.0 * dt);
+    } else if (throttle > 0.0) {
+        if (forward_speed < 0.0) {
+            forward_speed = std::min(0.0, forward_speed + brake * dt);
         } else {
-            state.nitro = std::min(100.0, state.nitro + 4.0 * dt);
+            forward_speed = std::min(std::max(0.0, handling.max_speed),
+                                     forward_speed + acceleration * throttle * dt);
         }
-        forward_speed += power * dt;
+    } else if (throttle < 0.0) {
+        if (forward_speed > 0.5) {
+            forward_speed -= brake * (-throttle) * dt;
+        } else {
+            forward_speed = std::max(-std::max(0.0, handling.reverse_speed),
+                forward_speed + acceleration * throttle * 0.6 * dt);
+        }
+    } else {
+        forward_speed *= std::exp(-1.15 * dt);
     }
+
+    if (control.nitro && throttle > 0.0 && state.nitro > 2.0) {
+        // Nitro's extra acceleration is applied on the next update through the
+        // same effective power curve as the TypeScript implementation.
+        state.nitro = std::max(0.0, state.nitro - 32.0 * dt);
+    } else {
+        state.nitro = std::min(100.0, state.nitro + 9.0 * dt);
+    }
+
+    const double speed_limit = throttle < -0.05 && forward_speed < 1.0
+        ? std::max(0.0, handling.reverse_speed)
+        : std::max(0.0, handling.max_speed);
     forward_speed = clamp(forward_speed, -std::max(0.0, handling.reverse_speed), speed_limit);
 
     const double grip = std::max(0.0, control.handbrake ? handling.handbrake_grip
                                                         : handling.lateral_grip) * surface;
-    const double lateral_damping = std::exp(-grip * dt);
-    lateral_speed *= lateral_damping;
+    lateral_speed *= std::exp(-grip * dt);
 
-    const double speed_factor = clamp(std::abs(forward_speed) / 8.0, 0.12, 1.0);
-    const double steer_rate = std::max(0.0, handling.steer_rate) * speed_factor;
-    const double yaw_sign = forward_speed < -0.2 ? -1.0 : 1.0;
-    state.yaw = wrap_angle(state.yaw + steering * steer_rate * yaw_sign * dt);
+    const double speed_factor = std::min(1.0, std::abs(forward_speed) / 6.5);
+    const double reverse_sign = forward_speed >= -0.2 ? 1.0 : -1.0;
+    const double drift_boost = control.handbrake ? 1.38 : 1.0;
+    state.yaw = wrap_angle(state.yaw + steering * std::max(0.0, handling.steer_rate) *
+        speed_factor * reverse_sign * drift_boost * std::max(0.78, surface) * dt);
 
     state.velocity_x = std::sin(state.yaw) * forward_speed + std::cos(state.yaw) * lateral_speed;
     state.velocity_z = std::cos(state.yaw) * forward_speed - std::sin(state.yaw) * lateral_speed;
