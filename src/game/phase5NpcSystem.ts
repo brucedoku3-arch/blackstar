@@ -23,6 +23,8 @@ export interface PedestrianAgent {
   hp: number;
   /** Prevents repeated hits on one pedestrian from farming wanted heat. */
   crimeReported?: boolean;
+  /** Cooldown for close-range retaliation by hostile street gang pedestrians. */
+  attackCooldown?: number;
 }
 
 export interface DialogueChoiceTree {
