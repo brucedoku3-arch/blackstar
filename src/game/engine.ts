@@ -4666,22 +4666,23 @@ export class GameEngine {
     // pedestrian in the camera cone, and ignore targets hidden behind buildings.
     if (this.isAiming && !this.activeVehicle) {
       const aimDirection = this.camera.getWorldDirection(_v3);
+      const aimOrigin = this.camera.position;
       let aimedNpc: PedestrianAgent | null = null;
-      let aimedDistance = 30;
+      let aimedDistance = 42;
       for (const candidate of this.npcs) {
         if (candidate.state === 'defeated' || candidate.state === 'falling') continue;
         const target = this.npcBodies.get(candidate.id)?.translation();
         if (!target) continue;
-        const distance = Math.hypot(target.x - pPos.x, target.z - pPos.z);
+        const distance = Math.hypot(target.x - aimOrigin.x, target.z - aimOrigin.z);
         if (distance >= aimedDistance) continue;
         if (!isPedestrianAimedAt(
-          pPos,
+          aimOrigin,
           target,
           aimDirection,
-          30,
+          42,
           0.992,
         )) continue;
-        if (isPursuitPathBlocked(pPos, target, this.cityBoxes, 0.35)) continue;
+        if (isPursuitPathBlocked(aimOrigin, target, this.cityBoxes, 0.35)) continue;
         aimedNpc = candidate;
         aimedDistance = distance;
       }
