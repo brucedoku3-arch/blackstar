@@ -288,7 +288,7 @@ export function stepNativePedestrianNavigation(
   headingRadians: number; arrived: boolean; obstacleAvoided: boolean;
 } | null {
   if (!nativeModule) return null;
-  const selected = obstacles.slice(0, 128);
+  const selected = obstacles.length > 128 ? obstacles.slice(0, 128) : obstacles;
   const obstacleBase = nativeModule.stackAlloc(Math.max(1, selected.length * 32));
   const outputBase = nativeModule.stackAlloc(56);
   try {
