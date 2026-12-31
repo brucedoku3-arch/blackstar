@@ -461,6 +461,7 @@ export class GameEngine {
   // Open-world Accra city, vehicles, traffic & Wanted pursuit state
   private accraCity!: AccraCityResult;
   private cityBoxes: Array<{ x: number; z: number; hw: number; hd: number; h: number }> = [];
+  private nativeNpcObstacleScratch: Array<{ centerX: number; centerZ: number; halfWidth: number; halfDepth: number }> = [];
   private vehicles: VehicleEntity[] = [];
   private trafficLodState = new Map<number, { tier: number; elapsed: number }>();
   private activeVehicle: VehicleEntity | null = null;
@@ -909,6 +910,8 @@ export class GameEngine {
       );
       this.cityBoxes.push({ x: c.x, z: c.z, hw: c.w * 0.5, hd: c.d * 0.5, h: c.h });
     }
+    // Cache expanded native footprints once when static city geometry is built.
+    this.nativeNpcObstacleScratch.length = 0;
   }
 
   private rebuildProps(): void {
@@ -4727,10 +4730,6 @@ export class GameEngine {
       }
     }
 
-    const nativeNpcObstacles = this.cityBoxes.map((box) => ({
-      centerX: box.x, centerZ: box.z, halfWidth: box.hw + 0.42, halfDepth: box.hd + 0.42,
-    }));
-
     for (const n of this.npcs) {
       if (n.state === 'falling') {
         n.stateTimer += dt;
@@ -4919,6 +4918,20 @@ export class GameEngine {
 
       const nativeMaxSpeed = nativeNavigationMode === 'flee' ? 5.6 : n.speed;
       const currentNpcVelocity = body.linvel();
+      // Reuse one bounded scratch array; only footprints within the local steering
+      // radius are copied into WASM, avoiding a full-city map/allocation per NPC.
+      const nativeNpcObstacles = this.nativeNpcObstacleScratch;
+      nativeNpcObstacles.length = 0;
+      for (const box of this.cityBoxes) {
+        const ox = bodyPos.x - box.x;
+        const oz = bodyPos.z - box.z;
+        if (ox * ox + oz * oz > 28 * 28) continue;
+        nativeNpcObstacles.push({
+          centerX: box.x, centerZ: box.z,
+          halfWidth: box.hw + 0.42, halfDepth: box.hd + 0.42,
+        });
+        if (nativeNpcObstacles.length === 128) break;
+      }
       const nativeNavigation = nativeNavigationMode
         ? stepNativePedestrianNavigation({
             mode: nativeNavigationMode,
