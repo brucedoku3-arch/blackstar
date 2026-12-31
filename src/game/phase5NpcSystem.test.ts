@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canResolveNpcDialogue, getNpcCrimeCallout, getNpcCrimeWantedHeat, getVehiclePedestrianImpactDamage, getVoiceFallbackDurationMs, NPCVoiceBank, VoiceDuckCoordinator } from './phase5NpcSystem';
 import { GameAudio } from './audio';
+import { getPedestrianThreatResponse, isPedestrianAimedAt } from './pedestrianBehavior';
 
 test('pedestrian crime heat scales with victim role', () => {
   assert.equal(getNpcCrimeWantedHeat('civilian', 'gunfire'), 0.85);
@@ -440,4 +441,32 @@ test('radio remains ducked until both voice and explosion duck reasons end', () 
       value: originalWindow,
     });
   }
+});
+
+
+test('pedestrian threat reactions vary by role and threat', () => {
+  assert.equal(getPedestrianThreatResponse('civilian', 'gunshot', 1).state, 'fleePanic');
+  assert.equal(getPedestrianThreatResponse('civilian', 'aimedAt', 1).state, 'cower');
+  assert.equal(getPedestrianThreatResponse('gang', 'gunshot', 1).state, 'fightBack');
+  assert.equal(getPedestrianThreatResponse('gang', 'aimedAt', 1).state, 'fightBack');
+  assert.equal(getPedestrianThreatResponse('cop', 'gunshot', 1).state, 'idleChat');
+  assert.equal(getPedestrianThreatResponse('vendor', 'carjack', 1).state, 'fleePanic');
+});
+
+test('vendor threat response is stable for a pedestrian seed', () => {
+  assert.deepEqual(
+    getPedestrianThreatResponse('vendor', 'gunshot', 12.34),
+    getPedestrianThreatResponse('vendor', 'gunshot', 12.34),
+  );
+  assert.ok(getPedestrianThreatResponse('vendor', 'gunshot', 12.34).duration >= 4.8);
+});
+
+test('aiming cone recognises only valid targets in front and within range', () => {
+  const origin = { x: 0, y: 1, z: 0 };
+  const forward = { x: 0, y: 0, z: 1 };
+  assert.equal(isPedestrianAimedAt(origin, { x: 0, y: 1, z: 12 }, forward), true);
+  assert.equal(isPedestrianAimedAt(origin, { x: 12, y: 1, z: 0 }, forward), false);
+  assert.equal(isPedestrianAimedAt(origin, { x: 0, y: 1, z: 35 }, forward), false);
+  assert.equal(isPedestrianAimedAt(origin, { x: 0, y: 1, z: 12 }, { x: 0, y: 0, z: 0 }), false);
+  assert.equal(isPedestrianAimedAt(origin, { x: Number.NaN, y: 1, z: 12 }, forward), false);
 });
