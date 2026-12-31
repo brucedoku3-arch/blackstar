@@ -49,6 +49,12 @@ void test_context_specific_overlap_is_allowed() {
         "vehicle and on-foot contexts may intentionally share a key");
 }
 
+void test_global_binding_conflicts_with_gameplay_contexts() {
+    InputBindings bindings;
+    require(!bindings.set(InputAction::Interact, std::string("AltLeft")),
+        "a global action cannot reuse a key assigned to an on-foot action");
+}
+
 void test_unbinding_is_supported() {
     InputBindings bindings;
     require(bindings.set(InputAction::Jump, std::nullopt), "an action can be unbound");
@@ -62,6 +68,7 @@ int main() {
     test_rebinding_and_reset();
     test_same_context_conflict_is_rejected();
     test_context_specific_overlap_is_allowed();
+    test_global_binding_conflicts_with_gameplay_contexts();
     test_unbinding_is_supported();
     std::cout << "All BLACKSTAR native-core tests passed.\n";
     return EXIT_SUCCESS;
