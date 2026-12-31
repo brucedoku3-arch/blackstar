@@ -50,27 +50,25 @@ audio.
 ## Shared integration status
 
 Implemented on the Agent A integration branch:
-- All three Agent B .cpp files are included in blackstar_core and the three
+
+- All three Agent B .cpp files are included in blackstar_core and all three
   focused tests are registered with CTest.
 - C ABI entry points and Emscripten exports exist for pedestrian navigation,
   traffic control and simulation LOD.
 - nativeCore.ts wrappers exist for all three modules.
-- Engine call sites exist for traffic control, pedestrian navigation and NPC
-  simulation LOD. Rapier remains authoritative.
-
-Remaining integration caveats:
-- The engine currently passes laneCenterOffset as zero to the traffic
-  controller. Longitudinal following/braking is live; lane-centering logic is
-  implemented and tested but will not influence steering until the host
-  calculates a real lateral offset from the active road lane.
-- The engine currently builds the native obstacle list from all city boxes
-  each frame, while the WASM wrapper caps each NPC call at 128 obstacles.
-  Cache the transformed footprint list and filter nearby obstacles per NPC
-  before passing it to WASM to avoid repeated allocations and missing nearby
-  obstacles that fall beyond the first 128 entries.
-- If the optional WASM artifact is unavailable, the NPC LOD wrapper returns
-  null and the engine currently falls back to full-rate NPC updates. Preserve
-  or add the previous TypeScript LOD scheduling for non-WASM builds.
+- NPC seek/flee steering, ambient traffic following/lane-centering, and NPC
+  plus ambient-traffic LOD are called from the engine.
+- Ambient traffic lane offset is derived from its active route segment.
+- Expanded city obstacle footprints are cached when static city geometry is
+  built. Each NPC reuses a bounded scratch list of nearby footprints (maximum
+  128) before calling the WASM bridge.
+- The TypeScript LOD fallback preserves distance tiers and hysteresis when WASM
+  is unavailable. Focused/mission tick-rate parity is still being aligned.
+- Rapier remains authoritative for collision resolution and continues stepping
+  non-dormant bodies. Reduced tier throttles host-side AI/animation work; the
+  current engine does not independently suspend Rapier physics per entity.
+- Dormant NPCs have their velocity cleared and skip their normal AI update;
+  dormant ambient traffic skips its movement update.
 
 ## Tests and validation
 
@@ -82,7 +80,9 @@ Remaining integration caveats:
 - agent_b_world_test.cpp: full/reduced/dormant tiers, hysteresis, mission and
   player-focus overrides, and invalid-distance safety.
 
-The modules have been compiled in isolated C++17 smoke checks with
--Wall -Wextra -Wpedantic -Werror. The full shared CMake/CTest suite and
-Emscripten artifact build remain the final integrated acceptance checks; do
-not treat isolated module checks as a substitute for those results.
+The modules passed isolated C++17 smoke checks with
+-Wall -Wextra -Wpedantic -Werror. These checks do not replace the integrated
+CMake/CTest suite or Emscripten artifact build. The latest GitHub Actions jobs
+have failed before runner allocation and expose no job steps/logs, so the
+integrated build and WASM artifact remain unverified. Do not merge either
+workstream until those checks can run successfully.
