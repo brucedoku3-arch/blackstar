@@ -99,6 +99,7 @@ import { claimVehicleForPlayer, createVehicleEntity, disposeVehicleMaterials, RA
 import { WorldAssets, type WorldAssetKey } from './worldAssets';
 import { cancelActivitiesForCampaignAdvance, shouldPauseGameOnFocusLoss, shouldPersistCampaignProfile, tickCampaignRouteTimer } from './campaignRuntime';
 import { getHoursUntilMorning } from './safehouseRuntime';
+import { getPedestrianThreatResponse, isPedestrianAimedAt } from './pedestrianBehavior';
 import { CAMPAIGN_MISSIONS, CAMPAIGN_SAVE_KEY, CAMPAIGN_TERRITORIES } from './storyCampaign';
 import { getStreetRank, getWeaponSkillModifiers, getWeaponSkillProgress, getWeaponSkillTier } from './progression';
 import { chooseCourierDeliveryDestination, chooseTaxiFareDestination, getCourierDeliveryReward, getCourierDeliveryTimeLimit, getTaxiFareReward, getTaxiFareTimeLimit, isActivityTimerExpired, TAXI_FARE_DESTINATIONS } from './sideActivities';
@@ -4016,10 +4017,18 @@ export class GameEngine {
       const dx = npc.root.position.x - shooter.x;
       const dz = npc.root.position.z - shooter.z;
       const len = Math.max(0.01, Math.hypot(dx, dz));
-      npc.fleeDirX = dx / len;
-      npc.fleeDirZ = dz / len;
-      npc.state = 'fleePanic';
-      npc.stateTimer = 7.5;
+      const response = getPedestrianThreatResponse(
+        npc.role,
+        cause === 'vehicle' ? 'carjack' : cause === 'melee' ? 'assault' : 'gunshot',
+        npc.seed,
+      );
+      npc.state = response.state;
+      npc.stateTimer = response.duration;
+      if (response.state === 'fleePanic') {
+        npc.fleeDirX = dx / len;
+        npc.fleeDirZ = dz / len;
+      }
+      if (response.state === 'fightBack') npc.attackCooldown = 0;
       return;
     }
 
@@ -4533,6 +4542,7 @@ export class GameEngine {
         dialogueId: cfg.dialogueId,
         hp: 30,
         crimeReported: false,
+        attackCooldown: 0,
       };
       this.npcs.push(npc);
       this.npcMapByCollider.set(npcColliderBody.handle, npc);
@@ -4559,10 +4569,18 @@ export class GameEngine {
           }
           continue;
         }
-        n.state = n.role === 'vendor' && Math.random() < 0.3 ? 'cower' : 'fleePanic';
-        n.stateTimer = 5.5 + Math.random() * 3.0;
-        n.fleeDirX = dx / len;
-        n.fleeDirZ = dz / len;
+        const response = getPedestrianThreatResponse(
+          n.role,
+          kind === 'panic' ? 'gunshot' : 'carjack',
+          n.seed,
+        );
+        n.state = response.state;
+        n.stateTimer = response.duration;
+        if (response.state === 'fleePanic') {
+          n.fleeDirX = dx / len;
+          n.fleeDirZ = dz / len;
+        }
+        if (response.state === 'fightBack') n.attackCooldown = 0;
         if (!barked && d < 20) {
           barked = true;
           this.voiceBank.speak(kind, 0.95 + Math.random() * 0.25, 1.15);
@@ -4643,6 +4661,38 @@ export class GameEngine {
     let closestDist = 4.0;
     const npcPointBlocked = (x: number, z: number): boolean =>
       this.cityBoxes.some((box) => Math.abs(x - box.x) < box.hw + 0.42 && Math.abs(z - box.z) < box.hd + 0.42);
+
+    // SanAndreasUnity-style aimed-at reactions: resolve only the nearest living
+    // pedestrian in the camera cone, and ignore targets hidden behind buildings.
+    if (this.isAiming && !this.activeVehicle) {
+      const aimDirection = this.camera.getWorldDirection(_v3);
+      const aimOrigin = this.camera.position;
+      let aimedNpc: PedestrianAgent | null = null;
+      let aimedDistance = 42;
+      for (const candidate of this.npcs) {
+        if (candidate.state === 'defeated' || candidate.state === 'falling') continue;
+        const target = this.npcBodies.get(candidate.id)?.translation();
+        if (!target) continue;
+        const distance = Math.hypot(target.x - aimOrigin.x, target.z - aimOrigin.z);
+        if (distance >= aimedDistance) continue;
+        if (!isPedestrianAimedAt(
+          aimOrigin,
+          target,
+          aimDirection,
+          42,
+          0.992,
+        )) continue;
+        if (isPursuitPathBlocked(aimOrigin, target, this.cityBoxes, 0.35)) continue;
+        aimedNpc = candidate;
+        aimedDistance = distance;
+      }
+      if (aimedNpc && aimedNpc.state !== 'cower' && aimedNpc.state !== 'fightBack') {
+        const response = getPedestrianThreatResponse(aimedNpc.role, 'aimedAt', aimedNpc.seed);
+        aimedNpc.state = response.state;
+        aimedNpc.stateTimer = response.duration;
+        if (response.state === 'fightBack') aimedNpc.attackCooldown = 0;
+      }
+    }
 
     if (this.activeNpcReplyTimer > 0) {
       this.activeNpcReplyTimer -= dt;
@@ -4750,6 +4800,29 @@ export class GameEngine {
             this.setStatusNote('Police close in · Break away or defend yourself', 1.25);
           }
         }
+      } else if (n.state === 'fightBack') {
+        n.stateTimer -= dt;
+        n.attackCooldown = Math.max(0, (n.attackCooldown ?? 0) - dt);
+        const target = this.activeVehicle?.pos ?? pPos;
+        const dx = target.x - bodyPos.x;
+        const dz = target.z - bodyPos.z;
+        const distance = Math.max(0.001, Math.hypot(dx, dz));
+        const attackRange = this.activeVehicle ? 3.2 : 1.75;
+        if (distance > attackRange) {
+          const gangSpeed = 4.15;
+          moveX = (dx / distance) * gangSpeed;
+          moveZ = (dz / distance) * gangSpeed;
+          poseSpeed = gangSpeed;
+        } else if (!this.activeVehicle && n.attackCooldown <= 0) {
+          n.attackCooldown = 1.35;
+          this.damagePlayer(6);
+          this.setStatusNote(`${n.name} is fighting back · Break away`, 1.1);
+        }
+        n.root.rotation.y = dampAngle(n.root.rotation.y, Math.atan2(dx, dz), 9, dt);
+        if (n.stateTimer <= 0) {
+          n.state = 'wander';
+          n.attackCooldown = 0;
+        }
       } else if (n.state === 'fleePanic') {
         n.stateTimer -= dt;
         const fleeSpeed = 5.6;
@@ -4815,7 +4888,11 @@ export class GameEngine {
       // Let the solver stop pedestrians at solid geometry and resolve body-to-body contacts.
       body.setLinvel({ x: moveX, y: 0, z: moveZ }, true);
       if (poseSpeed > 2.0 && distPlayer < 62) {
-        n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, poseSpeed);
+        if (n.state === 'fightBack') {
+          n.driver?.poseStory(this.simTime * 1.9 + n.seed, 'jog');
+        } else {
+          n.driver?.poseCivilian(this.simTime * 1.9 + n.seed, poseSpeed);
+        }
       }
     }
 
