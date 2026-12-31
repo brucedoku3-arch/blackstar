@@ -9,7 +9,7 @@
 namespace {
 void require(bool condition, const char* message) {
     if (!condition) {
-        std::cerr << "FAIL: " << message << '\\n';
+        std::cerr << "FAIL: " << message << '\n';
         std::exit(1);
     }
 }
@@ -43,11 +43,11 @@ int main() {
     require(car.velocity_z > 0.0 && car.velocity_z <= taxi.max_speed,
         "vehicle accelerates forward within its handling speed limit");
     const double straight_yaw = car.yaw;
+    const double nitro_before_turn = car.nitro;
     const VehicleControl turn{0.6, 0.8, false, false, true, 1.0 / 60.0, 1.0};
     for (int i = 0; i < 30; ++i) car = step_vehicle_motion(car, taxi, turn);
     require(std::abs(car.yaw - straight_yaw) > 0.01, "steering changes vehicle heading");
     require(car.nitro < nitro_before_turn, "nitro boost consumes stored nitro");
-    const double nitro_before_turn = car.nitro;
     auto stopped = accelerate;
     stopped.braking = true;
     stopped.throttle = 0.0;
@@ -100,6 +100,6 @@ int main() {
     require(std::abs(drift_grip.velocity_x) > std::abs(normal_grip.velocity_x),
         "handbrake preserves more lateral speed for a controlled drift");
 
-    std::cout << "Player and vehicle native simulation tests passed.\\n";
+    std::cout << "Player and vehicle native simulation tests passed.\n";
     return 0;
 }
