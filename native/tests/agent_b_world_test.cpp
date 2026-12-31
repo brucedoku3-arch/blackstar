@@ -30,11 +30,32 @@ int main() {
         {120.0, SimulationTier::Full, false, false});
     require(full_downshift.tier == SimulationTier::Reduced,
         "distant full-tier actors downshift to reduced simulation");
+    require(choose_simulation_lod(
+        {95.0, SimulationTier::Full, false, false}).tier == SimulationTier::Full,
+        "full tier remains active at its exact 95 m boundary");
+    require(choose_simulation_lod(
+        {95.01, SimulationTier::Full, false, false}).tier == SimulationTier::Reduced,
+        "full tier downshifts immediately beyond 95 m");
 
     const auto reduced_upgrade = choose_simulation_lod(
         {60.0, SimulationTier::Reduced, false, false});
     require(reduced_upgrade.tier == SimulationTier::Full,
         "reduced actors upgrade when they return close");
+    require(choose_simulation_lod(
+        {70.0, SimulationTier::Reduced, false, false}).tier == SimulationTier::Reduced,
+        "reduced tier holds at its exact 70 m upgrade boundary");
+    require(choose_simulation_lod(
+        {240.0, SimulationTier::Reduced, false, false}).tier == SimulationTier::Reduced,
+        "reduced tier holds at its exact 240 m downshift boundary");
+    require(choose_simulation_lod(
+        {240.01, SimulationTier::Reduced, false, false}).tier == SimulationTier::Dormant,
+        "reduced tier becomes dormant beyond 240 m");
+    require(choose_simulation_lod(
+        {200.0, SimulationTier::Dormant, false, false}).tier == SimulationTier::Dormant,
+        "dormant tier remains dormant at its exact 200 m wake boundary");
+    require(choose_simulation_lod(
+        {199.99, SimulationTier::Dormant, false, false}).tier == SimulationTier::Reduced,
+        "dormant tier wakes below 200 m");
 
     const auto reduced = choose_simulation_lod(
         {150.0, SimulationTier::Dormant, false, false});
