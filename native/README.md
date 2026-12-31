@@ -33,10 +33,10 @@ bun run native:wasm
 ```
 
 This writes `public/native/blackstar.js` and `public/native/blackstar.wasm`.
-The game loads that module during engine startup. Player movement and ground-vehicle
-handling use native C++ steps when the module is present; the existing TypeScript
-implementations remain as safe fallbacks. Pedestrian threat decisions, ambient
-time-band selection and traffic following also use native scalar queries.
+The game loads that module during engine startup. Player movement, ground-vehicle
+handling, pedestrian navigation, ambient traffic control and simulation LOD use native
+C++ steps when the module is present; the existing TypeScript movement and traffic
+paths remain as safe fallbacks.
 
 The WebAssembly build exports only the small scalar C ABI surface needed by the
 live runtime bridge. The full native C++ library and its CTest suite remain
@@ -50,6 +50,6 @@ The C ABI is deliberately independent of Electron and browser APIs. The browser 
 
 ## Migration boundary
 
-The React/Three.js application remains the renderer and presentation layer. Live C++ call paths cover on-foot horizontal player motion and ground-vehicle motion, plus pedestrian threat-response decisions, ambient time-band selection and traffic-following speed. Rapier collision resolution, vertical movement, animation, damage, police dispatch orchestration and Three.js scene objects remain host-owned. The native pedestrian-navigation, traffic-agent and simulation-LOD modules are built and tested as independent simulation components; their runtime call sites remain a follow-up integration step.
+The React/Three.js application remains the renderer and presentation layer. Live C++ call paths cover on-foot horizontal player motion, ground-vehicle motion, pedestrian seek/flee steering with obstacle footprints, ambient traffic following control and distance-based NPC/traffic simulation LOD. Rapier remains authoritative for collision resolution; vertical movement, animation, damage, police dispatch orchestration and Three.js scene objects remain host-owned.
 
 This project does not copy GTA source code or proprietary assets. The native module is an independent implementation of BLACKSTAR's own gameplay requirements.
