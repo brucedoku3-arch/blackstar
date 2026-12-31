@@ -14,10 +14,13 @@ import {
 interface EmscriptenModule {
   ccall(
     name: string,
-    returnType: 'number',
+    returnType: 'number' | null,
     argumentTypes: Array<'number'>,
     argumentsList: number[],
   ): number;
+  stackAlloc(size: number): number;
+  stackRestore(pointer: number): void;
+  getValue(pointer: number, type: 'double'): number;
 }
 
 type EmscriptenFactory = () => Promise<EmscriptenModule>;
@@ -118,4 +121,82 @@ export function getTrafficFollowingSpeed(
   return nativeModule.ccall('bs_traffic_following_speed', 'number',
     ['number', 'number', 'number', 'number', 'number'],
     [cruiseSpeed, gap, leaderSpeed, minimumGap, timeHeadway]);
+}
+
+
+export interface NativePlayerMotionInput {
+  velocityX: number;
+  velocityZ: number;
+  stamina: number;
+  forward: number;
+  strafe: number;
+  moveSpeed: number;
+  sprintMultiplier: number;
+  acceleration: number;
+  groundFriction: number;
+  airControl: number;
+  deltaSeconds: number;
+  grounded: boolean;
+  sprinting: boolean;
+}
+
+export function stepNativePlayerMotion(input: NativePlayerMotionInput): {
+  velocityX: number;
+  velocityZ: number;
+  stamina: number;
+} | null {
+  if (!nativeModule) return null;
+  const base = nativeModule.stackAlloc(16);
+  try {
+    const velocityX = base;
+    const velocityZ = base + 8;
+    const stamina = nativeModule.ccall('bs_player_motion_step', 'number',
+      Array(15).fill('number') as Array<'number'>,
+      [input.velocityX, input.velocityZ, input.stamina, input.forward, input.strafe,
+        input.moveSpeed, input.sprintMultiplier, input.acceleration, input.groundFriction,
+        input.airControl, input.deltaSeconds, input.grounded ? 1 : 0, input.sprinting ? 1 : 0,
+        velocityX, velocityZ]);
+    return {
+      velocityX: nativeModule.getValue(velocityX, 'double'),
+      velocityZ: nativeModule.getValue(velocityZ, 'double'),
+      stamina,
+    };
+  } finally {
+    nativeModule.stackRestore(base);
+  }
+}
+
+export interface NativeVehicleMotionInput {
+  x: number; z: number; velocityX: number; velocityZ: number; yaw: number; nitro: number;
+  maxSpeed: number; reverseSpeed: number; acceleration: number; brakeForce: number;
+  steerRate: number; lateralGrip: number; handbrakeGrip: number;
+  throttle: number; steering: number; braking: boolean; handbrake: boolean;
+  nitroActive: boolean; deltaSeconds: number; surfaceGrip: number;
+}
+
+export function stepNativeVehicleMotion(input: NativeVehicleMotionInput): {
+  x: number; z: number; velocityX: number; velocityZ: number; yaw: number; nitro: number;
+} | null {
+  if (!nativeModule) return null;
+  const base = nativeModule.stackAlloc(48);
+  try {
+    const out = Array.from({ length: 6 }, (_, index) => base + index * 8);
+    nativeModule.ccall('bs_vehicle_motion_step', null, Array(26).fill('number') as Array<'number'>, [
+      input.x, input.z, input.velocityX, input.velocityZ, input.yaw, input.nitro,
+      input.maxSpeed, input.reverseSpeed, input.acceleration, input.brakeForce,
+      input.steerRate, input.lateralGrip, input.handbrakeGrip, input.throttle, input.steering,
+      input.braking ? 1 : 0, input.handbrake ? 1 : 0, input.nitroActive ? 1 : 0,
+      input.deltaSeconds, input.surfaceGrip, ...out,
+    ]);
+    return {
+      x: nativeModule.getValue(out[0], 'double'),
+      z: nativeModule.getValue(out[1], 'double'),
+      velocityX: nativeModule.getValue(out[2], 'double'),
+      velocityZ: nativeModule.getValue(out[3], 'double'),
+      yaw: nativeModule.getValue(out[4], 'double'),
+      nitro: nativeModule.getValue(out[5], 'double'),
+    };
+  } finally {
+    nativeModule.stackRestore(base);
+  }
 }
