@@ -7,9 +7,11 @@ This is the first independently buildable C++17 module in the gradual native-eng
 - A stable gameplay action catalogue and input-binding implementation (defaults, rebind, clear, reset).
 - Context-aware conflict detection: global actions conflict across gameplay contexts, while intentional on-foot/vehicle overlaps are allowed.
 - A deterministic pedestrian threat-response decision layer and forward aiming-cone query.
+- Native player movement and ground-vehicle handling, including steering, braking, surface grip, nitro and drift response.
+- Pedestrian seek/flee/hold steering with obstacle-corner avoidance, traffic following/lane-centering control, and distance-based world simulation LOD.
 - World simulation queries for ambient time bands, police foot pursuit velocity and traffic following speed.
-- A versioned C ABI and optional Emscripten WebAssembly adapter used by live gameplay decision paths.
-- Separate CMake/CTest executables for input, pedestrian, world simulation and C ABI tests.
+- A versioned C ABI and optional Emscripten WebAssembly adapter used by live player and vehicle gameplay paths.
+- Separate CMake/CTest executables for input, pedestrian, player/vehicle, world simulation, C ABI, NPC navigation, traffic and world LOD tests.
 
 ## Build and test
 
@@ -31,10 +33,10 @@ bun run native:wasm
 ```
 
 This writes `public/native/blackstar.js` and `public/native/blackstar.wasm`.
-The game loads that module during engine startup. Pedestrian threat decisions,
-ambient time-band selection and traffic following then execute in C++; the
-existing TypeScript functions remain as a safe fallback when the optional
-WebAssembly artifacts are not present.
+The game loads that module during engine startup. Player movement and ground-vehicle
+handling use native C++ steps when the module is present; the existing TypeScript
+implementations remain as safe fallbacks. Pedestrian threat decisions, ambient
+time-band selection and traffic following also use native scalar queries.
 
 The WebAssembly build exports only the small scalar C ABI surface needed by the
 live runtime bridge. The full native C++ library and its CTest suite remain
@@ -48,6 +50,6 @@ The C ABI is deliberately independent of Electron and browser APIs. The browser 
 
 ## Migration boundary
 
-The React/Three.js application remains the renderer and presentation layer. The first live C++ call paths now cover pedestrian threat-response decisions, ambient time-band selection and traffic-following speed. Navigation, animation, damage, physics, police dispatch orchestration and Three.js scene objects remain in TypeScript and are candidates for later migration.
+The React/Three.js application remains the renderer and presentation layer. Live C++ call paths cover on-foot horizontal player motion and ground-vehicle motion, plus pedestrian threat-response decisions, ambient time-band selection and traffic-following speed. Rapier collision resolution, vertical movement, animation, damage, police dispatch orchestration and Three.js scene objects remain host-owned. The native pedestrian-navigation, traffic-agent and simulation-LOD modules are built and tested as independent simulation components; their runtime call sites remain a follow-up integration step.
 
 This project does not copy GTA source code or proprietary assets. The native module is an independent implementation of BLACKSTAR's own gameplay requirements.
