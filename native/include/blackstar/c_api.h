@@ -42,6 +42,9 @@ void bs_input_reset(void);
 // Role: 0=civilian, 1=vendor, 2=gang, 3=cop.
 // Threat: 0=gunshot, 1=assault, 2=carjack, 3=aimedAt.
 int bs_pedestrian_response(int role, int threat, double seed, double* duration_seconds);
+// Scalar-only variants are safe to call through WebAssembly's ccall bridge.
+int bs_pedestrian_response_state(int role, int threat, double seed);
+double bs_pedestrian_response_duration(int role, int threat, double seed);
 int bs_is_pedestrian_aimed_at(
     bs_vector3 origin,
     bs_vector3 target,
