@@ -44,7 +44,9 @@ VehicleMotionState step_vehicle_motion(
     double forward_speed = state.velocity_x * forward_x + state.velocity_z * forward_z;
     double lateral_speed = state.velocity_x * right_x + state.velocity_z * right_z;
     const double brake = std::max(0.0, handling.brake_force) * surface;
-    const double acceleration = std::max(0.0, handling.acceleration) * surface;
+    const bool nitro_boosting = control.nitro && throttle > 0.0 && state.nitro > 2.0;
+    const double acceleration = std::max(0.0, handling.acceleration) * surface *
+        (nitro_boosting ? 1.55 : 1.0);
 
     // Preserve BLACKSTAR's existing drive model: handbrake decelerates,
     // opposite throttle brakes before reverse, and neutral coasts with drag.
@@ -52,6 +54,9 @@ VehicleMotionState step_vehicle_motion(
         const double reduction = brake * 0.65 * dt;
         if (std::abs(forward_speed) <= reduction) forward_speed = 0.0;
         else forward_speed -= std::copysign(reduction, forward_speed);
+    } else if (control.braking) {
+        const double reduction = brake * dt;
+        forward_speed = std::max(0.0, forward_speed - reduction);
     } else if (throttle > 0.0) {
         if (forward_speed < 0.0) {
             forward_speed = std::min(0.0, forward_speed + brake * dt);
@@ -70,7 +75,7 @@ VehicleMotionState step_vehicle_motion(
         forward_speed *= std::exp(-1.15 * dt);
     }
 
-    if (control.nitro && throttle > 0.0 && state.nitro > 2.0) {
+    if (nitro_boosting) {
         // Nitro's extra acceleration is applied on the next update through the
         // same effective power curve as the TypeScript implementation.
         state.nitro = std::max(0.0, state.nitro - 32.0 * dt);
