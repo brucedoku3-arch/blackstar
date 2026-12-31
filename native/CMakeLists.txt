@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(blackstar_core STATIC
   src/input_bindings.cpp
   src/pedestrian_behavior.cpp
+  src/world_simulation.cpp
 )
 target_include_directories(blackstar_core PUBLIC include)
 target_compile_features(blackstar_core PUBLIC cxx_std_17)
@@ -27,4 +28,8 @@ if(BUILD_TESTING)
   add_executable(blackstar_pedestrian_behavior_tests tests/pedestrian_behavior_test.cpp)
   target_link_libraries(blackstar_pedestrian_behavior_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_pedestrian_behavior_tests COMMAND blackstar_pedestrian_behavior_tests)
+
+  add_executable(blackstar_world_simulation_tests tests/world_simulation_test.cpp)
+  target_link_libraries(blackstar_world_simulation_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_world_simulation_tests COMMAND blackstar_world_simulation_tests)
 endif()
