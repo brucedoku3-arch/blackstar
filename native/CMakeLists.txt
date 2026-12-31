@@ -20,10 +20,11 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
-  add_executable(blackstar_core_tests
-    tests/input_bindings_test.cpp
-    tests/pedestrian_behavior_test.cpp
-  )
-  target_link_libraries(blackstar_core_tests PRIVATE blackstar_core)
-  add_test(NAME blackstar_core_tests COMMAND blackstar_core_tests)
+  add_executable(blackstar_input_bindings_tests tests/input_bindings_test.cpp)
+  target_link_libraries(blackstar_input_bindings_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_input_bindings_tests COMMAND blackstar_input_bindings_tests)
+
+  add_executable(blackstar_pedestrian_behavior_tests tests/pedestrian_behavior_test.cpp)
+  target_link_libraries(blackstar_pedestrian_behavior_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_pedestrian_behavior_tests COMMAND blackstar_pedestrian_behavior_tests)
 endif()
