@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 
 using namespace blackstar::ai;
 
@@ -84,6 +85,15 @@ int main() {
     const auto safe = steer_pedestrian(invalid, {});
     require(safe.acceleration_x == 0 && safe.acceleration_z == 0,
         "invalid coordinates are safe");
+
+    const NavigationInput tiny_delta{{0, 0}, {0, 0}, {1, 0},
+        NavigationMode::Seek, 3, 8, 0.5,
+        std::numeric_limits<double>::denorm_min()};
+    const auto tiny_delta_safe = steer_pedestrian(tiny_delta, {});
+    require(std::isfinite(tiny_delta_safe.acceleration_x) &&
+        std::isfinite(tiny_delta_safe.acceleration_z) &&
+        tiny_delta_safe.acceleration_x == 0.0 && tiny_delta_safe.acceleration_z == 0.0,
+        "sub-nanosecond delta is rejected without producing non-finite acceleration");
 
     std::cout << "All BLACKSTAR Agent B navigation tests passed.\n";
     return EXIT_SUCCESS;
