@@ -33,4 +33,8 @@ if(BUILD_TESTING)
   add_executable(blackstar_world_simulation_tests tests/world_simulation_test.cpp)
   target_link_libraries(blackstar_world_simulation_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_world_simulation_tests COMMAND blackstar_world_simulation_tests)
+
+  add_executable(blackstar_c_api_tests tests/c_api_test.cpp)
+  target_link_libraries(blackstar_c_api_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_c_api_tests COMMAND blackstar_c_api_tests)
 endif()
