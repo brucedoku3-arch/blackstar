@@ -28,6 +28,7 @@ endif()
 # The generated JS/WASM pair is written to public/native and is loaded lazily by
 # src/game/nativeCore.ts. Normal Vite builds do not require Emscripten.
 if(EMSCRIPTEN)
+  file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/native")
   add_executable(blackstar_wasm ${BLACKSTAR_CORE_SOURCES})
   target_include_directories(blackstar_wasm PRIVATE include)
   target_compile_features(blackstar_wasm PRIVATE cxx_std_17)
