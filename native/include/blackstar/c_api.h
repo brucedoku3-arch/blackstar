@@ -53,6 +53,26 @@ int bs_is_pedestrian_aimed_at(
     double minimum_dot
 );
 
+// Player motion step: returns the updated stamina; velocity outputs are written by pointer.
+double bs_player_motion_step(
+    double velocity_x, double velocity_z, double stamina,
+    double forward, double strafe, double move_speed, double sprint_multiplier,
+    double acceleration, double ground_friction, double air_control,
+    double delta_seconds, int grounded, int sprinting,
+    double* output_velocity_x, double* output_velocity_z
+);
+
+// Vehicle motion step: scalar-only ABI for WebAssembly ccall.
+void bs_vehicle_motion_step(
+    double x, double z, double velocity_x, double velocity_z, double yaw, double nitro,
+    double max_speed, double reverse_speed, double acceleration, double brake_force,
+    double steer_rate, double lateral_grip, double handbrake_grip,
+    double throttle, double steering, int braking, int handbrake, int nitro_active,
+    double delta_seconds, double surface_grip,
+    double* output_x, double* output_z, double* output_velocity_x, double* output_velocity_z,
+    double* output_yaw, double* output_nitro
+);
+
 // World query results: 0=afternoon, 1=sunset, 2=night.
 int bs_ambient_time_band(double clock_hours);
 int bs_police_foot_pursuit(
