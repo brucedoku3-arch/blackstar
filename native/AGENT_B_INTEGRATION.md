@@ -63,7 +63,8 @@ Implemented on the Agent A integration branch:
   built. Each NPC reuses a bounded scratch list of nearby footprints (maximum
   128) before calling the WASM bridge.
 - The TypeScript LOD fallback preserves distance tiers and hysteresis when WASM
-  is unavailable. Focused/mission tick-rate parity is still being aligned.
+  is unavailable. Player-focused and mission-relevant entities use a 60 Hz tick
+  interval, matching the native core; other Full-tier entities use 30 Hz.
 - Rapier remains authoritative for collision resolution and continues stepping
   non-dormant bodies. Reduced tier throttles host-side AI/animation work; the
   current engine does not independently suspend Rapier physics per entity.
