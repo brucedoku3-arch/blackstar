@@ -49,23 +49,34 @@ audio.
 
 ## Shared integration status
 
-The shared Agent A branch currently includes:
-- All three Agent B .cpp files in blackstar_core and the three focused tests
-  registered with CTest.
-- C ABI entry points: bs_pedestrian_navigation_step,
-  bs_traffic_agent_step and bs_simulation_lod_step.
-- Emscripten exports for those three entry points.
-- nativeCore.ts wrappers for pedestrian navigation, traffic control and
-  simulation LOD.
-- Engine call sites for traffic control, pedestrian navigation and NPC
-  simulation LOD. Rapier remains authoritative, with the existing TypeScript
-  behaviour retained as fallback when the optional WASM module is unavailable.
+Implemented on the Agent A integration branch:
+- All three Agent B .cpp files are included in blackstar_core and the three
+  focused tests are registered with CTest.
+- C ABI entry points and Emscripten exports exist for pedestrian navigation,
+  traffic control and simulation LOD.
+- nativeCore.ts wrappers exist for all three modules.
+- Engine call sites exist for traffic control, pedestrian navigation and NPC
+  simulation LOD. Rapier remains authoritative.
+
+Remaining integration caveats:
+- The engine currently passes laneCenterOffset as zero to the traffic
+  controller. Longitudinal following/braking is live; lane-centering logic is
+  implemented and tested but will not influence steering until the host
+  calculates a real lateral offset from the active road lane.
+- The engine currently builds the native obstacle list from all city boxes
+  each frame, while the WASM wrapper caps each NPC call at 128 obstacles.
+  Cache the transformed footprint list and filter nearby obstacles per NPC
+  before passing it to WASM to avoid repeated allocations and missing nearby
+  obstacles that fall beyond the first 128 entries.
+- If the optional WASM artifact is unavailable, the NPC LOD wrapper returns
+  null and the engine currently falls back to full-rate NPC updates. Preserve
+  or add the previous TypeScript LOD scheduling for non-WASM builds.
 
 ## Tests and validation
 
-- agent_b_navigation_test.cpp: seek/flee, arrival, bounded acceleration,
-  obstacle routing, coincident flee determinism, unsafe-corner stop and
-  invalid-input safety.
+- agent_b_navigation_test.cpp: seek/flee, return-to-route, hold braking,
+  arrival, bounded acceleration, obstacle routing, coincident flee
+  determinism, unsafe-corner stop and invalid-input safety.
 - agent_b_traffic_test.cpp: cruise, following, hard braking, lane correction,
   bounded steering/acceleration and invalid tuning.
 - agent_b_world_test.cpp: full/reduced/dormant tiers, hysteresis, mission and
