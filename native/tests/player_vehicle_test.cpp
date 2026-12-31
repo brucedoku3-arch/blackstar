@@ -1,0 +1,52 @@
+#include "blackstar/player_motion.hpp"
+#include "blackstar/vehicle_motion.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) {
+        std::cerr << "FAIL: " << message << '\n';
+        std::exit(1);
+    }
+}
+}
+
+int main() {
+    using namespace blackstar;
+    PlayerMotionState player{0.0, 0.0, 100.0};
+    const PlayerMotionInput run{1.0, 1.0, 5.0, 1.45, 12.0, 8.0, 0.25, 1.0 / 60.0, true, true};
+    for (int i = 0; i < 60; ++i) player = step_player_motion(player, run);
+    require(std::hypot(player.velocity_x, player.velocity_z) <= 5.0 * 1.45 + 1e-6,
+        "player diagonal speed is normalized and sprint capped");
+    require(player.stamina < 100.0, "sprinting drains stamina");
+    const auto before_pause = player;
+    auto paused = run;
+    paused.delta_seconds = 0.0;
+    const auto unchanged = step_player_motion(player, paused);
+    require(std::abs(unchanged.velocity_x - before_pause.velocity_x) < 1e-9,
+        "zero delta leaves player state unchanged");
+
+    VehicleHandling taxi{28.0, 10.0, 16.5, 26.0, 2.35, 7.4, 1.8};
+    VehicleMotionState car{0, 0, 0, 0, 0, 50};
+    const VehicleControl accelerate{1.0, 0.0, false, false, false, 1.0 / 60.0, 1.0};
+    for (int i = 0; i < 120; ++i) car = step_vehicle_motion(car, taxi, accelerate);
+    require(car.velocity_z > 0.0 && car.velocity_z <= taxi.max_speed,
+        "vehicle accelerates forward within its handling speed limit");
+    const double straight_yaw = car.yaw;
+    const VehicleControl turn{0.6, 0.8, false, false, true, 1.0 / 60.0, 1.0};
+    for (int i = 0; i < 30; ++i) car = step_vehicle_motion(car, taxi, turn);
+    require(std::abs(car.yaw - straight_yaw) > 0.01, "steering changes vehicle heading");
+    require(car.nitro < 50.0, "nitro boost consumes stored nitro");
+    auto stopped = accelerate;
+    stopped.braking = true;
+    stopped.throttle = 0.0;
+    for (int i = 0; i < 120; ++i) car = step_vehicle_motion(car, taxi, stopped);
+    require(std::abs(car.velocity_x) + std::abs(car.velocity_z) < 0.2,
+        "brakes reduce vehicle speed");
+
+    std::cout << "Player and vehicle native simulation tests passed.\n";
+    return 0;
+}
