@@ -38,8 +38,8 @@ if(EMSCRIPTEN)
     "-sEXPORT_ES6=1"
     "-sENVIRONMENT=web,worker"
     "-sALLOW_MEMORY_GROWTH=1"
-    "-sEXPORTED_FUNCTIONS=['_bs_native_api_version','_bs_pedestrian_response_state','_bs_pedestrian_response_duration','_bs_ambient_time_band','_bs_traffic_following_speed']"
-    "-sEXPORTED_RUNTIME_METHODS=['ccall']"
+    "-sEXPORTED_FUNCTIONS=[\"_bs_native_api_version\",\"_bs_pedestrian_response_state\",\"_bs_pedestrian_response_duration\",\"_bs_ambient_time_band\",\"_bs_traffic_following_speed\"]"
+    "-sEXPORTED_RUNTIME_METHODS=[\"ccall\"]"
   )
   set_target_properties(blackstar_wasm PROPERTIES
     OUTPUT_NAME "blackstar"
