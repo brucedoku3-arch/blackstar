@@ -4,13 +4,12 @@ This is the first independently buildable C++17 module in the gradual native-eng
 
 ## Current scope
 
-- A stable gameplay action catalogue shared conceptually by the settings UI and runtime.
-- Default physical-key bindings, rebinding, clearing and reset.
-- Context-aware conflict detection, allowing intentional on-foot/vehicle key reuse.
-- A deterministic pedestrian threat-response decision layer ported from BLACKSTAR's existing TypeScript rules.
-- A forward aiming-cone query with finite-input and distance validation.
+- A stable gameplay action catalogue and input-binding implementation (defaults, rebind, clear, reset).
+- Context-aware conflict detection: global actions conflict across gameplay contexts, while intentional on-foot/vehicle overlaps are allowed.
+- A deterministic pedestrian threat-response decision layer and forward aiming-cone query.
 - World simulation queries for ambient time bands, police foot pursuit velocity and traffic following speed.
-- Separate CMake/CTest executables for input, pedestrian and world simulation tests.
+- A versioned C ABI in `include/blackstar/c_api.h` exposing the native systems to a future WebAssembly or Electron/Node-API adapter.
+- Separate CMake/CTest executables for input, pedestrian, world simulation and C ABI tests.
 
 ## Build and test
 
@@ -22,10 +21,14 @@ ctest --test-dir native/build --output-on-failure
 
 On Windows, use Visual Studio 2022 Build Tools or another C++17-capable compiler with CMake.
 
+## C ABI notes
+
+The bridge contract is versioned with `BLACKSTAR_NATIVE_API_VERSION`. Input action IDs are stable snake_case strings. `bs_input_get` returns the required output-buffer size including the null terminator (zero means unknown or unbound). `bs_input_set` returns 1 when the assignment is accepted and 0 when the action is unknown or a binding conflict is detected. Passing a null or empty physical key clears a binding.
+
+The C ABI is deliberately independent of Electron and browser APIs. A WebAssembly or Node-API host can wrap this same contract without changing the gameplay core.
+
 ## Migration boundary
 
-The current React/Three.js application remains the renderer and presentation layer. This module is deliberately dependency-free so it can later be hosted by an Electron Node-API addon or compiled to WebAssembly. Neither bridge is enabled yet; the game continues to use its existing TypeScript runtime until native integration is implemented and verified.
-
-The pedestrian and world-simulation modules currently mirror pure decision/query logic only. Navigation, animation, damage, physics, police dispatch orchestration and scene objects remain owned by the existing runtime. The next step is to add a narrow native bridge and replace one live call path, then port combat/world-simulation systems behind tested interfaces.
+The current React/Three.js application remains the renderer and presentation layer. The C++ modules currently mirror pure decision/query logic; they do not yet own navigation, animation, damage, physics, police dispatch orchestration or scene objects. The next step is to build and verify the host adapter, then replace one live gameplay call path at a time.
 
 This project does not copy GTA source code or proprietary assets. The native module is an independent implementation of BLACKSTAR's own gameplay requirements.
