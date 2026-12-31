@@ -26,6 +26,19 @@ interface EmscriptenModule {
 
 type EmscriptenFactory = () => Promise<EmscriptenModule>;
 
+const NUMBER_ARGS_1: Array<'number'> = ['number'];
+const NUMBER_ARGS_3: Array<'number'> = ['number', 'number', 'number'];
+const NUMBER_ARGS_5: Array<'number'> = ['number', 'number', 'number', 'number', 'number'];
+const NUMBER_ARGS_6: Array<'number'> = ['number', 'number', 'number', 'number', 'number', 'number'];
+const NUMBER_ARGS_14: Array<'number'> = Array(14).fill('number') as Array<'number'>;
+const NUMBER_ARGS_15: Array<'number'> = Array(15).fill('number') as Array<'number'>;
+const NUMBER_ARGS_27: Array<'number'> = Array(27).fill('number') as Array<'number'>;
+
+const REACTION_STATES: PedestrianReactionState[] = ['fleePanic', 'cower', 'fightBack', 'idleChat'];
+const TRAFFIC_STATES = ['cruise', 'follow', 'brake', 'stopped'] as const;
+const SIMULATION_TIERS = ['full', 'reduced', 'dormant'] as const;
+const NAVIGATION_MODES = { hold: 0, seek: 1, flee: 2, returnToRoute: 3 } as const;
+
 let nativeModule: EmscriptenModule | null = null;
 let initialization: Promise<boolean> | null = null;
 
@@ -78,12 +91,7 @@ const threatIds: Record<PedestrianThreatKind, number> = {
   aimedAt: 3,
 };
 
-const reactionStates: PedestrianReactionState[] = [
-  'fleePanic',
-  'cower',
-  'fightBack',
-  'idleChat',
-];
+const reactionStates = REACTION_STATES;
 
 export function getPedestrianThreatResponse(
   role: PedestrianReactionRole,
@@ -93,7 +101,7 @@ export function getPedestrianThreatResponse(
   if (!nativeModule) return getTypeScriptPedestrianThreatResponse(role, threat, seed);
   const args = [roleIds[role], threatIds[threat], seed];
   const state = nativeModule.ccall('bs_pedestrian_response_state', 'number',
-    ['number', 'number', 'number'], args);
+    NUMBER_ARGS_3, args);
   const duration = nativeModule.ccall('bs_pedestrian_response_duration', 'number',
     ['number', 'number', 'number'], args);
   if (state < 0 || state >= reactionStates.length || !Number.isFinite(duration)) {
@@ -104,7 +112,7 @@ export function getPedestrianThreatResponse(
 
 export function getAmbientTimeBand(clockHours: number): AmbientTimeBand {
   if (!nativeModule) return getTypeScriptAmbientTimeBand(clockHours);
-  const band = nativeModule.ccall('bs_ambient_time_band', 'number', ['number'], [clockHours]);
+  const band = nativeModule.ccall('bs_ambient_time_band', 'number', NUMBER_ARGS_1, [clockHours]);
   return band === 0 ? 'afternoon' : band === 1 ? 'sunset' : band === 2 ? 'night'
     : getTypeScriptAmbientTimeBand(clockHours);
 }
@@ -120,7 +128,7 @@ export function getTrafficFollowingSpeed(
     return getTypeScriptTrafficFollowingSpeed(cruiseSpeed, gap, leaderSpeed, minimumGap, timeHeadway);
   }
   return nativeModule.ccall('bs_traffic_following_speed', 'number',
-    ['number', 'number', 'number', 'number', 'number'],
+    NUMBER_ARGS_5,
     [cruiseSpeed, gap, leaderSpeed, minimumGap, timeHeadway]);
 }
 
@@ -152,7 +160,7 @@ export function stepNativePlayerMotion(input: NativePlayerMotionInput): {
     const velocityX = base;
     const velocityZ = base + 8;
     const stamina = nativeModule.ccall('bs_player_motion_step', 'number',
-      Array(15).fill('number') as Array<'number'>,
+      NUMBER_ARGS_15,
       [input.velocityX, input.velocityZ, input.stamina, input.forward, input.strafe,
         input.moveSpeed, input.sprintMultiplier, input.acceleration, input.groundFriction,
         input.airControl, input.deltaSeconds, input.grounded ? 1 : 0, input.sprinting ? 1 : 0,
@@ -181,21 +189,26 @@ export function stepNativeVehicleMotion(input: NativeVehicleMotionInput): {
   if (!nativeModule) return null;
   const base = nativeModule.stackAlloc(48);
   try {
-    const out = Array.from({ length: 6 }, (_, index) => base + index * 8);
-    nativeModule.ccall('bs_vehicle_motion_step', null, Array(27).fill('number') as Array<'number'>, [
+    const out0 = base;
+    const out1 = base + 8;
+    const out2 = base + 16;
+    const out3 = base + 24;
+    const out4 = base + 32;
+    const out5 = base + 40;
+    nativeModule.ccall('bs_vehicle_motion_step', null, NUMBER_ARGS_27, [
       input.x, input.z, input.velocityX, input.velocityZ, input.yaw, input.nitro,
       input.maxSpeed, input.reverseSpeed, input.acceleration, input.brakeForce,
       input.steerRate, input.lateralGrip, input.handbrakeGrip, input.throttle, input.steering,
       input.braking ? 1 : 0, input.handbrake ? 1 : 0, input.nitroActive ? 1 : 0,
-      input.deltaSeconds, input.surfaceGrip, input.rollingResistance, ...out,
+      input.deltaSeconds, input.surfaceGrip, input.rollingResistance, out0, out1, out2, out3, out4, out5,
     ]);
     return {
-      x: nativeModule.getValue(out[0], 'double'),
-      z: nativeModule.getValue(out[1], 'double'),
-      velocityX: nativeModule.getValue(out[2], 'double'),
-      velocityZ: nativeModule.getValue(out[3], 'double'),
-      yaw: nativeModule.getValue(out[4], 'double'),
-      nitro: nativeModule.getValue(out[5], 'double'),
+      x: nativeModule.getValue(out0, 'double'),
+      z: nativeModule.getValue(out1, 'double'),
+      velocityX: nativeModule.getValue(out2, 'double'),
+      velocityZ: nativeModule.getValue(out3, 'double'),
+      yaw: nativeModule.getValue(out4, 'double'),
+      nitro: nativeModule.getValue(out5, 'double'),
     };
   } finally {
     nativeModule.stackRestore(base);
@@ -219,12 +232,12 @@ export function stepNativeTrafficAgent(input: NativeTrafficAgentInput): {
     const acceleration = base + 8;
     const steering = base + 16;
     const state = nativeModule.ccall('bs_traffic_agent_step', 'number',
-      Array(15).fill('number') as Array<'number'>, [
+      NUMBER_ARGS_15, [
         input.speed, input.cruiseSpeed, input.laneCenterOffset, input.leaderGap, input.leaderSpeed,
         input.minimumGap, input.timeHeadway, input.accelerationLimit, input.brakingLimit,
         input.speedResponse, input.laneResponse, input.hasLeader ? 1 : 0, target, acceleration, steering,
       ]);
-    const states = ['cruise', 'follow', 'brake', 'stopped'] as const;
+    const states = TRAFFIC_STATES;
     if (state < 0 || state >= states.length) return null;
     return {
       targetSpeed: nativeModule.getValue(target, 'double'),
@@ -253,7 +266,7 @@ export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
     else if (input.previousTier === 0) tierId = distance <= 95 ? 0 : distance <= 240 ? 1 : 2;
     else if (input.previousTier === 1) tierId = distance < 70 ? 0 : distance <= 240 ? 1 : 2;
     else tierId = distance < 70 ? 0 : distance < 200 ? 1 : 2;
-    const tiers = ['full', 'reduced', 'dormant'] as const;
+    const tiers = SIMULATION_TIERS;
     return {
       tier: tiers[tierId], tierId,
       tickIntervalSeconds: tierId === 0 ? (input.playerFocused || input.missionRelevant ? 1 / 60 : 1 / 30) : tierId === 1 ? 0.20 : 1.0,
@@ -266,7 +279,7 @@ export function stepNativeSimulationLod(input: NativeSimulationLodInput): {
     const interval = base;
     const flags = base + 8;
     const tier = nativeModule.ccall('bs_simulation_lod_step', 'number',
-      Array(6).fill('number') as Array<'number'>, [
+      NUMBER_ARGS_6, [
         input.distanceToPlayer, input.previousTier, input.playerFocused ? 1 : 0,
         input.missionRelevant ? 1 : 0, interval, flags,
       ]);
@@ -307,26 +320,29 @@ export function stepNativePedestrianNavigation(
   const obstacleBase = nativeModule.stackAlloc(Math.max(1, selected.length * 32));
   const outputBase = nativeModule.stackAlloc(56);
   try {
-    selected.forEach((obstacle, index) => {
+    for (let index = 0; index < selected.length; index += 1) {
+      const obstacle = selected[index];
       const pointer = obstacleBase + index * 32;
-      nativeModule!.setValue(pointer, obstacle.centerX, 'double');
-      nativeModule!.setValue(pointer + 8, obstacle.centerZ, 'double');
-      nativeModule!.setValue(pointer + 16, obstacle.halfWidth, 'double');
-      nativeModule!.setValue(pointer + 24, obstacle.halfDepth, 'double');
-    });
-    const modes = { hold: 0, seek: 1, flee: 2, returnToRoute: 3 } as const;
+      nativeModule.setValue(pointer, obstacle.centerX, 'double');
+      nativeModule.setValue(pointer + 8, obstacle.centerZ, 'double');
+      nativeModule.setValue(pointer + 16, obstacle.halfWidth, 'double');
+      nativeModule.setValue(pointer + 24, obstacle.halfDepth, 'double');
+    }
     const ok = nativeModule.ccall('bs_pedestrian_navigation_step', 'number',
-      Array(14).fill('number') as Array<'number'>, [
-        modes[input.mode], input.positionX, input.positionZ, input.velocityX, input.velocityZ,
+      NUMBER_ARGS_14, [
+        NAVIGATION_MODES[input.mode], input.positionX, input.positionZ, input.velocityX, input.velocityZ,
         input.targetX, input.targetZ, input.maxSpeed, input.maxAcceleration, input.arrivalRadius,
         input.deltaSeconds, selected.length, obstacleBase, outputBase,
       ]);
     if (ok !== 1) return null;
-    const value = (index: number) => nativeModule!.getValue(outputBase + index * 8, 'double');
     return {
-      desiredVelocityX: value(0), desiredVelocityZ: value(1),
-      accelerationX: value(2), accelerationZ: value(3), headingRadians: value(4),
-      arrived: value(5) !== 0, obstacleAvoided: value(6) !== 0,
+      desiredVelocityX: nativeModule.getValue(outputBase, 'double'),
+      desiredVelocityZ: nativeModule.getValue(outputBase + 8, 'double'),
+      accelerationX: nativeModule.getValue(outputBase + 16, 'double'),
+      accelerationZ: nativeModule.getValue(outputBase + 24, 'double'),
+      headingRadians: nativeModule.getValue(outputBase + 32, 'double'),
+      arrived: nativeModule.getValue(outputBase + 40, 'double') !== 0,
+      obstacleAvoided: nativeModule.getValue(outputBase + 48, 'double') !== 0,
     };
   } finally {
     // Restore once to the mark before both allocations; this releases the
