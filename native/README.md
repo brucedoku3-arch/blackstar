@@ -35,8 +35,8 @@ bun run native:wasm
 This writes `public/native/blackstar.js` and `public/native/blackstar.wasm`.
 The game loads that module during engine startup. Player movement, ground-vehicle
 handling, pedestrian navigation, ambient traffic control and simulation LOD use native
-C++ steps when the module is present; the existing TypeScript movement and traffic
-paths remain as safe fallbacks.
+C++ steps when the module is present; TypeScript movement, navigation, traffic and
+simulation-LOD paths remain available as safe fallbacks when it is absent.
 
 The WebAssembly build exports only the small scalar C ABI surface needed by the
 live runtime bridge. The full native C++ library and its CTest suite remain
