@@ -9,7 +9,9 @@ double finite_seed(double seed) {
     if (!std::isfinite(seed)) {
         return 0.0;
     }
-    return std::abs(std::trunc(seed * 1000.0));
+    // All downstream remainder divisors divide 33000, so reducing the seed
+    // modulo 33 before scaling preserves ordinary results without overflow.
+    return std::trunc(std::fmod(std::abs(seed), 33.0) * 1000.0);
 }
 
 double positive_remainder(double value, double divisor) {
