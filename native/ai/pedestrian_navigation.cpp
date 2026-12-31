@@ -192,7 +192,7 @@ NavigationOutput steer_pedestrian(
         !std::isfinite(input.max_speed) || input.max_speed < 0.0 ||
         !std::isfinite(input.max_acceleration) || input.max_acceleration < 0.0 ||
         !std::isfinite(input.arrival_radius) || input.arrival_radius < 0.0 ||
-        !std::isfinite(input.delta_seconds) || input.delta_seconds <= 0.0) {
+        !std::isfinite(input.delta_seconds) || input.delta_seconds < 1e-9) {
         return output;
     }
 
