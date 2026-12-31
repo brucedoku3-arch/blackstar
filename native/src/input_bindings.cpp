@@ -30,6 +30,12 @@ const ActionDefinition* definition_for(InputAction action) {
     return found == kActions.end() ? nullptr : &*found;
 }
 
+bool contexts_conflict(InputContext first, InputContext second) {
+    return first == InputContext::Global ||
+        second == InputContext::Global ||
+        first == second;
+}
+
 } // namespace
 
 const std::vector<ActionDefinition>& action_definitions() {
@@ -71,7 +77,8 @@ std::optional<BindingConflict> InputBindings::conflict(
         }
 
         const auto* existing = definition_for(binding.action);
-        if (existing != nullptr && existing->context == requested->context) {
+        if (existing != nullptr &&
+            contexts_conflict(existing->context, requested->context)) {
             return BindingConflict{
                 binding.action,
                 action,
