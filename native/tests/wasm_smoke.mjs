@@ -41,6 +41,22 @@ assert.equal(native.ccall('bs_traffic_following_speed', 'number',
   }
 }
 
+// Reverse vehicle motion uses the same C ABI and output layout.
+{
+  const base = native.stackAlloc(48);
+  try {
+    native.ccall('bs_vehicle_motion_step', null, Array(27).fill('number'), [
+      0, 0, 0, 0, 0, 0, 28, 10, 16.5, 26, 2.35, 7.4, 1.8,
+      -1, 0, 0, 0, 0, 1 / 60, 1, 0,
+      base, base + 8, base + 16, base + 24, base + 32, base + 40,
+    ]);
+    assert.ok(native.getValue(base + 8, 'double') < 0);
+    assert.ok(native.getValue(base + 24, 'double') < 0);
+  } finally {
+    native.stackRestore(base);
+  }
+}
+
 // Native traffic following and world LOD.
 {
   const base = native.stackAlloc(24);
