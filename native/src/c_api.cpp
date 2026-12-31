@@ -4,10 +4,10 @@
 #include "blackstar/pedestrian_behavior.hpp"
 #include "blackstar/world_simulation.hpp"
 
-#include <algorithm>
 #include <cstring>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -34,6 +34,14 @@ bool valid_role(int role) {
 
 bool valid_threat(int threat) {
     return threat >= 0 && threat <= 3;
+}
+
+blackstar::PedestrianThreatResponse pedestrian_response(int role, int threat, double seed) {
+    return blackstar::get_pedestrian_threat_response(
+        static_cast<blackstar::PedestrianReactionRole>(role),
+        static_cast<blackstar::PedestrianThreatKind>(threat),
+        seed
+    );
 }
 
 } // namespace
@@ -116,15 +124,25 @@ int bs_pedestrian_response(int role, int threat, double seed, double* duration_s
         return -1;
     }
 
-    const auto response = blackstar::get_pedestrian_threat_response(
-        static_cast<blackstar::PedestrianReactionRole>(role),
-        static_cast<blackstar::PedestrianThreatKind>(threat),
-        seed
-    );
+    const auto response = pedestrian_response(role, threat, seed);
     if (duration_seconds != nullptr) {
         *duration_seconds = response.duration_seconds;
     }
     return static_cast<int>(response.state);
+}
+
+int bs_pedestrian_response_state(int role, int threat, double seed) {
+    if (!valid_role(role) || !valid_threat(threat)) {
+        return -1;
+    }
+    return static_cast<int>(pedestrian_response(role, threat, seed).state);
+}
+
+double bs_pedestrian_response_duration(int role, int threat, double seed) {
+    if (!valid_role(role) || !valid_threat(threat)) {
+        return 0.0;
+    }
+    return pedestrian_response(role, threat, seed).duration_seconds;
 }
 
 int bs_is_pedestrian_aimed_at(
