@@ -88,6 +88,11 @@ button {
   touch-action: manipulation;
 }
 
+.blackstar-scroll-region:focus-visible {
+  outline: 2px solid #f6bd45;
+  outline-offset: 3px;
+}
+
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -407,7 +412,8 @@ textarea:focus-visible {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
-  .blackstar-pause-panel :focus-visible {
+  .blackstar-pause-panel :focus-visible,
+  .blackstar-scroll-region:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 3px;
   }
