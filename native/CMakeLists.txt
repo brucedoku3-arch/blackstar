@@ -76,14 +76,17 @@ if(BUILD_TESTING)
   add_test(NAME blackstar_c_api_tests COMMAND blackstar_c_api_tests)
 
   add_executable(blackstar_agent_b_navigation_tests tests/agent_b_navigation_test.cpp)
+  target_include_directories(blackstar_agent_b_navigation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(blackstar_agent_b_navigation_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_agent_b_navigation_tests COMMAND blackstar_agent_b_navigation_tests)
 
   add_executable(blackstar_agent_b_traffic_tests tests/agent_b_traffic_test.cpp)
+  target_include_directories(blackstar_agent_b_traffic_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(blackstar_agent_b_traffic_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_agent_b_traffic_tests COMMAND blackstar_agent_b_traffic_tests)
 
   add_executable(blackstar_agent_b_world_tests tests/agent_b_world_test.cpp)
+  target_include_directories(blackstar_agent_b_world_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(blackstar_agent_b_world_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_agent_b_world_tests COMMAND blackstar_agent_b_world_tests)
 endif()
