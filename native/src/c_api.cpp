@@ -1,0 +1,189 @@
+#include "blackstar/c_api.h"
+
+#include "blackstar/input_bindings.hpp"
+#include "blackstar/pedestrian_behavior.hpp"
+#include "blackstar/world_simulation.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <optional>
+#include <string>
+
+namespace {
+
+blackstar::InputBindings& input_bindings() {
+    static blackstar::InputBindings bindings;
+    return bindings;
+}
+
+std::optional<blackstar::InputAction> parse_action(const char* id) {
+    if (id == nullptr) {
+        return std::nullopt;
+    }
+    for (const auto& definition : blackstar::action_definitions()) {
+        if (std::strcmp(definition.id, id) == 0) {
+            return definition.action;
+        }
+    }
+    return std::nullopt;
+}
+
+bool valid_role(int role) {
+    return role >= 0 && role <= 3;
+}
+
+bool valid_threat(int threat) {
+    return threat >= 0 && threat <= 3;
+}
+
+} // namespace
+
+extern "C" {
+
+int bs_native_api_version(void) {
+    return BLACKSTAR_NATIVE_API_VERSION;
+}
+
+size_t bs_input_action_count(void) {
+    return blackstar::action_definitions().size();
+}
+
+const char* bs_input_action_id(size_t index) {
+    const auto& actions = blackstar::action_definitions();
+    return index < actions.size() ? actions[index].id : nullptr;
+}
+
+const char* bs_input_action_label(size_t index) {
+    const auto& actions = blackstar::action_definitions();
+    return index < actions.size() ? actions[index].label : nullptr;
+}
+
+const char* bs_input_action_context(size_t index) {
+    const auto& actions = blackstar::action_definitions();
+    if (index >= actions.size()) {
+        return nullptr;
+    }
+    switch (actions[index].context) {
+        case blackstar::InputContext::Global: return "global";
+        case blackstar::InputContext::OnFoot: return "on_foot";
+        case blackstar::InputContext::Vehicle: return "vehicle";
+    }
+    return nullptr;
+}
+
+const char* bs_input_default_code(size_t index) {
+    const auto& actions = blackstar::action_definitions();
+    return index < actions.size() ? actions[index].default_code : nullptr;
+}
+
+int bs_input_get(const char* action_id, char* output, size_t output_capacity) {
+    const auto action = parse_action(action_id);
+    if (!action) {
+        return 0;
+    }
+
+    const auto code = input_bindings().get(*action);
+    if (!code) {
+        return 0;
+    }
+
+    const size_t required = code->size() + 1;
+    if (output != nullptr && output_capacity >= required) {
+        std::memcpy(output, code->c_str(), required);
+    }
+    return static_cast<int>(required);
+}
+
+int bs_input_set(const char* action_id, const char* physical_code) {
+    const auto action = parse_action(action_id);
+    if (!action) {
+        return 0;
+    }
+
+    std::optional<std::string> code;
+    if (physical_code != nullptr && physical_code[0] != '\0') {
+        code = physical_code;
+    }
+    return input_bindings().set(*action, std::move(code)) ? 1 : 0;
+}
+
+void bs_input_reset(void) {
+    input_bindings().reset();
+}
+
+int bs_pedestrian_response(int role, int threat, double seed, double* duration_seconds) {
+    if (!valid_role(role) || !valid_threat(threat)) {
+        return -1;
+    }
+
+    const auto response = blackstar::get_pedestrian_threat_response(
+        static_cast<blackstar::PedestrianReactionRole>(role),
+        static_cast<blackstar::PedestrianThreatKind>(threat),
+        seed
+    );
+    if (duration_seconds != nullptr) {
+        *duration_seconds = response.duration_seconds;
+    }
+    return static_cast<int>(response.state);
+}
+
+int bs_is_pedestrian_aimed_at(
+    bs_vector3 origin,
+    bs_vector3 target,
+    bs_vector3 direction,
+    double max_distance,
+    double minimum_dot
+) {
+    return blackstar::is_pedestrian_aimed_at(
+        {origin.x, origin.y, origin.z},
+        {target.x, target.y, target.z},
+        {direction.x, direction.y, direction.z},
+        max_distance,
+        minimum_dot
+    ) ? 1 : 0;
+}
+
+int bs_ambient_time_band(double clock_hours) {
+    return static_cast<int>(blackstar::get_ambient_time_band(clock_hours));
+}
+
+int bs_police_foot_pursuit(
+    bs_world_point officer,
+    bs_world_point target,
+    double wanted_level,
+    double max_distance,
+    double stop_distance,
+    bs_police_pursuit* output
+) {
+    bool pursuing = false;
+    const auto result = blackstar::get_police_foot_pursuit(
+        {officer.x, officer.z},
+        {target.x, target.z},
+        wanted_level,
+        max_distance,
+        stop_distance,
+        &pursuing
+    );
+    if (output != nullptr) {
+        *output = {result.velocity_x, result.velocity_z, result.speed, result.distance};
+    }
+    return pursuing ? 1 : 0;
+}
+
+double bs_traffic_following_speed(
+    double cruise_speed,
+    double gap,
+    double leader_speed,
+    double minimum_gap,
+    double time_headway
+) {
+    return blackstar::get_traffic_following_speed(
+        cruise_speed,
+        gap,
+        leader_speed,
+        minimum_gap,
+        time_headway
+    );
+}
+
+} // extern "C"
