@@ -9,6 +9,8 @@ set(BLACKSTAR_CORE_SOURCES
   src/c_api.cpp
   src/input_bindings.cpp
   src/pedestrian_behavior.cpp
+  src/player_motion.cpp
+  src/vehicle_motion.cpp
   src/world_simulation.cpp
 )
 
@@ -57,6 +59,10 @@ if(BUILD_TESTING)
   add_executable(blackstar_pedestrian_behavior_tests tests/pedestrian_behavior_test.cpp)
   target_link_libraries(blackstar_pedestrian_behavior_tests PRIVATE blackstar_core)
   add_test(NAME blackstar_pedestrian_behavior_tests COMMAND blackstar_pedestrian_behavior_tests)
+
+  add_executable(blackstar_player_vehicle_tests tests/player_vehicle_test.cpp)
+  target_link_libraries(blackstar_player_vehicle_tests PRIVATE blackstar_core)
+  add_test(NAME blackstar_player_vehicle_tests COMMAND blackstar_player_vehicle_tests)
 
   add_executable(blackstar_world_simulation_tests tests/world_simulation_test.cpp)
   target_link_libraries(blackstar_world_simulation_tests PRIVATE blackstar_core)
