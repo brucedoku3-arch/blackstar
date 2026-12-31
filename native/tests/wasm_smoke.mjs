@@ -12,4 +12,4 @@ assert.equal(native.ccall('bs_ambient_time_band', 'number', ['number'], [22.0]),
 assert.equal(native.ccall('bs_traffic_following_speed', 'number',
   ['number', 'number', 'number', 'number', 'number'], [20, 0, 0, 3.8, 1.15]), 0);
 
-process.stdout.write('BLACKSTAR WebAssembly bridge smoke test passed.\\n');
+process.stdout.write('BLACKSTAR WebAssembly bridge smoke test passed.\n');
